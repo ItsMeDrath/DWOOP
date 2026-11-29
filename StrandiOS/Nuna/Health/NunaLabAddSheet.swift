@@ -125,7 +125,7 @@ struct NunaLabAddSheet: View {
                     .background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
             }.buttonStyle(.plain).disabled(drafts.isEmpty || saving).opacity(drafts.isEmpty || saving ? 0.4 : 1)
         }
-        Text("Lab Book keeps your own numbers. It doesn't test, read, or judge them, and it's not medical advice. Everything stays on this iPhone.")
+        Text("Advanced Labs keeps your own numbers. It doesn't test, read, or judge them, and it's not medical advice. Everything stays on this iPhone.")
             .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).fixedSize(horizontal: false, vertical: true).textCase(nil)
     }
 
@@ -264,7 +264,7 @@ struct NunaLabAddSheet: View {
                         .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 }
                 if let template = NunaLabStore.templateFile() {
-                    ShareLink(item: template, subject: Text("Lab Book template"), message: Text("Lab Book template")) {
+                    ShareLink(item: template, subject: Text("Advanced Labs template"), message: Text("Advanced Labs template")) {
                         HStack(spacing: 8) {
                             Image(systemName: "arrow.down.doc").font(.nuna(size: 15, weight: .bold))
                             Text("Download template").font(.nuna(size: 17, weight: .bold))

@@ -340,7 +340,7 @@ struct NunaLabBookCard: View {
             NunaCard(small: true, padding: EdgeInsets(top: 15, leading: 16, bottom: 14, trailing: 16)) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Lab Book").font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
+                        Text("Advanced Labs").font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.nuna(size: 14, weight: .bold)).foregroundStyle(NunaPalette.textMuted)
                     }
@@ -545,7 +545,7 @@ struct NunaLabSummaryPage: View {
         let text: String
         if judged.isEmpty { text = String(localized: "Add the range from your own report with a result, and this page shows which markers sit inside it.") }
         else if outside == 0 { text = String(localized: "Every marker with a range sits inside it.") }
-        else { text = String(localized: "\(outside) of \(judged.count) markers with a range sit outside it. The range comes from your own report; Lab Book doesn't judge it.") }
+        else { text = String(localized: "\(outside) of \(judged.count) markers with a range sit outside it. The range comes from your own report; Advanced Labs doesn't judge it.") }
         return VStack(alignment: .leading, spacing: 12) {
             Text(verbatim: text).font(.nuna(size: 16, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).fixedSize(horizontal: false, vertical: true).textCase(nil)
         }
