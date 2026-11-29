@@ -340,7 +340,7 @@ struct NunaLabBookCard: View {
             NunaCard(small: true, padding: EdgeInsets(top: 15, leading: 16, bottom: 14, trailing: 16)) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("Lab Book").font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
+                        Text("Advanced Labs").font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.right").font(.nuna(size: 14, weight: .bold)).foregroundStyle(NunaPalette.textMuted)
                     }
