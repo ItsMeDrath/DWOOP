@@ -145,11 +145,11 @@ struct NunaLabTestFlow: View {
         VStack(alignment: .leading, spacing: 18) {
             Text("What to know before adding").font(.nuna(size: 28, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
             VStack(spacing: 0) {
-                tip("lock", "Lab Book keeps your own numbers. It doesn't test, read or judge them. Everything stays on this iPhone.")
+                tip("lock", "Advanced Labs keeps your own numbers. It doesn't test, read or judge them. Everything stays on this iPhone.")
                 NunaDivider()
                 tip("slider.horizontal.3", "A range comes from your own report. Type it in with a result and the page shows which markers sit inside it.")
                 NunaDivider()
-                tip("tablecells", "A file can be the Lab Book template (CSV), a WHOOP biomarker export or a FHIR file (.json).")
+                tip("tablecells", "A file can be the Advanced Labs template (CSV), a WHOOP biomarker export or a FHIR file (.json).")
                 NunaDivider()
                 tip("calendar", "Add one set of results at a time, with the date it was collected.")
                 NunaDivider()
@@ -157,7 +157,7 @@ struct NunaLabTestFlow: View {
             }
             .padding(.horizontal, 18).background(NunaPalette.cardSurface, in: RoundedRectangle(cornerRadius: NunaRadius.card, style: .continuous))
             if let template = NunaLabStore.templateFile() {
-                ShareLink(item: template, subject: Text("Lab Book template"), message: Text("Lab Book template")) {
+                ShareLink(item: template, subject: Text("Advanced Labs template"), message: Text("Advanced Labs template")) {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.down.doc").font(.nuna(size: 15, weight: .bold))
                         Text("Download template").font(.nuna(size: 14, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase)

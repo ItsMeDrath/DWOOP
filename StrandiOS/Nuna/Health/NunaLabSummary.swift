@@ -545,7 +545,7 @@ struct NunaLabSummaryPage: View {
         let text: String
         if judged.isEmpty { text = String(localized: "Add the range from your own report with a result, and this page shows which markers sit inside it.") }
         else if outside == 0 { text = String(localized: "Every marker with a range sits inside it.") }
-        else { text = String(localized: "\(outside) of \(judged.count) markers with a range sit outside it. The range comes from your own report; Lab Book doesn't judge it.") }
+        else { text = String(localized: "\(outside) of \(judged.count) markers with a range sit outside it. The range comes from your own report; Advanced Labs doesn't judge it.") }
         return VStack(alignment: .leading, spacing: 12) {
             Text(verbatim: text).font(.nuna(size: 16, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).fixedSize(horizontal: false, vertical: true).textCase(nil)
         }

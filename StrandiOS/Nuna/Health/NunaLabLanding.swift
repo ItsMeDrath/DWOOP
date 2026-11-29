@@ -30,7 +30,7 @@ struct NunaLabLandingPage: View {
 
     var body: some View {
         let list = ordered
-        NunaDetailScreen("Lab Book") {
+        NunaDetailScreen("Advanced Labs") {
             if !loaded {
                 ProgressView().tint(NunaPalette.textSecondary).frame(maxWidth: .infinity, minHeight: 160)
             } else if list.isEmpty {
@@ -159,9 +159,9 @@ struct NunaLabLandingPage: View {
     /// What Lab Book is and is not, in three short parts.
     private var disclaimer: some View {
         VStack(alignment: .leading, spacing: 14) {
-            note("Your privacy comes first", "Everything you add stays on this iPhone. Lab Book has no account and sends nothing anywhere.")
-            note("Important note", "Lab Book is not a laboratory or a healthcare provider. It keeps the numbers you give it and shows them against the range from your own report, and it cannot check them.")
-            note("Medical disclaimer", "What Lab Book shows is not medical advice and is not meant to diagnose, prevent, monitor or treat any condition. Talk to your doctor about your results, and don't change your care because of this page.")
+            note("Your privacy comes first", "Everything you add stays on this iPhone. Advanced Labs has no account and sends nothing anywhere.")
+            note("Important note", "Advanced Labs is not a laboratory or a healthcare provider. It keeps the numbers you give it and shows them against the range from your own report, and it cannot check them.")
+            note("Medical disclaimer", "What Advanced Labs shows is not medical advice and is not meant to diagnose, prevent, monitor or treat any condition. Talk to your doctor about your results, and don't change your care because of this page.")
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
         .background(NunaPalette.cardSurface, in: RoundedRectangle(cornerRadius: NunaRadius.card, style: .continuous))
