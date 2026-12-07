@@ -27,6 +27,25 @@ final class StrainScorerTests: XCTestCase {
         XCTAssertEqual(StrainScorer.trimpToStrain(100), 51.96, accuracy: 1e-2)
     }
 
+    func testActivityEffortNeededInvertsDailyLogAggregation() {
+        let denominator = StrainScorer.strainDenominator
+        let needed = StrainScorer.activityEffortNeeded(day: 10, targetDay: 16, denominator: denominator)
+        XCTAssertGreaterThan(needed, 0)
+        XCTAssertEqual(StrainScorer.effortAfter(day: 10, adding: needed, denominator: denominator),
+                       16, accuracy: 0.02)
+        XCTAssertEqual(StrainScorer.activityEffortNeeded(day: 16, targetDay: 16, denominator: denominator),
+                       0, accuracy: 1e-9)
+        XCTAssertEqual(StrainScorer.activityEffortNeeded(day: 18, targetDay: 16, denominator: denominator),
+                       0, accuracy: 1e-9)
+    }
+
+    func testActivityEffortNeededUsesMethodSpecificDenominator() {
+        let denominator = StrainScorer.logMapDenominator(method: .banister, sex: "male")
+        let needed = StrainScorer.activityEffortNeeded(day: 10, targetDay: 16, denominator: denominator)
+        XCTAssertEqual(StrainScorer.effortAfter(day: 10, adding: needed, denominator: denominator),
+                       16, accuracy: 0.02)
+    }
+
     func testStrainGoldenEdwardsZone5() {
         // 600 z5 samples at 1 Hz, resting 60, max 190. TRIMP = 600*5*(1/60)=50.
         // Effort = 100*ln(51)/ln(7201) = 44.27 (was 9.3 on the 0–21 axis).
