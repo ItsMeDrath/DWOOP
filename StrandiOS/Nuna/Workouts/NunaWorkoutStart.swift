@@ -935,8 +935,8 @@ private struct NunaWorkoutTargetSheet: View {
         }()
         return VStack(spacing: 20) {
             HStack(alignment: .top, spacing: 8) {
-                stat("Current\\nStrain", dayEffort.map { effortNumber($0 * factor) } ?? "–")
-                stat("After activity\\n(est.)", free ? "–" : effortNumber(after * factor), color: afterColor)
+                stat("Current\nStrain", dayEffort.map { effortNumber($0 * factor) } ?? "–")
+                stat("After activity\n(est.)", free ? "–" : effortNumber(after * factor), color: afterColor)
             }
             .padding(.horizontal, NunaSpacing.screenH + 18)
             effortBar(activity: estimatedEffort, activityBand: activityTarget?.range,
@@ -990,7 +990,7 @@ private struct NunaWorkoutTargetSheet: View {
                         p.addLine(to: CGPoint(x: hi, y: y0))
                         ctx.stroke(p, with: .color(NunaPalette.textSecondary.opacity(0.7)), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [3, 3]))
                     }
-                    Text(verbatim: "\\(effortNumber(activityBand.lowerBound * UnitFormatter.effortScaleFactor))–\\(effortNumber(activityBand.upperBound * UnitFormatter.effortScaleFactor))")
+                    Text(verbatim: "\(effortNumber(activityBand.lowerBound * UnitFormatter.effortScaleFactor))–\(effortNumber(activityBand.upperBound * UnitFormatter.effortScaleFactor))")
                         .font(.nuna(size: NunaTypeSize.caption, weight: .bold, design: NunaType.design)).monospacedDigit()
                         .foregroundStyle(NunaPalette.textSecondary)
                         .padding(.horizontal, 8).background(NunaPalette.canvas)
@@ -1179,14 +1179,14 @@ private struct NunaWorkoutTargetSheet: View {
         let sex = UserDefaults.standard.string(forKey: "profile.sex") ?? ""
         let denominator = StrainScorer.logMapDenominator(method: PuffinExperiment.effortMethod, sex: sex)
         guard let target = optimalActivityEffortTarget(dayEffort: dayEffort, recovery: charge, denominator: denominator) else {
-            return String(localized: "WHOOP suggests \\(title) for Recovery \\(s.charge).")
+            return String(localized: "WHOOP suggests \(title) for Recovery \(s.charge).")
         }
         let activity = effortNumber(target.midpoint * UnitFormatter.effortScaleFactor)
         let daily = effortNumber(target.dailyMidpoint)
         if target.midpoint <= 0 {
-            return String(localized: "WHOOP suggests \\(title) for Recovery \\(s.charge). Today's optimal Strain target (\\(daily)) is already reached.")
+            return String(localized: "WHOOP suggests \(title) for Recovery \(s.charge). Today's optimal Strain target (\(daily)) is already reached.")
         }
-        return String(localized: "WHOOP suggests \\(title) for Recovery \\(s.charge) (+\\(activity) activity Strain to reach today's optimal Strain of \\(daily)).")
+        return String(localized: "WHOOP suggests \(title) for Recovery \(s.charge) (+\(activity) activity Strain to reach today's optimal Strain of \(daily)).")
     }
 
     // MARK: Actions
