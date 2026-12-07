@@ -68,7 +68,16 @@ struct NunaCapsuleChart: View {
 
     // MARK: Drawing
 
-    private func zoneColor(_ v: Double) -> Color { nunaChargeColor(v) }
+    /// The ring displays the recovery score after UnitFormatter's display adjustment and rounding.
+    /// Use that exact displayed integer for both the capsule colour and the selected-day figure.
+    private func displayedRecovery(_ raw: Double) -> Int {
+        Int(UnitFormatter.recoveryDisplayValue(raw).rounded())
+    }
+
+    /// Match the Recovery ring's 0–33 red, 34–66 yellow, 67–100 green bands using its displayed value.
+    private func zoneColor(_ raw: Double) -> Color {
+        NunaScoreStyle.chargeColor(Double(displayedRecovery(raw)))
+    }
 
     private func draw(_ ctx: inout GraphicsContext, size: CGSize, keys: [String], charge: [String: Double], effort: [String: Double], selected: String?) {
         let n = max(keys.count, 1)
@@ -132,7 +141,7 @@ struct NunaCapsuleChart: View {
     /// The two figures of a day, stacked above the capsule. Both are written in the main text colour, so they read on any card; a dot in the
     /// colour of the score (Charge's zone, Effort's blue) says which is which.
     private func figures(_ ctx: inout GraphicsContext, at cx: CGFloat, width: CGFloat, charge: Double?, effort: Double?) {
-        let cText = charge.map { "\(Int($0.rounded()))%" } ?? "–"
+        let cText = charge.map { "\(displayedRecovery($0))%" } ?? "–"
         let eText = effort.map { UnitFormatter.effortDisplay($0, scale: effortScale) } ?? "–"
         let rows: [(String, Color, CGFloat)] = [(cText, charge.map(zoneColor) ?? NunaPalette.textMuted, 9), (eText, effort.map(nunaEffortColor) ?? NunaPalette.textMuted, 25)]
         for (text, dot, y) in rows {
