@@ -221,7 +221,11 @@ struct NunaWorkoutStartView: View {
                 hasActiveWorkout: model.activeWorkout != nil)
                 .nunaSheetChrome(detents: [.large])
         }
-        .fullScreenCover(isPresented: $live) { NunaLiveWorkoutView(goal: NunaWorkoutGoal(target: model.workoutTarget), zoneBuzz: zoneBuzz, onClose: { live = false }) }
+        .fullScreenCover(isPresented: $live) {
+            NunaLiveWorkoutView(goal: NunaWorkoutGoal(target: model.workoutTarget), zoneBuzz: zoneBuzz,
+                                dayEffort: repo.today?.strain, recovery: repo.today?.recovery,
+                                onClose: { live = false })
+        }
         .overlay { if let c = countdown { countdownView(c) } }
     }
 
@@ -1227,6 +1231,8 @@ private struct NunaWorkoutTargetSheet: View {
 struct NunaLiveWorkoutView: View {
     let goal: NunaWorkoutGoal
     let zoneBuzz: Bool
+    let dayEffort: Double?
+    let recovery: Double?
     let onClose: () -> Void
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var repo: Repository
@@ -1555,13 +1561,18 @@ struct NunaLiveWorkoutView: View {
 
     private func activityRing(_ w: AppModel.ActiveWorkout, bpm: Int?, zone: Int, color: Color, size: CGFloat) -> some View {
         let isHeartRate = selectedTab == .heartRate
+        let factor = UnitFormatter.effortScaleFactor
+        let liveActivityStrain = w.liveStrain * factor
+        let sex = UserDefaults.standard.string(forKey: "profile.sex") ?? ""
+        let denominator = StrainScorer.logMapDenominator(method: PuffinExperiment.effortMethod, sex: sex)
+        let activityTarget = optimalActivityEffortTarget(dayEffort: dayEffort, recovery: recovery, denominator: denominator)?.midpoint
         let fraction = isHeartRate ? (hideBpm ? 0 : Double(bpm ?? 0) / max(zoneSet.maxHR, 1)) : w.liveStrain / 100
-        let number = isHeartRate ? (hideBpm ? "•••" : bpm.map(String.init) ?? "–") : String(format: "%.1f", locale: AppLanguage.activeLocale, w.liveStrain)
+        let number = isHeartRate ? (hideBpm ? "•••" : bpm.map(String.init) ?? "–") : String(format: "%.1f", locale: AppLanguage.activeLocale, liveActivityStrain)
         return NunaRingGauge(
             fraction: fraction,
             color: isHeartRate ? color : nunaEffortColor(w.liveStrain),
             gradient: isHeartRate ? nil : nunaEffortRingColors(w.liveStrain),
-            target: !isHeartRate && !goal.isFree ? (goal.estimatedEffort / 100)...(goal.estimatedEffort / 100) : nil,
+            target: !isHeartRate ? activityTarget.map { ($0 / 100)...($0 / 100) } : nil,
             size: size,
             lineWidth: 16
         ) {
@@ -1587,10 +1598,10 @@ struct NunaLiveWorkoutView: View {
                             .foregroundStyle(NunaPalette.textSecondary)
                     }
                 } else {
-                    Text(w.samples.isEmpty ? "Waiting for HR" : (w.liveStrain < 33 ? "Light" : (w.liveStrain < 66 ? "Moderate" : "High")))
+                    Text(w.samples.isEmpty ? "Waiting for HR" : (liveActivityStrain < 7 ? "Light" : (liveActivityStrain < 14 ? "Moderate" : "High")))
                         .font(.nuna(size: NunaTypeSize.sub, weight: .bold))
                         .foregroundStyle(NunaPalette.textSecondary)
-                    Text("0–100")
+                    Text("0–21")
                         .font(.nuna(size: NunaTypeSize.caption, weight: .semibold))
                         .foregroundStyle(NunaPalette.textMuted)
                 }
