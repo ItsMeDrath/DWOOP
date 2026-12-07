@@ -1169,12 +1169,20 @@ private struct NunaWorkoutTargetSheet: View {
     }
 
     /// "WHOOP suggests steady zone 2, 42 min for Charge 51 (+31–46 Effort)."
+    /// The suggested session's target is the activity Strain needed to reach today's optimal daily midpoint.
     private func sentence(_ s: NunaDayPlanResult) -> String {
         let title = s.title.prefix(1).lowercased() + s.title.dropFirst()
-        guard let lo = s.plan.effortLow, let hi = s.plan.effortHigh else {
-            return String(localized: "WHOOP suggests \(title) for Recovery \(s.charge).")
+        let sex = UserDefaults.standard.string(forKey: "profile.sex") ?? ""
+        let denominator = StrainScorer.logMapDenominator(method: PuffinExperiment.effortMethod, sex: sex)
+        guard let target = optimalActivityEffortTarget(dayEffort: dayEffort, recovery: charge, denominator: denominator) else {
+            return String(localized: "WHOOP suggests \\(title) for Recovery \\(s.charge).")
         }
-        return String(localized: "WHOOP suggests \(title) for Recovery \(s.charge) (+\(Int(lo.rounded()))–\(Int(hi.rounded())) Strain).")
+        let activity = effortNumber(target.midpoint * UnitFormatter.effortScaleFactor)
+        let daily = effortNumber(target.dailyMidpoint)
+        if target.midpoint <= 0 {
+            return String(localized: "WHOOP suggests \\(title) for Recovery \\(s.charge). Today's optimal Strain target (\\(daily)) is already reached.")
+        }
+        return String(localized: "WHOOP suggests \\(title) for Recovery \\(s.charge) (+\\(activity) activity Strain to reach today's optimal Strain of \\(daily)).")
     }
 
     // MARK: Actions
