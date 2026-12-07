@@ -3,7 +3,7 @@ import SwiftUI
 import StrandDesign
 
 /// What stands where stress would be while the reading is still learning the person. Stress compares today's heart rate and HRV with the
-/// person's own baseline from their last 14 nights, so until those nights are in nothing about stress is shown: a figure from a baseline
+/// person's own baseline from their last 7 nights, so until those nights are in nothing about stress is shown: a figure from a baseline
 /// that is not there yet would look exact and not be.
 struct NunaStressCalibrationCard: View {
     let nights: Int
@@ -106,7 +106,7 @@ struct NunaNightSegments: View {
     }
 }
 
-/// The message and the 14 segments of the stress monitor.
+/// The message and the 7 segments of the stress monitor.
 struct NunaStressCalibrationBody: View {
     let nights: Int
     private var left: Int { max(StressEngine.requiredNights - nights, 0) }
