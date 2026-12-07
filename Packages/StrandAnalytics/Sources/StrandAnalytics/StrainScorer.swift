@@ -358,6 +358,26 @@ public enum StrainScorer {
         return min(trimpToStrain(trimp(day) + trimp(activity), denominator: denominator), maxStrain)
     }
 
+    /// Activity Effort required to move a day's existing Effort to a target daily Effort.
+    ///
+    /// Daily Effort and activity Effort are both logarithmic views of TRIMP, but they are not additive.
+    /// This reverses the daily aggregation: subtract the current day's underlying TRIMP from the target
+    /// day's TRIMP, then map only that remaining TRIMP back onto the activity Effort axis.
+    /// Inputs and output use the internal 0–100 Effort axis. Supply the same method-specific denominator
+    /// used by the day's scorer (including Banister's sex-specific denominator).
+    public static func activityEffortNeeded(day: Double, targetDay: Double,
+                                            denominator: Double = strainDenominator) -> Double {
+        guard denominator > 1 else { return 0 }
+        let current = min(max(day, 0), maxStrain)
+        let target = min(max(targetDay, 0), maxStrain)
+        guard target > current else { return 0 }
+        let currentTRIMP = pow(denominator, current / maxStrain) - 1
+        let targetTRIMP = pow(denominator, target / maxStrain) - 1
+        let remainingTRIMP = max(targetTRIMP - currentTRIMP, 0)
+        let activity = maxStrain * log1p(remainingTRIMP) / log(denominator)
+        return min(max(activity, 0), maxStrain)
+    }
+
     // MARK: - Denominator calibration
 
     /// Calibrate D from (TRIMP, reference_strain) pairs via the through-origin
