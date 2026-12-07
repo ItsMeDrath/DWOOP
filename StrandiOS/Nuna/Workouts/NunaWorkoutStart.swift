@@ -918,47 +918,50 @@ private struct NunaWorkoutTargetSheet: View {
         let day = dayEffort ?? 0
         let sex = UserDefaults.standard.string(forKey: "profile.sex") ?? ""
         let denominator = StrainScorer.logMapDenominator(method: PuffinExperiment.effortMethod, sex: sex)
+        let factor = UnitFormatter.effortScaleFactor
         let free = goal.isFree
         let after = free ? day : StrainScorer.effortAfter(day: day, adding: estimatedEffort, denominator: denominator)
-        let band = CoupledView.optimalStrainRange(recovery: charge).map {
-            (Double($0.lowerBound) / UnitFormatter.effortScaleFactor)...(Double($0.upperBound) / UnitFormatter.effortScaleFactor)
+        let dailyBand = CoupledView.optimalStrainRange(recovery: charge).map {
+            (Double($0.lowerBound) / factor)...(Double($0.upperBound) / factor)
         }
+        let activityTarget = optimalActivityEffortTarget(dayEffort: dayEffort, recovery: charge, denominator: denominator)
         let afterColor: Color = {
-            guard !free, let b = band else { return NunaPalette.textPrimary }
+            guard !free, let b = dailyBand else { return NunaPalette.textPrimary }
             return after < b.lowerBound ? NunaPalette.textPrimary : (after <= b.upperBound ? NunaPalette.charge : NunaPalette.warning)
         }()
         return VStack(spacing: 20) {
             HStack(alignment: .top, spacing: 8) {
-                stat("Current\neffort", dayEffort.map(effortNumber) ?? "–")
-                stat("After activity\n(est.)", free ? "–" : effortNumber(after), color: afterColor)
+                stat("Current\\nStrain", dayEffort.map { effortNumber($0 * factor) } ?? "–")
+                stat("After activity\\n(est.)", free ? "–" : effortNumber(after * factor), color: afterColor)
             }
             .padding(.horizontal, NunaSpacing.screenH + 18)
-            effortBar(current: day, after: after, band: band, free: free,
-                      target: free ? nil : effortNumber(estimatedEffort))
+            effortBar(activity: estimatedEffort, activityBand: activityTarget?.range,
+                      activityTarget: activityTarget?.midpoint, free: free,
+                      target: free ? nil : effortNumber(estimatedEffort * factor))
         }
         .animation(reduceMotion ? nil : StrandMotion.gentle, value: estimatedEffort)
     }
 
-    /// A thick band from edge to edge. What the day holds and what the session adds are hatched in green along it, the target sits in a
-    /// green box on the band under its label, and a dashed bracket under the band marks the range that suits today.
-    private func effortBar(current: Double, after: Double, band: ClosedRange<Double>?, free: Bool, target: String?) -> some View {
+    /// The bar uses the ACTIVITY-Strain axis. Its white midpoint marker and bracket are the
+    /// activity Strain required to land inside today's optimal DAILY Strain band.
+    private func effortBar(activity: Double, activityBand: ClosedRange<Double>?, activityTarget: Double?,
+                           free: Bool, target: String?) -> some View {
         GeometryReader { geo in
             let w = geo.size.width
             let unit = w / 100
-            let lo = (band?.lowerBound ?? 0).clamped(0, 100) * unit
-            let hi = (band?.upperBound ?? 0).clamped(0, 100) * unit
-            let cur = current.clamped(0, 100) * unit
-            let end = (free ? current : after).clamped(0, 100) * unit
+            let lo = (activityBand?.lowerBound ?? 0).clamped(0, 100) * unit
+            let hi = (activityBand?.upperBound ?? 0).clamped(0, 100) * unit
+            let end = (free ? 0 : activity).clamped(0, 100) * unit
+            let marker = (activityTarget ?? 0).clamped(0, 100) * unit
             let barH: CGFloat = 22, top: CGFloat = 20
             let pillW: CGFloat = 74
-            // The box sits half-way along what the session adds, kept inside the screen.
-            let pillX = min(max((cur + end) / 2, 62), w - 62)
+            let pillX = min(max(end / 2, 62), w - 62)
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(NunaPalette.field).frame(width: w, height: barH).offset(y: top)
-                NunaHatch(colors: nunaEffortRingColors(free ? current : after)).frame(width: max(end, 0), height: barH).offset(y: top)
-                if band != nil {
-                    // A white mark where the range that suits today begins, like the one on the Effort ring.
-                    Rectangle().fill(NunaPalette.mapOverlayText).frame(width: 3, height: barH + 8).offset(x: max(lo - 1.5, 0), y: top - 4)
+                NunaHatch(colors: nunaEffortRingColors(activity)).frame(width: max(end, 0), height: barH).offset(y: top)
+                if activityTarget != nil {
+                    Rectangle().fill(NunaPalette.mapOverlayText).frame(width: 3, height: barH + 8)
+                        .offset(x: max(marker - 1.5, 0), y: top - 4)
                 }
                 if let target {
                     Text("Activity strain").font(.nuna(size: 11, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase)
@@ -971,8 +974,7 @@ private struct NunaWorkoutTargetSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(NunaPalette.charge, lineWidth: 2))
                         .position(x: pillX, y: top + barH / 2)
                 }
-                if let band {
-                    // Bracket: down from each end of the range, a dashed line between with rounded corners, and the range on the line.
+                if let activityBand {
                     Canvas { ctx, _ in
                         var p = Path()
                         let y0 = top + barH + 4, y1 = top + barH + 22, r: CGFloat = 8
@@ -984,7 +986,7 @@ private struct NunaWorkoutTargetSheet: View {
                         p.addLine(to: CGPoint(x: hi, y: y0))
                         ctx.stroke(p, with: .color(NunaPalette.textSecondary.opacity(0.7)), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: [3, 3]))
                     }
-                    Text(verbatim: "\(effortNumber(band.lowerBound))–\(effortNumber(band.upperBound))")
+                    Text(verbatim: "\\(effortNumber(activityBand.lowerBound * UnitFormatter.effortScaleFactor))–\\(effortNumber(activityBand.upperBound * UnitFormatter.effortScaleFactor))")
                         .font(.nuna(size: NunaTypeSize.caption, weight: .bold, design: NunaType.design)).monospacedDigit()
                         .foregroundStyle(NunaPalette.textSecondary)
                         .padding(.horizontal, 8).background(NunaPalette.canvas)
@@ -992,7 +994,7 @@ private struct NunaWorkoutTargetSheet: View {
                 }
             }
         }
-        .frame(height: band == nil ? 42 : 74)
+        .frame(height: activityBand == nil ? 42 : 74)
         .padding(.bottom, 16)
     }
 
