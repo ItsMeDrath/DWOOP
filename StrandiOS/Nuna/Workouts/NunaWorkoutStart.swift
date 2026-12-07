@@ -1573,7 +1573,9 @@ struct NunaLiveWorkoutView: View {
             gradient: isHeartRate ? nil : nunaEffortRingColors(w.liveStrain),
             target: !isHeartRate ? activityTarget.map { ($0 / 100)...($0 / 100) } : nil,
             size: size,
-            lineWidth: 16
+            // Double the activity ring's stroke width, growing inward from the fixed outer edge.
+            // Keep the gauge diameter and the centre content layout/font sizes unchanged.
+            lineWidth: 32
         ) {
             VStack(spacing: 8) {
                 Text(isHeartRate ? "Heart rate" : "Activity strain")
