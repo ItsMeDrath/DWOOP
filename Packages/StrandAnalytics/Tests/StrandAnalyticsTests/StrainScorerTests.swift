@@ -29,13 +29,24 @@ final class StrainScorerTests: XCTestCase {
 
     func testActivityEffortNeededInvertsDailyLogAggregation() {
         let denominator = StrainScorer.strainDenominator
-        let needed = StrainScorer.activityEffortNeeded(day: 10, targetDay: 16, denominator: denominator)
+        let displayScale = 21.0 / 100.0
+        let currentDay = 10.0 / displayScale
+        let targetDay = 16.0 / displayScale
+        let needed = StrainScorer.activityEffortNeeded(day: currentDay, targetDay: targetDay, denominator: denominator)
         XCTAssertGreaterThan(needed, 0)
-        XCTAssertEqual(StrainScorer.effortAfter(day: 10, adding: needed, denominator: denominator),
+        XCTAssertEqual(needed * displayScale, 15.8, accuracy: 0.02)
+        XCTAssertEqual(StrainScorer.effortAfter(day: currentDay, adding: needed, denominator: denominator) * displayScale,
                        16, accuracy: 0.02)
-        XCTAssertEqual(StrainScorer.activityEffortNeeded(day: 16, targetDay: 16, denominator: denominator),
+
+        // A 4-point activity score is not added directly to a 10-point daily score.
+        let walkingActivity = 4.0 / displayScale
+        let afterWalking = StrainScorer.effortAfter(day: currentDay, adding: walkingActivity, denominator: denominator) * displayScale
+        XCTAssertGreaterThan(afterWalking, 10)
+        XCTAssertLessThan(afterWalking, 14)
+
+        XCTAssertEqual(StrainScorer.activityEffortNeeded(day: targetDay, targetDay: targetDay, denominator: denominator),
                        0, accuracy: 1e-9)
-        XCTAssertEqual(StrainScorer.activityEffortNeeded(day: 18, targetDay: 16, denominator: denominator),
+        XCTAssertEqual(StrainScorer.activityEffortNeeded(day: 18.0 / displayScale, targetDay: targetDay, denominator: denominator),
                        0, accuracy: 1e-9)
     }
 
