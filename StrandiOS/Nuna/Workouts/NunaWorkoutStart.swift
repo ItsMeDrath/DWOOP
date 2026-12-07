@@ -62,6 +62,25 @@ struct NunaWorkoutGoal: Equatable {
     }
 }
 
+
+/// Convert today's recovery-based optimal DAILY Strain band into the equivalent ACTIVITY Strain
+/// needed to reach each point in that band. This uses the scorer's method-specific logarithmic
+/// denominator; daily and activity display values are never subtracted directly.
+private func optimalActivityEffortTarget(dayEffort: Double?, recovery: Double?, denominator: Double)
+    -> (range: ClosedRange<Double>, midpoint: Double, dailyMidpoint: Double)? {
+    guard let dailyBand = CoupledView.optimalStrainRange(recovery: recovery) else { return nil }
+    let factor = UnitFormatter.effortScaleFactor
+    let day = dayEffort ?? 0
+    let lower = StrainScorer.activityEffortNeeded(
+        day: day, targetDay: Double(dailyBand.lowerBound) / factor, denominator: denominator)
+    let upper = StrainScorer.activityEffortNeeded(
+        day: day, targetDay: Double(dailyBand.upperBound) / factor, denominator: denominator)
+    let dailyMidpoint = Double(dailyBand.lowerBound + dailyBand.upperBound) / 2
+    let midpoint = StrainScorer.activityEffortNeeded(
+        day: day, targetDay: dailyMidpoint / factor, denominator: denominator)
+    return (lower...upper, midpoint, dailyMidpoint)
+}
+
 // MARK: - Start (WorkoutStart)
 
 struct NunaWorkoutStartView: View {
