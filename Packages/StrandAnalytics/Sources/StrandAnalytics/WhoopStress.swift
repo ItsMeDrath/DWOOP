@@ -5,7 +5,7 @@ import WhoopProtocol
 //
 // What it follows is the public description of WHOOP's Stress Monitor, which gives no formula:
 //   • a real-time score from 0 to 3 from the heart rate AND the heart rate variability in the moment, against a personal baseline
-//     (a heart rate variability baseline from the last 14 days, and the typical resting heart rate);
+//     (a heart rate variability baseline from the last 7 days, and the typical resting heart rate);
 //   • the effect of exercise is limited by taking motion into account;
 //   • stress is split three ways: Total day (it includes exercise and sleep), Non-activity (outside Strain activities and sleep) and
 //     Sleep (stress while asleep, where lower is better);
@@ -83,7 +83,7 @@ public enum WhoopStress {
 
     // MARK: - Baseline
 
-    /// What the score is measured against: the last 14 nights.
+    /// What the score is measured against: the last 7 nights.
     public struct Baseline: Equatable, Sendable, Codable {
         /// Mean and spread of the natural log of the nightly RMSSD (ms).
         public let hrvLnMean: Double
@@ -98,8 +98,8 @@ public enum WhoopStress {
             self.restingHR = restingHR; self.restingHRSD = restingHRSD; self.nights = nights
         }
 
-        /// From the nightly figures, oldest first; uses the newest `window` (14) of them. nil with fewer than 4 of either.
-        public static func from(nightlyRMSSD: [Double], nightlyRestingHR: [Double], window: Int = 14) -> Baseline? {
+        /// From the nightly figures, oldest first; uses the newest `window` (7) of them. nil with fewer than 4 of either.
+        public static func from(nightlyRMSSD: [Double], nightlyRestingHR: [Double], window: Int = 7) -> Baseline? {
             let hrv = Array(nightlyRMSSD.filter { $0 > 0 }.suffix(window)).map { log($0) }
             let rhr = Array(nightlyRestingHR.filter { $0 > 0 }.suffix(window))
             guard hrv.count >= 4, rhr.count >= 4 else { return nil }
@@ -305,8 +305,8 @@ public enum WhoopStress {
     /// the last `wakeDays` days. It exists only once `requiredNights` nights are in; before that the reading is calibrating and shows nothing.
     public struct Calibration: Equatable, Sendable, Codable {
         /// Bumped when the method changes, so an older record is rebuilt rather than trusted.
-        public static let version = 3
-        public static let requiredNights = 14
+        public static let version = 4
+        public static let requiredNights = 7
         /// Days the two waking constants are read from: the newest 60 that have data, not the 14 of the baseline. With 14 the constants
         /// followed the person so closely that a hard fortnight became the new normal: three hard weeks read as ordinary by the second week,
         /// and the week after read as unusually calm. Over 60 days a hard or an easy spell stays visible, and the constants still follow a
