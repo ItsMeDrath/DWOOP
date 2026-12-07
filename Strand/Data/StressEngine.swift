@@ -5,7 +5,7 @@ import StrandAnalytics
 
 /// Where the stress reading is: still learning the person, or ready to show.
 ///
-/// The WHOOP-reference reading (`WhoopStress`) needs 14 nights of the person's own sleep to set its baseline and its two waking
+/// The WHOOP-reference reading (`WhoopStress`) needs 7 nights of the person's own sleep to set its baseline and its two waking
 /// constants. Until those nights are in, nothing about stress is shown (a figure from a half-built baseline would look exact and not be),
 /// and the surfaces say how far along it is.
 enum StressStatus: Equatable {
@@ -23,7 +23,7 @@ enum StressStatus: Equatable {
 ///
 /// - A main night is the longest sleep of at least four hours that ends on a local day. It counts toward the 14 once its heart rate and HRV
 ///   could be read (a night the strap was not worn for is skipped, not guessed).
-/// - The baseline is the newest 14 such nights; the two waking constants are set from the waking, sedentary epochs of the newest 60 days
+/// - The baseline is the newest 7 such nights; the two waking constants are set from the waking, sedentary epochs of the newest 60 days
 ///   (`WhoopStress.calibrated`, `WhoopStress.Calibration.wakeDays`). The record is kept in `UserDefaults` and rebuilt when a newer night arrives or the method's version changes.
 /// - Nothing here changes `DaytimeStress`, which stays in the package as the previous formula.
 @MainActor
