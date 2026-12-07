@@ -140,9 +140,13 @@ struct NunaChargeEffortLines: View {
         .frame(height: 245)
     }
 
-    /// The zone colours of this chart, as sampled from the reference (a lime green, a soft yellow and a red a little deeper than the rings').
-    private func zone(_ v: Double) -> Color {
-        v >= 67 ? Color(red: 0.49, green: 0.86, blue: 0.38) : (v >= 34 ? Color(red: 0.95, green: 0.87, blue: 0.41) : Color(red: 0.84, green: 0.24, blue: 0.27))
+    /// Match the Recovery ring: classify the rounded, display-adjusted percentage, not the raw stored value.
+    private func displayedRecovery(_ raw: Double) -> Int {
+        Int(UnitFormatter.recoveryDisplayValue(raw).rounded())
+    }
+
+    private func zone(_ raw: Double) -> Color {
+        NunaScoreStyle.chargeColor(Double(displayedRecovery(raw)))
     }
 
     @ViewBuilder private func chargeLine(_ cx: @escaping (Int) -> CGFloat, _ yc: @escaping (Double) -> CGFloat, _ ye: @escaping (Double) -> CGFloat) -> some View {
@@ -152,7 +156,7 @@ struct NunaChargeEffortLines: View {
         ForEach(pts, id: \.0) { pt in
             let on = pt.1 == litKey
             ring(zone(pt.2)).position(x: cx(pt.0), y: yc(pt.2))
-            Text(verbatim: String(format: "%.0f%%", pt.2)).font(.nunaBoldFigure(size: 11.5))
+            Text(verbatim: "\(displayedRecovery(pt.2))%").font(.nunaBoldFigure(size: 11.5))
                 .foregroundStyle(zone(pt.2)).fixedSize()
                 .position(x: cx(pt.0) + closeShift(pt.1, yc, ye, side: -1), y: yc(pt.2) + (chargeIsHigher(pt.1, yc, ye) ? -13.5 : 15))
         }
