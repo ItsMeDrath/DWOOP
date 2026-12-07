@@ -52,8 +52,11 @@ final class StrainScorerTests: XCTestCase {
 
     func testActivityEffortNeededUsesMethodSpecificDenominator() {
         let denominator = StrainScorer.logMapDenominator(method: .banister, sex: "male")
-        let needed = StrainScorer.activityEffortNeeded(day: 10, targetDay: 16, denominator: denominator)
-        XCTAssertEqual(StrainScorer.effortAfter(day: 10, adding: needed, denominator: denominator),
+        let displayScale = 21.0 / 100.0
+        let day = 10.0 / displayScale
+        let target = 16.0 / displayScale
+        let needed = StrainScorer.activityEffortNeeded(day: day, targetDay: target, denominator: denominator)
+        XCTAssertEqual(StrainScorer.effortAfter(day: day, adding: needed, denominator: denominator) * displayScale,
                        16, accuracy: 0.02)
     }
 
