@@ -1172,8 +1172,7 @@ private struct NunaWorkoutTargetSheet: View {
         }
     }
 
-    /// "WHOOP suggests steady zone 2, 42 min for Charge 51 (+31–46 Effort)."
-    /// The suggested session's target is the activity Strain needed to reach today's optimal daily midpoint.
+    /// The suggested session reports the activity Strain needed to reach today's optimal daily midpoint.
     private func sentence(_ s: NunaDayPlanResult) -> String {
         let title = s.title.prefix(1).lowercased() + s.title.dropFirst()
         let sex = UserDefaults.standard.string(forKey: "profile.sex") ?? ""
