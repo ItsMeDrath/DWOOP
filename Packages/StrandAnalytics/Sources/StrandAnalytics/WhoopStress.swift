@@ -301,16 +301,16 @@ public enum WhoopStress {
 
     // MARK: - Calibration record
 
-    /// Everything the reading needs about one person, kept between runs: the 14-night baseline and the two waking constants, set from
+    /// Everything the reading needs about one person, kept between runs: the 7-night baseline and the two waking constants, set from
     /// the last `wakeDays` days. It exists only once `requiredNights` nights are in; before that the reading is calibrating and shows nothing.
     public struct Calibration: Equatable, Sendable, Codable {
         /// Bumped when the method changes, so an older record is rebuilt rather than trusted.
         public static let version = 4
         public static let requiredNights = 7
-        /// Days the two waking constants are read from: the newest 60 that have data, not the 14 of the baseline. With 14 the constants
+        /// Days the two waking constants are read from: the newest 60 that have data, not the 7 of the baseline. With 14 the constants
         /// followed the person so closely that a hard fortnight became the new normal: three hard weeks read as ordinary by the second week,
         /// and the week after read as unusually calm. Over 60 days a hard or an easy spell stays visible, and the constants still follow a
-        /// slow change in fitness (through the 14-night baseline they are measured against). Measured with `Tools/StressSim --sixmonths`.
+        /// slow change in fitness (through the 7-night baseline they are measured against). Measured with `Tools/StressSim --sixmonths`.
         public static let wakeDays = 60
 
         public var version: Int
