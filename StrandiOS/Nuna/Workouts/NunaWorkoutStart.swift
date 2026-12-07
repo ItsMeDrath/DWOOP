@@ -312,8 +312,8 @@ struct NunaWorkoutStartView: View {
                     .foregroundStyle(NunaPalette.mapOverlayText.opacity(0.85))
                 Toggle("", isOn: $trackRoute.animation(reduceMotion ? nil : .easeInOut(duration: 0.25)))
                     .labelsHidden()
-                    // Use an explicit iOS blue so the active switch track stays distinct from its white thumb.
-                    .tint(Color(red: 0.0, green: 0.48, blue: 1.0))
+                    // Match the Strain target switch exactly.
+                    .tint(NunaPalette.effortModerate)
             }
             .padding(.leading, 14)
             .padding(.trailing, 6)
