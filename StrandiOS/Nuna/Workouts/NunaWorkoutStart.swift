@@ -94,8 +94,13 @@ struct NunaWorkoutStartView: View {
     @State private var live = false
     @State private var mapPosition: MapCameraPosition = .userLocation(followsHeading: false, fallback: .automatic)
     @StateObject private var locationPreview = NunaWorkoutLocationPreview()
+    /// The "Track Route" switch. On by default: a route sport records its GPS route. Off records no location at all (a treadmill),
+    /// and the hero shows the strap instead of the map.
+    @State private var trackRoute = true
 
     private var isDistance: Bool { WorkoutCatalog.sport(named: chosen)?.isDistanceSport ?? false }
+    /// A route is shown and recorded: a route sport with the switch on.
+    private var showsRoute: Bool { isDistance && trackRoute }
     /// Lifting activities, which offer the Strength Trainer shortcut. "Strength" and "Strength Training" are one activity (the catalogue
     /// name is "Strength Training"), so a stored or picked old name is matched through the canonical sport too.
     private var isStrength: Bool {
@@ -155,7 +160,12 @@ struct NunaWorkoutStartView: View {
         }
         .onDisappear { model.stopRealtimeHR(); locationPreview.stop() }
         .onChange(of: chosen) { _, _ in
-            if !isDistance, goal.distanceOn { goal.distanceOn = false }
+            if !showsRoute, goal.distanceOn { goal.distanceOn = false }
+            updateLocationPreview()
+        }
+        .onChange(of: trackRoute) { _, _ in
+            // A distance target is read from the GPS route, so without one there is nothing to count.
+            if !showsRoute, goal.distanceOn { goal.distanceOn = false }
             updateLocationPreview()
         }
         .onChange(of: locationPreview.status) { _, status in
@@ -182,7 +192,7 @@ struct NunaWorkoutStartView: View {
                 lastGoal: $lastGoal,
                 startRequested: $startAfterTargetSetup,
                 sport: chosen,
-                isDistanceActivity: isDistance,
+                isDistanceActivity: showsRoute,
                 distanceSystem: distanceSystem,
                 zones: zoneSet.zones,
                 charge: repo.today?.recovery,
@@ -200,23 +210,31 @@ struct NunaWorkoutStartView: View {
 
     private func hero(height: CGFloat) -> some View {
         ZStack {
-            if isDistance {
+            if showsRoute {
                 Map(position: $mapPosition, interactionModes: []) {
                     UserAnnotation()
                 }
                 .mapStyle(.standard(elevation: .flat, emphasis: .muted))
                 .accessibilityLabel(Text("Current location map"))
             } else {
+                // No map to show (the route is off, or the activity has none): the strap itself sits behind the heart rate.
                 NunaPalette.card
-                Image(systemName: NunaSportPicker.symbol(for: chosen))
-                    .font(.system(size: 136, weight: .thin))
-                    .foregroundStyle(NunaPalette.textMuted.opacity(0.22))
+                Image("WHOOPBand")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: 340)
+                    .brightness(-0.03)
+                    .contrast(0.94)
+                    .saturation(0.9)
+                    .padding(.horizontal, 20)
+                    .accessibilityHidden(true)
             }
 
-            NunaPalette.shade.opacity(isDistance ? 0.38 : 0.12)
+            NunaPalette.shade.opacity(showsRoute ? 0.38 : 0.12)
 
             VStack(spacing: 0) {
                 heroHeader
+                if isDistance { routeToggle.padding(.top, 10) }
                 Spacer(minLength: 16)
                 heroHeartRate
                 Spacer(minLength: 16)
@@ -254,8 +272,7 @@ struct NunaWorkoutStartView: View {
 
             Button { showPicker = true } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: NunaSportPicker.symbol(for: chosen))
-                        .font(.nuna(size: 18, weight: .bold))
+                    NunaActivityGlyph(name: chosen, size: 24)
                     Text(LocalizedStringKey(chosen))
                         .font(.nuna(size: 15, weight: .heavy))
                         .lineLimit(1)
@@ -284,9 +301,31 @@ struct NunaWorkoutStartView: View {
         }
     }
 
+    /// "Track Route", under the header on the right: off records no GPS and shows the strap instead of the map.
+    private var routeToggle: some View {
+        HStack {
+            Spacer(minLength: 0)
+            HStack(spacing: 12) {
+                Text("Track Route")
+                    .font(.nuna(size: 14, weight: .semibold))
+                    .tracking(0.6)
+                    .foregroundStyle(NunaPalette.mapOverlayText.opacity(0.85))
+                Toggle("", isOn: $trackRoute.animation(reduceMotion ? nil : .easeInOut(duration: 0.25)))
+                    .labelsHidden()
+                    .tint(NunaPalette.accent)
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, 6)
+            .frame(height: 44)
+            .background(NunaPalette.mapOverlay.opacity(0.65), in: RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
+            .onChange(of: trackRoute) { _, _ in UISelectionFeedbackGenerator().selectionChanged() }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
     private var locationStatus: some View {
         HStack(spacing: 8) {
-            Image(systemName: isDistance ? "location.fill" : "location.slash")
+            Image(systemName: showsRoute ? "location.fill" : "location.slash")
                 .font(.nuna(size: 12, weight: .bold))
             Text(locationStatusText)
                 .font(.nuna(size: 12.5, weight: .bold))
@@ -301,6 +340,7 @@ struct NunaWorkoutStartView: View {
 
     private var locationStatusText: LocalizedStringKey {
         guard isDistance else { return "No GPS for this activity" }
+        guard trackRoute else { return "Route off · No GPS" }
         switch locationPreview.status {
         case .ready: return "GPS on · Current location"
         case .requesting: return "Finding current location"
@@ -439,7 +479,7 @@ struct NunaWorkoutStartView: View {
             withAnimation(.easeInOut(duration: 0.28)) {
                 if enabled {
                     goal = lastGoal.isFree ? .zoneOnly : lastGoal
-                    if !isDistance, goal.distanceOn { goal.distanceOn = false }
+                    if !showsRoute, goal.distanceOn { goal.distanceOn = false }
                     showTargetSetup = true
                 } else {
                     if !goal.isFree { lastGoal = goal }
@@ -472,7 +512,7 @@ struct NunaWorkoutStartView: View {
     }
 
     private func updateLocationPreview() {
-        if isDistance { locationPreview.start() } else { locationPreview.stop() }
+        if showsRoute { locationPreview.start() } else { locationPreview.stop() }
     }
 
     private func countdownView(_ c: Int) -> some View {
@@ -501,7 +541,7 @@ struct NunaWorkoutStartView: View {
             RecentSportsPrefs.recordSelection(chosen)
             // The weather and air at the start, so the session can be read against them afterwards.
             Task { await EnvironmentStore.shared.refreshIfNeeded(maxAge: 20 * 60) }
-            model.startWorkout(sport: chosen)
+            model.startWorkout(sport: chosen, trackRoute: isDistance ? trackRoute : nil)
             model.workoutTarget = goal.isFree ? nil : .init(
                 seconds: goal.timeOn ? goal.minutes * 60 : nil,
                 meters: goal.distanceOn ? goal.km * 1000 : nil,
@@ -827,7 +867,7 @@ private struct NunaWorkoutTargetSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Close target settings"))
-            Image(systemName: NunaSportPicker.symbol(for: sport)).font(.nuna(size: NunaTypeSize.h2, weight: .semibold))
+            NunaActivityGlyph(name: sport, size: 28)
             Text(LocalizedStringKey(sport)).font(.nuna(size: NunaTypeSize.h3, weight: .bold)).lineLimit(1)
             Spacer(minLength: 8)
             if !goal.isFree {
@@ -1645,7 +1685,8 @@ struct NunaLiveWorkoutView: View {
     // MARK: metrics
 
     private func usesRoute(_ w: AppModel.ActiveWorkout) -> Bool {
-        model.gpsRecorder.isRecording || (WorkoutCatalog.all.first(where: { $0.name == w.sport })?.isDistanceSport ?? false)
+        // The route switch chosen at the start decides it: a run with "Track Route" off has none, whatever the sport's default is.
+        model.gpsRecorder.isRecording || model.activeWorkoutIsGps
     }
 
     private func split(_ s: String) -> (String, String) {
@@ -1671,7 +1712,8 @@ struct NunaLiveWorkoutView: View {
         let sensorSpeed = model.live.sensorSpeedKmh.flatMap { $0 > 0 ? $0 : nil }
         let activeSeconds = w.elapsed(at: Date())
         // A treadmill has no GPS: its own distance when the machine reports one, otherwise steps times a stride taken from the wearer's height.
-        let treadmillMeters: Double? = StravaActivityType.isTreadmill(w.sport) ? treadmillDistance(w, steps: sessionSteps, seconds: activeSeconds) : nil
+        // The same goes for a run or walk with the route off.
+        let treadmillMeters: Double? = NunaTreadmillEstimate.isOnFoot(w.sport) && !usesRoute(w) ? treadmillDistance(w, steps: sessionSteps, seconds: activeSeconds) : nil
         let meters: Double? = gps.pointCount > 0 ? gps.distanceM : treadmillMeters
         let dist = meters.map { split(UnitFormatter.distanceFromMeters($0, system: sys)) } ?? (dash, sys == .imperial ? "mi" : "km")
         // Pace: the GPS's, else the machine's speed, else the session average from the distance so far.

@@ -628,7 +628,7 @@ struct NunaProfileView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         if i > 0 { Rectangle().fill(NunaPalette.hairline).frame(height: 1) }
                         HStack(spacing: 12) {
-                            Image(systemName: sportSymbol(r.id)).font(.system(size: 20, weight: .regular)).foregroundStyle(NunaPalette.textSecondary).frame(width: 26)
+                            NunaActivityGlyph(name: r.id, size: 24).foregroundStyle(NunaPalette.textSecondary).frame(width: 26)
                             Text(verbatim: r.id).font(.nuna(size: 13.5, weight: .heavy)).tracking(nunaTrackingLabel * 1.2).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary).lineLimit(1)
                             if let a = r.avg { Text(verbatim: UnitFormatter.effortDisplay(a, scale: scale)).font(.nunaBoldFigure(size: 15)).foregroundStyle(NunaPalette.textSecondary) }
                             Spacer(minLength: 6)

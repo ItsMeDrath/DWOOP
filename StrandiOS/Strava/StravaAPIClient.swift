@@ -72,7 +72,7 @@ final class StravaAPIClient {
     func upload(row: WorkoutRow, route: [RouteMath.LatLng], elevationGainM: Double? = nil,
                 allowWithoutRoute: Bool = false, name: String? = nil, description: String? = nil,
                 strengthSets: [FitStrengthSet] = []) async throws -> StravaUploadResponse {
-        guard route.count >= 2 || StravaActivityType.isTreadmill(row.sport) || allowWithoutRoute else { throw StravaError.noRoute }
+        guard route.count >= 2 || StravaActivityType.isIndoorOnFoot(row.sport, hasRoute: false) || allowWithoutRoute else { throw StravaError.noRoute }
         let token = try await validAccessToken()
         let steps = await Self.stepsForUpload(row: row)
         let points = route.map { RoutePoint(lat: $0.lat, lon: $0.lon) }
@@ -94,7 +94,7 @@ final class StravaAPIClient {
         ]
         if let description, !description.isEmpty { fields["description"] = description }
         // Indoor: Strava hides the map and keeps the session off the segment leaderboards.
-        if StravaActivityType.isTreadmill(row.sport) { fields["trainer"] = "1" }
+        if StravaActivityType.isIndoorOnFoot(row.sport, hasRoute: route.count >= 2) { fields["trainer"] = "1" }
         request.httpBody = Self.multipartBody(
             boundary: boundary,
             fields: fields,

@@ -234,6 +234,13 @@ enum NunaActivityIcons {
     /// The asset name of the picture of an activity, or nil when it has none.
     static func asset(for name: String) -> String? { index[key(name)].map { "act-" + $0 } }
     static func has(_ name: String) -> Bool { asset(for: name) != nil }
+
+    /// The icon name of an activity for the views that take a symbol string (`NunaGlyph`, `NunaIconTile`, `NunaListRow`): `act:<id>` when the
+    /// activity has its picture, so it reads the same as in the activity picker, otherwise `fallback` (its SF Symbol by default).
+    static func iconName(for name: String, fallback: String? = nil) -> String {
+        if let asset = asset(for: name) { return "act:" + String(asset.dropFirst(4)) }
+        return fallback ?? ActivitySport.symbol(for: name)
+    }
 }
 
 /// An activity's picture at `size` points, in the colour of the surrounding foreground style; its SF Symbol when it has none.

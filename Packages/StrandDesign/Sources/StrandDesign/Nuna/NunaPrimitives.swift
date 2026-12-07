@@ -482,6 +482,9 @@ public struct NunaTabBar: View {
     }
 
     private let radius: CGFloat = 28
+    /// The bar's height: 10% taller than the 64 pt it was. The extra height is taken from the gap under the bar, not added above it, so the
+    /// top edge stays where it was and the bar grows downward (64 + 6 pt of gap = 70 pt either way).
+    private let barHeight: CGFloat = 70
 
     public var body: some View {
         Group {
@@ -522,7 +525,7 @@ public struct NunaTabBar: View {
             // The bar takes the width the round button leaves, and its tabs share it evenly.
             HStack(spacing: 0) { ForEach(items) { tab($0) } }
                 .padding(.horizontal, 6)
-                .frame(height: 64)
+                .frame(height: barHeight)
                 .frame(maxWidth: .infinity)
                 // The glow of the active tab stays inside the bar.
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -534,7 +537,7 @@ public struct NunaTabBar: View {
                     Group {
                         if let trailingView { trailingView } else { glyph(trailing, size: 30).opacity(selection == trailing.id ? 1 : 0.62) }
                     }
-                    .frame(width: 64, height: 64)
+                    .frame(width: barHeight, height: barHeight)
                     .background { surface(cornerRadius: radius) }
                 }
                 .buttonStyle(.plain)
@@ -543,7 +546,7 @@ public struct NunaTabBar: View {
             }
         }
         .padding(.horizontal, 14)
-        .padding(.bottom, 6)
+        .padding(.bottom, 0)
     }
 
     @ViewBuilder private func surface(cornerRadius r: CGFloat) -> some View {
@@ -591,14 +594,16 @@ public struct NunaTabBar: View {
         return Button {
             if on { onReselect(item.id) } else { selection = item.id }
         } label: {
+            // Icon and label are one block, centred in the bar both ways; every icon sits in the same fixed frame, so they share one centre line.
             VStack(spacing: 5) {
-                glyph(item, size: 27, anyaScale: 1.1).frame(width: 34, height: 26)
+                glyph(item, size: 27, anyaScale: 1.1).frame(width: 34, height: 26, alignment: .center)
                 Text(verbatim: item.title).font(.nuna(size: 11.5, weight: .semibold)).lineLimit(1)
                     .textCase(nil).minimumScaleFactor(0.7).allowsTightening(true)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             // The active tab is lit; the others are dimmed. No card behind either, only a faint glow at the foot of the active one.
             .foregroundStyle(on ? NunaPalette.textPrimary : NunaPalette.textPrimary.opacity(0.52))
-            .frame(maxWidth: .infinity).frame(height: 64)
+            .frame(maxWidth: .infinity).frame(height: barHeight)
             .background(alignment: .bottom) {
                 if on {
                     Ellipse().fill(RadialGradient(colors: [NunaPalette.textPrimary.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 34))

@@ -31,11 +31,12 @@ enum StravaOwnGym {
     }
 }
 
-/// The one rule for "can this workout be uploaded": a GPS route, a treadmill session, or a gym session logged in PHMN.
+/// The one rule for "can this workout be uploaded": a GPS route, a run or walk without one (a treadmill), or a gym session logged in PHMN.
 enum StravaEligibility {
     @MainActor static func canUpload(_ row: WorkoutRow) -> Bool {
-        if StravaActivityType.isTreadmill(row.sport) { return true }
         if let route = RouteStore.load(startTs: row.startTs, sport: row.sport), RouteMath.decode(route.polyline).count >= 2 { return true }
+        // A run or walk with no route is an indoor session (a treadmill).
+        if StravaActivityType.isIndoorOnFoot(row.sport, hasRoute: false) { return true }
         return StravaOwnGym.isOwn(row)
     }
 }

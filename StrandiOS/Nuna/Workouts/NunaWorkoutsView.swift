@@ -606,8 +606,12 @@ struct NunaWorkoutBar: View {
                     let secs = max(0, Int(w.elapsed(at: tick.date)))
                     let time = secs >= 3600 ? String(format: "%d:%02d:%02d", secs / 3600, (secs % 3600) / 60, secs % 60) : String(format: "%02d:%02d", secs / 60, secs % 60)
                     HStack(spacing: 12) {
-                        Image(systemName: w.isPaused ? "pause.fill" : ActivitySport.symbol(for: w.sport)).font(.nuna(size: 15, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
-                            .frame(width: 38, height: 38)
+                        Group {
+                            if w.isPaused { Image(systemName: "pause.fill").font(.nuna(size: 15, weight: .semibold)) }
+                            else { NunaActivityGlyph(name: w.sport, size: 24) }
+                        }
+                        .foregroundStyle(NunaPalette.textPrimary)
+                        .frame(width: 38, height: 38)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: WorkoutSource.displaySport(w.sport)).font(.nuna(size: 14.5, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).lineLimit(1)
                             Text(verbatim: [time, model.bpm.map { "\($0) bpm" }].compactMap { $0 }.joined(separator: " · "))

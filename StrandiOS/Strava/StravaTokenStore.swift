@@ -116,7 +116,19 @@ enum StravaActivityStore {
     }
 
     static func record(for workoutKey: String) -> StravaUploadRecord? {
-        load().first { $0.workoutKey == workoutKey }
+        let records = load()
+        if let hit = records.first(where: { $0.workoutKey == workoutKey }) { return hit }
+        // A session saved as "Treadmill run / walk" was folded into Running / Walking: its upload record still carries the old name, and
+        // must still count, or the workout would be uploaded a second time.
+        guard let bar = workoutKey.firstIndex(of: "|") else { return nil }
+        let start = workoutKey[..<bar]
+        let legacy: [String]
+        switch workoutKey[workoutKey.index(after: bar)...] {
+        case "Running": legacy = ["Treadmill run", "Treadmill"]
+        case "Walking": legacy = ["Treadmill walk"]
+        default: return nil
+        }
+        return records.first { r in legacy.contains { r.workoutKey == "\(start)|\($0)" } }
     }
 
     static func save(_ record: StravaUploadRecord) {

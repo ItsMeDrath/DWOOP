@@ -27,5 +27,8 @@ final class TreadmillDistanceTests: XCTestCase {
         XCTAssertEqual(TreadmillDistance.gait(forSport: "Treadmill walk"), .walk)
         XCTAssertEqual(TreadmillDistance.gait(forSport: "Treadmill run"), .run)
         XCTAssertEqual(TreadmillDistance.gait(forSport: "Treadmill"), .run)
+        XCTAssertEqual(TreadmillDistance.gait(forSport: "Walking"), .walk)
+        XCTAssertEqual(TreadmillDistance.gait(forSport: "Hiking"), .walk)
+        XCTAssertEqual(TreadmillDistance.gait(forSport: "Running"), .run)
     }
 }

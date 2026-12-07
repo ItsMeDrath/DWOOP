@@ -103,7 +103,7 @@ final class StravaSettingsModel: ObservableObject {
         let storedRoute = RouteStore.load(startTs: row.startTs, sport: row.sport)
         let route = storedRoute.map { RouteMath.decode($0.polyline) } ?? []
         let ownGym = StravaOwnGym.isOwn(row)
-        guard route.count >= 2 || StravaActivityType.isTreadmill(row.sport) || ownGym else {
+        guard route.count >= 2 || StravaActivityType.isIndoorOnFoot(row.sport, hasRoute: false) || ownGym else {
             statusText = StravaError.noRoute.localizedDescription
             return
         }

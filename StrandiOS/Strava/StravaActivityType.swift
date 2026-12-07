@@ -10,6 +10,14 @@ enum StravaActivityType {
         normalized(sport).hasPrefix("treadmill")
     }
 
+    /// A run or walk that recorded no route is an indoor session (a treadmill), whatever it is called: it goes up with `trainer` set, and
+    /// is not turned away for lack of a map. A route (two points or more) makes it an ordinary outdoor activity.
+    static func isIndoorOnFoot(_ sport: String, hasRoute: Bool) -> Bool {
+        if isTreadmill(sport) { return true }
+        guard !hasRoute else { return false }
+        return ["Run", "Walk"].contains(value(for: sport))
+    }
+
     private static func normalized(_ sport: String) -> String {
         sport.lowercased()
             .replacingOccurrences(of: "-", with: " ")

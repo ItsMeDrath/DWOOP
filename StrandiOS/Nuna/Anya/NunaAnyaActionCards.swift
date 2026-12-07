@@ -208,7 +208,7 @@ struct NunaAnyaWorkoutCard: View {
     var body: some View {
         NunaCard(small: true) {
             HStack(spacing: 12) {
-                NunaIconTile(NunaSportPicker.symbol(for: spec.sport ?? spec.title))
+                NunaIconTile(NunaActivityIcons.iconName(for: spec.sport ?? spec.title))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: spec.title).font(.nuna(size: 16.5, weight: .heavy)).foregroundStyle(NunaPalette.textPrimary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                     Text(verbatim: detail).font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)

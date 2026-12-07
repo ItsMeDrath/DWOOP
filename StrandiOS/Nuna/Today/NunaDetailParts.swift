@@ -73,7 +73,9 @@ struct NunaDetailHeader: View {
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }
                 } else {
-                    if let titleSymbol {
+                    if let titleActivity, NunaActivityIcons.has(titleActivity) {
+                        NunaActivityGlyph(name: titleActivity, size: 26).foregroundStyle(NunaPalette.textSecondary)
+                    } else if let titleSymbol {
                         Image(systemName: titleSymbol).font(.nuna(size: 22, weight: .regular)).foregroundStyle(NunaPalette.textSecondary)
                     }
                     Text(title).font(.nuna(size: 24, weight: .heavy, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)

@@ -32,9 +32,8 @@ enum WorkoutCatalog {
         Sport(name: "Cycling", isDistanceSport: true),
         Sport(name: "Open-water swim", isDistanceSport: true),
         Sport(name: "Rowing", isDistanceSport: true),
-        Sport(name: "Treadmill run", isDistanceSport: false),
-        // Indoor treadmill walk (#714). Distance off so GPS stays defaulted off, like Treadmill run.
-        Sport(name: "Treadmill walk", isDistanceSport: false),
+        // No separate Treadmill run / Treadmill walk: Running and Walking carry a "Track route" switch on the start screen, and
+        // with it off the session records no GPS (a treadmill). Old rows saved under those names are folded into Running / Walking.
         Sport(name: "Indoor cycle", isDistanceSport: false),
         Sport(name: "Pool swim", isDistanceSport: false),
         Sport(name: "Row machine", isDistanceSport: false),
@@ -250,11 +249,11 @@ enum WorkoutCatalog {
     }
 
     /// Sports where a step count is meaningful , feet on the ground , so the workout summary can show
-    /// steps (#398). Deliberately narrow: outdoor + treadmill run/walk and hiking, NOT cycling/rowing/
+    /// steps (#398). Deliberately narrow: running, walking and hiking (with or without a route), NOT cycling/rowing/
     /// swimming (no footfalls) or gym/court sports (a step tally would be noise). Kept in lockstep with
     /// the Android `WorkoutCatalog.ON_FOOT_SPORTS`.
     static let onFootSportNames: Set<String> = [
-        "Running", "Walking", "Hiking", "Treadmill run", "Treadmill walk",
+        "Running", "Walking", "Hiking",
     ]
 
     /// Whether `sportName` (a catalogue name, possibly free-typed) is an on-foot sport that should show a
@@ -262,5 +261,16 @@ enum WorkoutCatalog {
     static func isOnFoot(_ sportName: String) -> Bool {
         let q = sportName.trimmingCharacters(in: .whitespaces)
         return onFootSportNames.contains { $0.caseInsensitiveCompare(q) == .orderedSame }
+    }
+
+    /// Sports that record a route and so show the "Track route" switch on the start screen. GPS is on by default; switching it off
+    /// records no location (a treadmill or an indoor session).
+    static func canTrackRoute(_ sportName: String) -> Bool {
+        sport(named: sportName)?.isDistanceSport ?? false
+    }
+
+    /// Whether a distance can still be worked out from steps when the route is off (feet on the ground), as on a treadmill.
+    static func estimatesDistanceFromSteps(_ sportName: String) -> Bool {
+        isOnFoot(sportName)
     }
 }

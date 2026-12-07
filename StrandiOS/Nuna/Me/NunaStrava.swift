@@ -201,7 +201,7 @@ struct NunaStravaView: View {
 
     private func row<Trailing: View>(_ r: WorkoutRow, @ViewBuilder _ trailing: () -> Trailing) -> some View {
         HStack(spacing: 12) {
-            NunaIconTile(sportSymbol(r.sport))
+            NunaIconTile(NunaActivityIcons.iconName(for: r.sport, fallback: sportSymbol(r.sport)))
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: WorkoutSource.displaySport(r.sport)).font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
                 Text(verbatim: NunaWorkoutFormat.day(r.startTs) + " · " + NunaWorkoutFormat.clock(r.startTs)).font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)

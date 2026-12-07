@@ -49,7 +49,7 @@ struct NunaGymSessionView: View {
     }
 
     var body: some View {
-        NunaDetailScreen(detailTitle, titleSymbol: session.map { ActivitySport.symbol(for: $0.sport) } ?? "dumbbell", subtitle: session.map { NunaWorkoutFormat.span($0.startTs, $0.endTs ?? $0.startTs) }, trailing: session == nil ? nil : AnyView(actionsMenu)) {
+        NunaDetailScreen(detailTitle, titleSymbol: session.map { ActivitySport.symbol(for: $0.sport) } ?? "dumbbell", subtitle: session.map { NunaWorkoutFormat.span($0.startTs, $0.endTs ?? $0.startTs) }, titleActivity: session?.sport, trailing: session == nil ? nil : AnyView(actionsMenu)) {
             if let session { VStack(spacing: 14) { content(session) } }
             else if loaded { NunaCard { Text("This session is no longer saved.").font(.nuna(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil).frame(maxWidth: .infinity, alignment: .leading) } }
         }
@@ -350,8 +350,11 @@ struct NunaGymSessionView: View {
     private var summaryCard: some View {
         let reps = working.compactMap(\.reps).reduce(0, +)
         let symbol = session.map { ActivitySport.symbol(for: $0.sport) } ?? "dumbbell"
+        let activity = session?.sport
         return carouselCard(title: String(localized: "\(summaries.count) Exercises"), setsText: String(localized: "\(working.count) Sets"), tint: NunaPalette.effortModerate,
-                            thumb: AnyView(ZStack { Color.white.opacity(0.08); Image(systemName: symbol).font(.system(size: 26, weight: .regular)).foregroundStyle(NunaPalette.textPrimary) }),
+                            thumb: AnyView(ZStack { Color.white.opacity(0.08)
+                                if let activity, NunaActivityIcons.has(activity) { NunaActivityGlyph(name: activity, size: 32).foregroundStyle(NunaPalette.textPrimary) }
+                                else { Image(systemName: symbol).font(.system(size: 26, weight: .regular)).foregroundStyle(NunaPalette.textPrimary) } }),
                             volume: LiftMetrics.volumeLoadKg(sets), reps: reps, pr: false, route: nil)
     }
 

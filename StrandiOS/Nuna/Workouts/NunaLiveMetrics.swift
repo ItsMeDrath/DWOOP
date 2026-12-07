@@ -13,7 +13,8 @@ enum NunaLiveMetricLayout {
         if NunaWorkoutSportKind.of(sport) == .cycling {
             return type == "VirtualRide" ? [.distance, .speed, .calories] : [.distance, .speed, .elevation]
         }
-        if usesGPS || StravaActivityType.isTreadmill(sport) {
+        // On foot with the route off still shows distance and pace: the distance is worked out from steps (see `NunaTreadmillEstimate`).
+        if usesGPS || StravaActivityType.isTreadmill(sport) || NunaWorkoutSportKind.of(sport) == .onFoot {
             let running = ["Run", "TrailRun", "VirtualRun"].contains(type)
             return [.distance, .pace, running ? .cadence : .steps]
         }
@@ -21,11 +22,16 @@ enum NunaLiveMetricLayout {
     }
 }
 
-/// How far a treadmill session went when nothing measured it: steps x a step length taken from the wearer's height. nil for any other
-/// sport, for a session that already has a distance, and when there are too few steps to say.
+/// How far a session on foot went when nothing measured it (a treadmill, or a run or walk with "Track route" off): steps x a step length
+/// taken from the wearer's height. nil for any other sport, for a session that already has a distance, and when there are too few steps to say.
 enum NunaTreadmillEstimate {
+    /// Feet on the ground: an old "Treadmill run / walk" row, or Running, Walking and Hiking.
+    static func isOnFoot(_ sport: String) -> Bool {
+        StravaActivityType.isTreadmill(sport) || NunaWorkoutSportKind.of(sport) == .onFoot
+    }
+
     static func meters(row: WorkoutRow, steps: Int?) -> Double? {
-        guard StravaActivityType.isTreadmill(row.sport), (row.distanceM ?? 0) <= 0, let steps else { return nil }
+        guard isOnFoot(row.sport), (row.distanceM ?? 0) <= 0, let steps else { return nil }
         let height = UserDefaults.standard.object(forKey: "profile.heightCm") as? Double ?? 178
         let secs = row.durationS ?? Double(row.endTs - row.startTs)
         return TreadmillDistance.estimateMeters(steps: steps, heightCm: height, durationS: secs, gait: TreadmillDistance.gait(forSport: row.sport))
@@ -33,7 +39,7 @@ enum NunaTreadmillEstimate {
 
     /// The same estimate for a session still running, from its steps and active seconds.
     static func meters(sport: String, steps: Int, durationS: Double) -> Double? {
-        guard StravaActivityType.isTreadmill(sport) else { return nil }
+        guard isOnFoot(sport) else { return nil }
         let height = UserDefaults.standard.object(forKey: "profile.heightCm") as? Double ?? 178
         return TreadmillDistance.estimateMeters(steps: steps, heightCm: height, durationS: durationS, gait: TreadmillDistance.gait(forSport: sport))
     }

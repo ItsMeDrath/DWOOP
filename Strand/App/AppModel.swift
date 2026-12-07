@@ -113,9 +113,11 @@ final class AppModel: ObservableObject {
     /// sport: it only arms for a `WorkoutCatalog.Sport.isDistanceSport`, and only actually captures once
     /// the user grants When-In-Use location.
     let gpsRecorder = GpsWorkoutRecorder()
-    /// True while the active workout is a GPS-type session (drives the End-time route persist). Mirrors
-    /// Android's `ActiveWorkout.gpsEnabled`.
-    private var activeWorkoutIsGps = false
+    /// True while the active workout is a GPS-type session with its route switched on (drives the End-time route persist, and the live
+    /// screen's choice of fields). Mirrors Android's `ActiveWorkout.gpsEnabled`. Set only here.
+    private(set) var activeWorkoutIsGps = false
+    /// The "Track route" choice made at the start (nil = the sport's default), kept so a session restored after an OS kill keeps it.
+    private var activeWorkoutRouteChoice: Bool?
 
     /// A manual workout in progress. `samples` accumulate from the smoothed live `bpm`; `liveStrain`
     /// is recomputed as the window grows so the active card can show strain building in real time.
@@ -840,7 +842,9 @@ final class AppModel: ObservableObject {
     /// name; callers that don't pick a sport get the catalogue default "Other", parity with Android's
     /// `startWorkout(sport:)`). The active card on Live then shows elapsed time, live HR and strain
     /// building; End scores + saves it under this sport. Confirms with a single buzz. (#519)
-    func startWorkout(sport: String = WorkoutCatalog.defaultSportName) {
+    /// `trackRoute` is the start screen's "Track route" switch: nil takes the sport's default (on for a distance sport), false records
+    /// no location at all (a treadmill), and it is ignored for a sport with no route.
+    func startWorkout(sport: String = WorkoutCatalog.defaultSportName, trackRoute: Bool? = nil) {
         guard activeWorkout == nil else { return }
         lastWorkout = nil
         let name = sport.trimmingCharacters(in: .whitespaces)
@@ -852,7 +856,8 @@ final class AppModel: ObservableObject {
         // record a route, and the recorder still captures nothing unless the user grants When-In-Use
         // location (and on a Mac with no GPS it stays empty) , the session always banks HR + Effort
         // regardless. A non-distance sport (yoga, strength) never touches location at all.
-        activeWorkoutIsGps = WorkoutCatalog.sport(named: resolved)?.isDistanceSport ?? false
+        activeWorkoutIsGps = (WorkoutCatalog.sport(named: resolved)?.isDistanceSport ?? false) && (trackRoute ?? true)
+        activeWorkoutRouteChoice = trackRoute
         if activeWorkoutIsGps {
             gpsRecorder.start(startMs: Int64(started.timeIntervalSince1970 * 1000))
         }
@@ -919,7 +924,8 @@ final class AppModel: ObservableObject {
                 pausedDurationSec: Int(w.pausedDuration),
                 targetSeconds: workoutTarget?.seconds,
                 targetMeters: workoutTarget?.meters,
-                targetZone: workoutTarget?.zone))
+                targetZone: workoutTarget?.zone,
+                trackRoute: activeWorkoutRouteChoice))
     }
 
     /// If a manual workout was in flight when iOS killed the app, rebuild `activeWorkout` from the durable
@@ -947,7 +953,8 @@ final class AppModel: ObservableObject {
         // restarts CoreLocation and End never asks the recorder for its route. Re-arm from the original
         // start so newly captured fixes keep the workout's elapsed-time basis; leave a restored paused
         // session paused until the user explicitly resumes it.
-        activeWorkoutIsGps = WorkoutCatalog.sport(named: snap.sport)?.isDistanceSport ?? false
+        activeWorkoutRouteChoice = snap.trackRoute
+        activeWorkoutIsGps = (WorkoutCatalog.sport(named: snap.sport)?.isDistanceSport ?? false) && (snap.trackRoute ?? true)
         if activeWorkoutIsGps {
             gpsRecorder.restore(
                 startMs: Int64(snap.startSec) * 1000,

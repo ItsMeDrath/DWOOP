@@ -33,6 +33,8 @@ enum ActiveWorkoutPersistence {
         var targetSeconds: Int? = nil
         var targetMeters: Double? = nil
         var targetZone: Int? = nil
+        /// The start screen's "Track route" switch. nil on a session started before it existed, which then takes the sport's default.
+        var trackRoute: Bool? = nil
     }
 
     /// The single `UserDefaults` key (JSON-encoded `Snapshot`). Namespaced like `moments`/`sleepMarks`.

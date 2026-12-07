@@ -392,7 +392,11 @@ struct NunaOutlookIdeaCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 14) {
-                Image(systemName: symbol ?? sportSymbol(idea.sport)).font(.system(size: 19, weight: .regular)).foregroundStyle(.white)
+                Group {
+                    if let symbol { Image(systemName: symbol).font(.system(size: 19, weight: .regular)) }
+                    else { NunaActivityGlyph(name: idea.sport, size: 24) }
+                }
+                .foregroundStyle(.white)
                     .frame(width: 39, height: 39).background(Color(red: 0.19, green: 0.21, blue: 0.40), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                 Text(verbatim: idea.title).font(.nuna(size: 12.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).lineLimit(1)
                 Spacer(minLength: 0)
@@ -464,7 +468,7 @@ struct NunaPlannedTile: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: sportSymbol(plan.sport)).font(.system(size: 18, weight: .regular)).frame(width: 22)
+            NunaActivityGlyph(name: plan.sport, size: 22).frame(width: 22)
             Text(verbatim: UnitFormatter.effortDisplay(plan.strain / UnitFormatter.effortScaleFactor, scale: effortScale)).font(.nuna(size: 17, weight: .bold, design: NunaType.design)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
         }

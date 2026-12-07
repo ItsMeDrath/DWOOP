@@ -1167,6 +1167,14 @@ extension WhoopStore {
             try db.create(index: "idx_workoutSuggestion_device_start", on: "workoutSuggestion",
                           columns: ["deviceId", "startSec"], options: [.ifNotExists])
         }
+        // Treadmill run / Treadmill walk are no longer activities: Running and Walking carry a "Track route" switch instead. Rows saved
+        // under the old names become Running / Walking. A row that would land on an existing (deviceId, startTs, sport) key is left as it
+        // is (OR IGNORE), and still reads as Running / Walking through `WorkoutSource.canonicalSport`. Heart-rate zones, Effort and the
+        // saved distance are untouched.
+        migrator.registerMigration("v49-fold-treadmill-sports") { db in
+            try db.execute(sql: "UPDATE OR IGNORE workout SET sport = 'Running' WHERE lower(trim(sport)) IN ('treadmill run', 'treadmill')")
+            try db.execute(sql: "UPDATE OR IGNORE workout SET sport = 'Walking' WHERE lower(trim(sport)) = 'treadmill walk'")
+        }
         return migrator
     }
 }

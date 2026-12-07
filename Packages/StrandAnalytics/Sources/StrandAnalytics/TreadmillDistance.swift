@@ -27,8 +27,9 @@ public enum TreadmillDistance {
         return (meters * 10).rounded() / 10
     }
 
-    /// The gait a sport name stands for: "Treadmill walk" and walking are walks, every other treadmill or running name is a run.
+    /// The gait a sport name stands for: walking, hiking and the old "Treadmill walk" are walks, every other name on foot is a run.
     public static func gait(forSport sport: String) -> Gait {
-        sport.lowercased().contains("walk") ? .walk : .run
+        let s = sport.lowercased()
+        return s.contains("walk") || s.contains("hik") ? .walk : .run
     }
 }

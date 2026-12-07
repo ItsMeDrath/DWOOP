@@ -25,11 +25,14 @@ final class WorkoutCatalogTests: XCTestCase {
         }
     }
 
-    func testTreadmillWalkPresetExistsWithGpsOff() {
-        let s = WorkoutCatalog.sport(named: "Treadmill walk")
-        XCTAssertNotNil(s, "Treadmill walk must be in the suggestion catalogue (#714)")
-        XCTAssertEqual(s?.name, "Treadmill walk", "Name is persisted data, must match Android byte-for-byte")
-        XCTAssertEqual(s?.isDistanceSport, false, "Indoor walk has no route, so GPS defaults off")
+    func testTreadmillRunAndWalkAreFoldedIntoRunningAndWalking() {
+        XCTAssertNil(WorkoutCatalog.sport(named: "Treadmill run"), "Running with Track route off replaces Treadmill run")
+        XCTAssertNil(WorkoutCatalog.sport(named: "Treadmill walk"), "Walking with Track route off replaces Treadmill walk")
+        XCTAssertEqual(WorkoutSource.canonicalSport("Treadmill run"), "Running")
+        XCTAssertEqual(WorkoutSource.canonicalSport("Treadmill walk"), "Walking")
+        XCTAssertTrue(WorkoutCatalog.canTrackRoute("Running"))
+        XCTAssertTrue(WorkoutCatalog.canTrackRoute("Walking"))
+        XCTAssertFalse(WorkoutCatalog.canTrackRoute("Yoga"), "A sport with no route has no Track route switch")
     }
 
     func testBodybuildingPresetExistsWithGpsOff() {
@@ -40,7 +43,7 @@ final class WorkoutCatalogTests: XCTestCase {
     }
 
     func testLookupIsCaseInsensitive() {
-        XCTAssertEqual(WorkoutCatalog.sport(named: "treadmill WALK")?.name, "Treadmill walk")
+        XCTAssertEqual(WorkoutCatalog.sport(named: "running")?.name, "Running")
         XCTAssertEqual(WorkoutCatalog.sport(named: "  bodybuilding  ")?.name, "Bodybuilding")
     }
 

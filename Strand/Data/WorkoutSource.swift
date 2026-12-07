@@ -50,6 +50,9 @@ enum WorkoutSource: Equatable {
         if token == "strength" || token == "strengthtraining" || token == "strengthtrainer" {
             return "Strength Training"
         }
+        // Treadmill run / walk are no longer activities of their own: a Running or Walking session with the route off is the same thing.
+        if token == "treadmill" || token == "treadmillrun" { return "Running" }
+        if token == "treadmillwalk" { return "Walking" }
         return sport
     }
 
