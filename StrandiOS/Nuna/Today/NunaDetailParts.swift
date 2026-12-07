@@ -344,7 +344,9 @@ struct NunaScoreHero<Note: View>: View {
                     if hasNote { NunaInfoButton(isOn: $ownInfo) }
                 }
             }
-            NunaRingGauge(fraction: fraction, color: color, gradient: gradient, target: target, size: ringSize, lineWidth: 24.72 * 1.10 * ringSize / 300) {  // 10% thicker; the outer edge is fixed, so it grows inward
+            // Grow only the circular gauge by 10%; keep the wordmark, score, unit and label sized from the original ringSize.
+            let circleSize = ringSize * 1.10
+            NunaRingGauge(fraction: fraction, color: color, gradient: gradient, target: target, size: circleSize, lineWidth: 24.72 * 1.10 * circleSize / 300) {
                 VStack(spacing: 6) {
                     if ringWordmark {
                         // The supplied vector wordmark, soft grey like the word it replaces; the letters' ratio is 236:40.
