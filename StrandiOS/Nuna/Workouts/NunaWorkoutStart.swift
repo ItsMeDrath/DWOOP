@@ -113,9 +113,9 @@ struct NunaWorkoutStartView: View {
     @State private var live = false
     @State private var mapPosition: MapCameraPosition = .userLocation(followsHeading: false, fallback: .automatic)
     @StateObject private var locationPreview = NunaWorkoutLocationPreview()
-    /// The "Track Route" switch. On by default: a route sport records its GPS route. Off records no location at all (a treadmill),
-    /// and the hero shows the strap instead of the map.
-    @State private var trackRoute = true
+    /// GPS route tracking is opt-in: new activity sessions start with Track Route off.
+    /// Turning it on records the route and shows the map for distance sports.
+    @State private var trackRoute = false
 
     private var isDistance: Bool { WorkoutCatalog.sport(named: chosen)?.isDistanceSport ?? false }
     /// A route is shown and recorded: a route sport with the switch on.
