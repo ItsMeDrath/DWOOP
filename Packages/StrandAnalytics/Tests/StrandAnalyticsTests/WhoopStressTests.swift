@@ -5,9 +5,9 @@ import WhoopProtocol
 final class WhoopStressTests: XCTestCase {
     private let t0 = 1_700_000_000
 
-    /// A baseline of 14 nights at 52 bpm and 85 ms, with a little spread.
+    /// A baseline of 7 nights at 52 bpm and 85 ms, with a little spread.
     private var baseline: WhoopStress.Baseline {
-        let rhr = (0..<14).map { 52 + Double($0 % 3) - 1 }
+        let rhr = (0..<7).map { 52 + Double($0 % 3) - 1 }
         let hrv = (0..<14).map { 85 + Double($0 % 4) * 3 - 4 }
         return WhoopStress.Baseline.from(nightlyRMSSD: hrv, nightlyRestingHR: rhr)!
     }
@@ -29,13 +29,13 @@ final class WhoopStressTests: XCTestCase {
     func testBaselineNeedsFourNights() {
         XCTAssertNil(WhoopStress.Baseline.from(nightlyRMSSD: [80, 85, 90], nightlyRestingHR: [52, 53, 51]))
         let b = baseline
-        XCTAssertEqual(b.nights, 14)
+        XCTAssertEqual(b.nights, 7)
         XCTAssertEqual(b.restingHR, 52, accuracy: 0.6)
     }
 
-    func testBaselineUsesOnlyTheNewestFourteenNights() {
+    func testBaselineUsesOnlyTheNewestSevenNights() {
         let old = [Double](repeating: 40, count: 20)
-        let recent = [Double](repeating: 90, count: 14)
+        let recent = [Double](repeating: 90, count: 7)
         let b = WhoopStress.Baseline.from(nightlyRMSSD: old + recent, nightlyRestingHR: old + recent)!
         XCTAssertEqual(b.restingHR, 90, accuracy: 1e-9)
         XCTAssertEqual(exp(b.hrvLnMean), 90, accuracy: 1e-6)
@@ -172,7 +172,7 @@ final class WhoopStressTests: XCTestCase {
 
     /// The constants read from kept readings are the ones read from the epochs themselves, and too few readings leave the stock ones.
     func testCalibrationFromPooledReadings() {
-        let b = WhoopStress.Baseline(hrvLnMean: log(70), hrvLnSD: 0.2, restingHR: 55, restingHRSD: 3, nights: 14)
+        let b = WhoopStress.Baseline(hrvLnMean: log(70), hrvLnSD: 0.2, restingHR: 55, restingHRSD: 3, nights: 7)
         let hr = (0..<200).map { 70.0 + Double($0 % 11) }          // median 75
         let rmssd = (0..<120).map { 40.0 + Double($0 % 5) }        // median 42
         let t = WhoopStress.calibrated(WhoopStress.Tuning(), wakingHR: hr, wakingRMSSD: rmssd, baseline: b)
