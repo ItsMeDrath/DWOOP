@@ -45,7 +45,7 @@ struct NunaWorkoutGoal: Equatable {
     /// Where a target starts when switched on with nothing chosen: Zone 2 alone.
     static var zoneOnly: NunaWorkoutGoal { var g = NunaWorkoutGoal(); g.zoneOn = true; return g }
 
-    /// A planning estimate on the 0-100 Effort axis, used by the setup screen and the live target marker. The zone sets how hard; the
+    /// A planning estimate on the internal 0-100 axis for this session's activity Strain. The zone sets how hard;
     /// time, or the distance at an assumed 6 min/km when there is no time, sets how long (with both, the time). With neither, a typical
     /// 45 minutes is assumed.
     var estimatedEffort: Double {
