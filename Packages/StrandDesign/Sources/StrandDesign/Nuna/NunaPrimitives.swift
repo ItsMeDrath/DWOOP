@@ -510,8 +510,8 @@ public struct NunaTabBar: View {
             Spacer(minLength: 0)
             if let trailing {
                 Button { activateTrailing(trailing) } label: {
-                    glyph(trailing, size: 22).opacity(onTrailing != nil || selection == trailing.id ? 1 : 0.62)
-                        .frame(width: 44, height: 44).background { surface(cornerRadius: 22) }
+                    glyph(trailing, size: 22).foregroundStyle(Color.white)
+                        .frame(width: 44, height: 44).background { aiSurface(cornerRadius: 22) }
                 }
                 .buttonStyle(.plain).accessibilityLabel(Text(verbatim: trailing.title))
             }
@@ -535,10 +535,11 @@ public struct NunaTabBar: View {
                     activateTrailing(trailing)
                 } label: {
                     Group {
-                        if let trailingView { trailingView } else { glyph(trailing, size: 30).opacity(selection == trailing.id ? 1 : 0.62) }
+                        if let trailingView { trailingView } else { glyph(trailing, size: 30) }
                     }
+                    .foregroundStyle(Color.white)
                     .frame(width: barHeight, height: barHeight)
-                    .background { surface(cornerRadius: radius) }
+                    .background { aiSurface(cornerRadius: radius) }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: trailing.title))
@@ -547,6 +548,19 @@ public struct NunaTabBar: View {
         }
         .padding(.horizontal, 14)
         .padding(.bottom, 0)
+    }
+
+    /// The round AI button's face: a deep navy-to-indigo gradient with a soft blue glow low in the corner and a thin light edge, the way WHOOP draws it,
+    /// so it stands apart from the grey bar. The mark on it is always bright.
+    @ViewBuilder private func aiSurface(cornerRadius r: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
+        ZStack {
+            shape.fill(LinearGradient(colors: [Color(red: 0.05, green: 0.06, blue: 0.16), Color(red: 0.10, green: 0.12, blue: 0.34), Color(red: 0.09, green: 0.20, blue: 0.46)],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+            shape.fill(RadialGradient(colors: [Color(red: 0.25, green: 0.45, blue: 0.95).opacity(0.35), .clear], center: .bottomTrailing, startRadius: 0, endRadius: r * 3))
+        }
+        .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        .shadow(color: NunaPalette.shade.opacity(0.35), radius: 14, y: 5)
     }
 
     @ViewBuilder private func surface(cornerRadius r: CGFloat) -> some View {
