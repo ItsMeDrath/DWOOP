@@ -32,6 +32,14 @@ final class WorkoutCatalogTests: XCTestCase {
         for gone in ["Calisthenics", "Boot camp", "Hunting"] { XCTAssertFalse(names.contains(gone), "\(gone) was removed") }
     }
 
+    func testAustralianRulesFootballRenamedAndFunctionalFitnessAdded() {
+        let names = Set(WorkoutCatalog.all.map(\.name))
+        XCTAssertTrue(names.contains("Australian rules football"))
+        XCTAssertFalse(names.contains("Australian football"))
+        XCTAssertTrue(names.contains("Functional fitness"))
+        XCTAssertEqual(WorkoutSource.canonicalSport("Australian football"), "Australian rules football")
+    }
+
     func testTreadmillRunAndWalkAreFoldedIntoRunningAndWalking() {
         XCTAssertNil(WorkoutCatalog.sport(named: "Treadmill run"), "Running with Track route off replaces Treadmill run")
         XCTAssertNil(WorkoutCatalog.sport(named: "Treadmill walk"), "Walking with Track route off replaces Treadmill walk")

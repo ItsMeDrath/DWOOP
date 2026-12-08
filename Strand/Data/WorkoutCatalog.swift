@@ -74,7 +74,8 @@ enum WorkoutCatalog {
         // native-HC distance sports (paddling/sailing/skating/snowshoeing) default GPS on.
         Sport(name: "Ice Hockey", isDistanceSport: false),
         Sport(name: "American football", isDistanceSport: false),
-        Sport(name: "Australian football", isDistanceSport: false),
+        Sport(name: "Australian rules football", isDistanceSport: false),
+        Sport(name: "Functional fitness", isDistanceSport: false),
         Sport(name: "Rugby", isDistanceSport: false),
         Sport(name: "Cricket", isDistanceSport: false),
         Sport(name: "Softball", isDistanceSport: false),

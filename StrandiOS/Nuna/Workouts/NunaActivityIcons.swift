@@ -12,6 +12,8 @@ enum NunaActivityIcons {
         "aircompression": "air-compression",
         "aircompressionnormatec": "air-compression",
         "americanfootball": "american-football",
+        "australianfootball": "american-football",
+        "australianrulesfootball": "american-football",
         "archery": "archery",
         "assaultbike": "assault-bike",
         "badminton": "badminton",

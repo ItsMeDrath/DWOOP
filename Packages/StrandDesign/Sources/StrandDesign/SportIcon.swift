@@ -71,7 +71,8 @@ public enum KnownWorkoutType: String, CaseIterable, Sendable {
     // #222 follow-up batch. Raw values byte-identical to WorkoutCatalog / Android WorkoutSport.
     case iceHockey = "Ice Hockey"
     case americanFootball = "American football"
-    case australianFootball = "Australian football"
+    case australianFootball = "Australian rules football"
+    case functionalFitness = "Functional fitness"
     case rugby = "Rugby"
     case cricket = "Cricket"
     case softball = "Softball"
@@ -345,6 +346,7 @@ public enum WorkoutTypeIconography {
         case .iceHockey:            return .system("figure.hockey")
         case .americanFootball:     return .system("figure.american.football")
         case .australianFootball:   return .system("figure.australian.football")
+        case .functionalFitness:    return .system("figure.core.training")
         case .rugby:                return .system("figure.rugby")
         case .cricket:              return .system("figure.cricket")
         case .softball:             return .system("figure.softball")
@@ -424,7 +426,7 @@ public enum WorkoutTypeIconography {
         case .elliptical:       return "system:figure.elliptical"
         case .strength:         return "system:dumbbell.fill"
         case .bodybuilding:     return "system:figure.strengthtraining.traditional"
-        case .weightlifting:    return "system:figure.strengthtraining.functional"
+        case .weightlifting:    return "system:figure.core.training"
         case .hiit:             return "system:figure.highintensity.intervaltraining"
         case .yoga:             return "system:figure.yoga"
         case .pilates:          return "system:figure.pilates"
@@ -451,6 +453,7 @@ public enum WorkoutTypeIconography {
         case .iceHockey:            return "system:figure.hockey"
         case .americanFootball:     return "system:figure.american.football"
         case .australianFootball:   return "system:figure.australian.football"
+        case .functionalFitness:    return "system:figure.core.training"
         case .rugby:                return "system:figure.rugby"
         case .cricket:              return "system:figure.cricket"
         case .softball:             return "system:figure.softball"

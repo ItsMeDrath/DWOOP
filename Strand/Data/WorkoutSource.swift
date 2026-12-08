@@ -53,6 +53,8 @@ enum WorkoutSource: Equatable {
         // Treadmill run / walk are no longer activities of their own: a Running or Walking session with the route off is the same thing.
         if token == "treadmill" || token == "treadmillrun" { return "Running" }
         if token == "treadmillwalk" { return "Walking" }
+        // Renamed to its full name; sessions saved under the old one are the same sport.
+        if token == "australianfootball" { return "Australian rules football" }
         return sport
     }
 
