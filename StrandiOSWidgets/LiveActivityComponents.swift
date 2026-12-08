@@ -82,12 +82,18 @@ struct NOOPLiveRing: View {
     var tint: Color = NunaPalette.charge
     var progress: Double?
     var size: CGFloat = 24
+    /// An activity's picture (an `act-<id>` asset) drawn in place of the symbol, the same one the activity picker shows.
+    var picture: String?
 
     var body: some View {
         ZStack {
             Circle().stroke(Color.white.opacity(0.14), lineWidth: 2.6)
             if let progress { Circle().trim(from: 0, to: max(CGFloat(progress), 0.02)).stroke(tint, style: StrokeStyle(lineWidth: 2.6, lineCap: .round)).rotationEffect(.degrees(-90)) }
-            Image(systemName: symbol).font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(tint)
+            if let picture {
+                Image(picture).renderingMode(.template).resizable().scaledToFit().frame(width: size * 0.6, height: size * 0.6).foregroundStyle(tint)
+            } else {
+                Image(systemName: symbol).font(.system(size: size * 0.46, weight: .bold)).foregroundStyle(tint)
+            }
         }
         .frame(width: size, height: size)
     }

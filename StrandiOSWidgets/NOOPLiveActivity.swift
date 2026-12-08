@@ -45,7 +45,7 @@ struct NOOPLiveActivity: Widget {
                 }
             } compactLeading: {
                 HStack(spacing: 6) {
-                    NOOPLiveRing(symbol: s.compactSymbol, tint: tint, progress: s.progress)
+                    NOOPLiveRing(symbol: s.compactSymbol, tint: tint, progress: s.progress, picture: s.compactPicture)
                     if s.isPaused {
                         Text("Paused").font(.nuna(size: 13, weight: .heavy)).foregroundStyle(tint).lineLimit(1).minimumScaleFactor(0.7)
                     } else if s.outOfZone, let z = s.heartRateZone {
@@ -69,7 +69,11 @@ struct NOOPLiveActivity: Widget {
                 }
                 .font(.nuna(size: 12.5, weight: .heavy, design: NunaType.design)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: 62)
             } minimal: {
-                Image(systemName: s.compactSymbol).font(.system(size: 13, weight: .bold)).foregroundStyle(tint)
+                if let picture = s.compactPicture {
+                    Image(picture).renderingMode(.template).resizable().scaledToFit().frame(width: 16, height: 16).foregroundStyle(tint)
+                } else {
+                    Image(systemName: s.compactSymbol).font(.system(size: 13, weight: .bold)).foregroundStyle(tint)
+                }
             }
             // Tapping the banner or the Island opens the app on the session that is running.
             .widgetURL(URL(string: "noop://workout"))
@@ -94,6 +98,8 @@ private extension NOOPActivityAttributes.ContentState {
         return NOOPLive.tint(zone: heartRateZone)
     }
     var symbol: String { activityName.map(ActivitySport.symbol(for:)) ?? "heart.fill" }
+    /// The sport's own picture for the compact and minimal Island, unless it is paused or out of zone (those keep their symbol) or the sport has none.
+    var compactPicture: String? { isPaused || outOfZone ? nil : activityName.flatMap(ActivityPictures.asset(for:)) }
     var compactSymbol: String { isPaused ? "pause.fill" : (outOfZone ? "heart.fill" : symbol) }
     var isCycling: Bool { activityName == "Cycling" }
     /// A sport that records a route leads with distance, time and pace.
