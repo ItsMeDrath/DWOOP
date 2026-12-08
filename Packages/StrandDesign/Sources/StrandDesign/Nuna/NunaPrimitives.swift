@@ -550,17 +550,15 @@ public struct NunaTabBar: View {
         .padding(.bottom, 0)
     }
 
-    /// The round AI button's face: a deep navy-to-indigo gradient with a soft blue glow low in the corner and a thin light edge, the way WHOOP draws it,
-    /// so it stands apart from the grey bar. The mark on it is always bright.
+    /// The round AI button's face: the bar's own surface with a navy-to-blue glow centred on the mark, brightest right behind it and fading
+    /// outward until it is gone at the edge, so the button keeps the bar's colour and only the logo glows. The mark on it is always bright.
     @ViewBuilder private func aiSurface(cornerRadius r: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
         ZStack {
-            shape.fill(LinearGradient(colors: [Color(red: 0.05, green: 0.06, blue: 0.16), Color(red: 0.10, green: 0.12, blue: 0.34), Color(red: 0.09, green: 0.20, blue: 0.46)],
-                                      startPoint: .topLeading, endPoint: .bottomTrailing))
-            shape.fill(RadialGradient(colors: [Color(red: 0.25, green: 0.45, blue: 0.95).opacity(0.35), .clear], center: .bottomTrailing, startRadius: 0, endRadius: r * 3))
+            surface(cornerRadius: r)
+            shape.fill(RadialGradient(colors: [Color(red: 0.22, green: 0.42, blue: 0.95).opacity(0.60), Color(red: 0.12, green: 0.18, blue: 0.55).opacity(0.38), .clear],
+                                      center: .center, startRadius: 0, endRadius: r * 1.3))
         }
-        .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-        .shadow(color: NunaPalette.shade.opacity(0.35), radius: 14, y: 5)
     }
 
     @ViewBuilder private func surface(cornerRadius r: CGFloat) -> some View {
