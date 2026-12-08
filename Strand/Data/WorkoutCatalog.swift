@@ -90,9 +90,7 @@ enum WorkoutCatalog {
         Sport(name: "Snowshoeing", isDistanceSport: true),
         Sport(name: "Gymnastics", isDistanceSport: false),
         Sport(name: "Fencing", isDistanceSport: false),
-        Sport(name: "Calisthenics", isDistanceSport: false),
         Sport(name: "Stair climber", isDistanceSport: false),
-        Sport(name: "Boot camp", isDistanceSport: false),
         Sport(name: "Lacrosse", isDistanceSport: false),
         Sport(name: "Field hockey", isDistanceSport: false),
         Sport(name: "CrossFit", isDistanceSport: false),
@@ -101,6 +99,8 @@ enum WorkoutCatalog {
         Sport(name: "Skateboarding", isDistanceSport: false),
         Sport(name: "Stand-up paddleboard", isDistanceSport: false),
         Sport(name: "Spinning", isDistanceSport: false),
+        // Air bike: a stationary bike, so no route and GPS stays off.
+        Sport(name: "Assault bike", isDistanceSport: false),
         Sport(name: "Jump rope", isDistanceSport: false),
         Sport(name: "Powerlifting", isDistanceSport: false),
         // Long-tail batch (names byte-identical to Android EXTRA). All map to a fallback HC type, GPS off.
@@ -108,7 +108,6 @@ enum WorkoutCatalog {
         Sport(name: "Sand volleyball", isDistanceSport: false),
         Sport(name: "Archery", isDistanceSport: false),
         Sport(name: "Fishing", isDistanceSport: false),
-        Sport(name: "Hunting", isDistanceSport: false),
         Sport(name: "Curling", isDistanceSport: false),
         Sport(name: "Netball", isDistanceSport: false),
         Sport(name: "Gaelic football", isDistanceSport: false),

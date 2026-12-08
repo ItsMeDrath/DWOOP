@@ -87,9 +87,7 @@ public enum KnownWorkoutType: String, CaseIterable, Sendable {
     case snowshoeing = "Snowshoeing"
     case gymnastics = "Gymnastics"
     case fencing = "Fencing"
-    case calisthenics = "Calisthenics"
     case stairClimber = "Stair climber"
-    case bootCamp = "Boot camp"
     case lacrosse = "Lacrosse"
     case fieldHockey = "Field hockey"
     case crossfit = "CrossFit"
@@ -98,6 +96,7 @@ public enum KnownWorkoutType: String, CaseIterable, Sendable {
     case skateboarding = "Skateboarding"
     case standUpPaddleboard = "Stand-up paddleboard"
     case spinning = "Spinning"
+    case assaultBike = "Assault bike"
     case jumpRope = "Jump rope"
     case powerlifting = "Powerlifting"
     // Long-tail batch. Raw values byte-identical to WorkoutCatalog / Android.
@@ -105,7 +104,6 @@ public enum KnownWorkoutType: String, CaseIterable, Sendable {
     case sandVolleyball = "Sand volleyball"
     case archery = "Archery"
     case fishing = "Fishing"
-    case hunting = "Hunting"
     case curling = "Curling"
     case netball = "Netball"
     case gaelicFootball = "Gaelic football"
@@ -362,9 +360,7 @@ public enum WorkoutTypeIconography {
         case .snowshoeing:          return .system("figure.skiing.crosscountry")
         case .gymnastics:           return .system("figure.gymnastics")
         case .fencing:              return .system("figure.fencing")
-        case .calisthenics:         return .system("figure.core.training")
         case .stairClimber:         return .system("figure.stair.stepper")
-        case .bootCamp:             return .system("figure.step.training")
         case .lacrosse:             return .system("figure.lacrosse")
         case .fieldHockey:          return .system("figure.field.hockey")
         case .crossfit:             return .system("figure.cross.training")
@@ -373,13 +369,13 @@ public enum WorkoutTypeIconography {
         case .skateboarding:        return .system("skateboard")
         case .standUpPaddleboard:   return .system("water.waves")
         case .spinning:             return .system("bicycle.circle")
+        case .assaultBike:          return .system("fan.fill")
         case .jumpRope:             return .system("figure.jumprope")
         case .powerlifting:         return .system("dumbbell")
         case .rucking:              return .system("backpack")
         case .sandVolleyball:       return .system("beach.umbrella")
         case .archery:              return .system("figure.archery")
         case .fishing:              return .system("figure.fishing")
-        case .hunting:              return .system("figure.hunting")
         case .curling:              return .system("figure.curling")
         case .netball:              return .system("basketball")
         case .gaelicFootball:       return .system("soccerball")
@@ -470,9 +466,7 @@ public enum WorkoutTypeIconography {
         case .snowshoeing:          return "system:figure.skiing.crosscountry"
         case .gymnastics:           return "system:figure.gymnastics"
         case .fencing:              return "system:figure.fencing"
-        case .calisthenics:         return "system:figure.core.training"
         case .stairClimber:         return "system:figure.stair.stepper"
-        case .bootCamp:             return "system:figure.step.training"
         case .lacrosse:             return "system:figure.lacrosse"
         case .fieldHockey:          return "system:figure.field.hockey"
         case .crossfit:             return "system:figure.cross.training"
@@ -481,13 +475,13 @@ public enum WorkoutTypeIconography {
         case .skateboarding:        return "system:skateboard"
         case .standUpPaddleboard:   return "system:water.waves"
         case .spinning:             return "system:bicycle.circle"
+        case .assaultBike:          return "system:fan.fill"
         case .jumpRope:             return "system:figure.jumprope"
         case .powerlifting:         return "system:dumbbell"
         case .rucking:              return "system:backpack"
         case .sandVolleyball:       return "system:beach.umbrella"
         case .archery:              return "system:figure.archery"
         case .fishing:              return "system:figure.fishing"
-        case .hunting:              return "system:figure.hunting"
         case .curling:              return "system:figure.curling"
         case .netball:              return "system:basketball"
         case .gaelicFootball:       return "system:soccerball"

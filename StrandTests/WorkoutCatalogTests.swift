@@ -25,6 +25,13 @@ final class WorkoutCatalogTests: XCTestCase {
         }
     }
 
+    func testAssaultBikeReplacesCalisthenicsBootCampAndHunting() {
+        let names = Set(WorkoutCatalog.all.map(\.name))
+        XCTAssertTrue(names.contains("Assault bike"))
+        XCTAssertFalse(WorkoutCatalog.canTrackRoute("Assault bike"), "An air bike has no route")
+        for gone in ["Calisthenics", "Boot camp", "Hunting"] { XCTAssertFalse(names.contains(gone), "\(gone) was removed") }
+    }
+
     func testTreadmillRunAndWalkAreFoldedIntoRunningAndWalking() {
         XCTAssertNil(WorkoutCatalog.sport(named: "Treadmill run"), "Running with Track route off replaces Treadmill run")
         XCTAssertNil(WorkoutCatalog.sport(named: "Treadmill walk"), "Walking with Track route off replaces Treadmill walk")

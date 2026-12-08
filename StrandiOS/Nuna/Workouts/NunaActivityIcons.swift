@@ -7,6 +7,13 @@ import StrandDesign
 // a line below. A name is looked up by its letters only (case, spaces and punctuation ignored); an activity with no picture keeps its SF Symbol.
 enum NunaActivityIcons {
     private static let index: [String: String] = [
+        "acupuncture": "acupuncture",
+        // Both air-compression activities (the plain one and the Normatec one) share one picture.
+        "aircompression": "air-compression",
+        "aircompressionnormatec": "air-compression",
+        "americanfootball": "american-football",
+        "archery": "archery",
+        "assaultbike": "assault-bike",
         "badminton": "badminton",
         "ballet": "ballet",
         "barre": "barre",
