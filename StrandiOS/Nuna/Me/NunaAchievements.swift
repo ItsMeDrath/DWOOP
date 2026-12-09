@@ -18,24 +18,72 @@ struct NunaAchievementDef: Identifiable {
     let shape: NunaAchievementBadge.Shape
     let icon: String
     let count: Int
+    /// The badge's own picture (an `ach-<id>` asset). When set it replaces the drawn frame and symbol, the level is the number of times it was earned
+    /// (`perLevel` 1, as on WHOOP), and the tier stars above it follow `NunaAchievementTier`. Without one the badge keeps the drawn frame and goes up a level every 5.
+    var picture: String? = nil
+    var perLevel = 5
 
-    static let perLevel = 5
-    var level: Int { count / Self.perLevel }
-    var progress: Int { count % Self.perLevel }
+    var level: Int { count / perLevel }
+    var progress: Int { count % perLevel }
+    var tier: NunaAchievementTier? { picture == nil ? nil : NunaAchievementTier.of(count) }
+}
+
+/// The tiers of a picture badge, from how many times it was earned: Bronze with 1 star from 100, then Silver 2, Gold 3, Platinum 4 and Diamond 5 stars,
+/// each tier another 100 times. Below 100 the badge is earned but has no star yet. These are the only numbers to change to move the tiers.
+enum NunaAchievementTier: Int, CaseIterable {
+    case bronze = 1, silver, gold, platinum, diamond
+    static let firstAt = 100, step = 100
+    var stars: Int { rawValue }
+    static func of(_ count: Int) -> NunaAchievementTier? {
+        guard count >= firstAt else { return nil }
+        return NunaAchievementTier(rawValue: min((count - firstAt) / step + 1, 5))
+    }
+    var color: Color {
+        switch self {
+        case .bronze: Color(red: 0.80, green: 0.50, blue: 0.20)
+        case .silver: Color(red: 0.78, green: 0.80, blue: 0.84)
+        case .gold: Color(red: 1.00, green: 0.80, blue: 0.20)
+        case .platinum: Color(red: 0.62, green: 0.86, blue: 0.90)
+        case .diamond: Color(red: 0.45, green: 0.72, blue: 1.00)
+        }
+    }
 }
 
 /// Works the badges out from the stored days and saved workouts, on this phone. Nothing is filled in: a badge with no days behind it stays locked.
 enum NunaAchievementCatalog {
-    static func build(days: [DailyMetric], workouts: [WorkoutRow]) -> [NunaAchievementDef] {
+    /// `consistency` is the imported sleep consistency per day (0–100), which only the badges that need it read.
+    static func build(days: [DailyMetric], workouts: [WorkoutRow], consistency: [String: Double] = [:]) -> [NunaAchievementDef] {
         let sorted = days.sorted { $0.day < $1.day }
         func rest(_ d: DailyMetric) -> Double { AnalyticsEngine.Rest.composite(daily: d) ?? 0 }
         let strainWorking = 10.0 / 21 * 100, strainAllOut = 18.0 / 21 * 100
         // Seven green days in a row, counted once each: every time a run of green days reaches another seven.
         var greenWeeks = 0, run = 0
         for d in sorted { if (d.recovery ?? 0) >= 67 { run += 1; if run % 7 == 0 { greenWeeks += 1 } } else { run = 0 } }
+        // Zombie Sleeper: sleep performance under 30% three days in a row, counted each time a run reaches another three.
+        var zombies = 0; var zRun = 0
+        // Hibernation Hero: a night of 12 hours or more.
+        let hibernations = sorted.filter { ($0.totalSleepMin ?? 0) >= 12 * 60 }.count
+        // Human Metronome: seven days in a row with sleep consistency of 90% or more and an average sleep performance of 70% or more, counted once each.
+        var metronomes = 0; var streak: [Double] = []; var prev: String?
+        for d in sorted {
+            let perf = AnalyticsEngine.Rest.composite(daily: d)
+            let follows = prev.map { isNextDay($0, d.day) } ?? true
+            prev = d.day
+            if !follows { zRun = 0; streak = [] }
+            if let perf, perf < 30 { zRun += 1; if zRun % 3 == 0 { zombies += 1 } } else { zRun = 0 }
+            if let perf, let c = consistency[d.day], c >= 90 {
+                streak.append(perf)
+                if streak.count == 7 {
+                    if streak.reduce(0, +) / 7 >= 70 { metronomes += 1; streak = [] } else { streak.removeFirst() }
+                }
+            } else { streak = [] }
+        }
         func sport(_ test: (String) -> Bool) -> Int { workouts.filter { test(WorkoutSource.displaySport($0.sport).lowercased()) }.count }
         let kinds = Set(workouts.map { WorkoutSource.displaySport($0.sport).lowercased() }).count
         return [
+            .init(id: "humanMetronome", title: "Human Metronome", group: .sleep, shape: .hexagon, icon: "metronome.fill", count: metronomes, picture: "ach-human-metronome", perLevel: 1),
+            .init(id: "zombieSleeper", title: "Zombie Sleeper", group: .sleep, shape: .hexagon, icon: "figure.walk", count: zombies, picture: "ach-zombie-sleeper", perLevel: 1),
+            .init(id: "hibernationHero", title: "Hibernation Hero", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: hibernations, picture: "ach-hibernation-hero", perLevel: 1),
             .init(id: "sleepSpecialist", title: "Sleep Specialist", group: .sleep, shape: .hexagon, icon: "moon.fill", count: sorted.filter { rest($0) >= 70 }.count),
             .init(id: "sandman", title: "Sandman", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: sorted.filter { ($0.totalSleepMin ?? 0) >= 480 }.count),
             .init(id: "greenMonster", title: "Green Monster", group: .recovery, shape: .shield, icon: "leaf.fill", count: sorted.filter { ($0.recovery ?? 0) >= 67 }.count),
@@ -52,13 +100,19 @@ enum NunaAchievementCatalog {
     }
 }
 
+private func isNextDay(_ a: String, _ b: String) -> Bool {
+    let f = DateFormatter(); f.calendar = Calendar(identifier: .gregorian); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+    guard let da = f.date(from: a), let db = f.date(from: b) else { return true }
+    return Calendar(identifier: .gregorian).dateComponents([.day], from: da, to: db).day == 1
+}
+
 /// Achievements: the totals, a row of filters and every badge by group, each with its level and how far the next one is.
 struct NunaAchievementsView: View {
     @EnvironmentObject private var repo: Repository
     @State private var workouts: [WorkoutRow] = []
     @State private var filter: NunaAchievementDef.Group?
 
-    private var list: [NunaAchievementDef] { NunaAchievementCatalog.build(days: repo.days, workouts: workouts) }
+    private var list: [NunaAchievementDef] { NunaAchievementCatalog.build(days: repo.days, workouts: workouts, consistency: repo.importedSleep.compactMapValues(\.consistencyPct)) }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .top), count: 3)
 
     var body: some View {
@@ -117,11 +171,11 @@ struct NunaAchievementsView: View {
 
     private func cell(_ a: NunaAchievementDef) -> some View {
         VStack(spacing: 8) {
-            NunaAchievementBadge(shape: a.shape, icon: a.icon, level: a.level)
+            NunaAchievementBadge(shape: a.shape, icon: a.icon, level: a.level, picture: a.picture, tier: a.tier)
             Text(a.title).font(.nuna(size: 15, weight: .regular)).foregroundStyle(NunaPalette.textPrimary).textCase(nil).multilineTextAlignment(.center)
             if a.progress > 0 {
                 (Text(verbatim: "\(a.progress)").font(.nuna(size: 15, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
-                 + Text(verbatim: " of \(NunaAchievementDef.perLevel)").font(.nuna(size: 15, weight: .regular)).foregroundStyle(NunaPalette.textSecondary)).textCase(nil)
+                 + Text(verbatim: " of \(a.perLevel)").font(.nuna(size: 15, weight: .regular)).foregroundStyle(NunaPalette.textSecondary)).textCase(nil)
             }
         }
         .frame(maxWidth: .infinity, alignment: .top)

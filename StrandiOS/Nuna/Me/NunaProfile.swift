@@ -201,10 +201,33 @@ struct NunaAchievementBadge: View {
     let shape: Shape
     let icon: String
     let level: Int
+    /// An `ach-<id>` picture drawn in place of the frame and symbol, and the tier whose stars sit on top of it.
+    var picture: String? = nil
+    var tier: NunaAchievementTier? = nil
 
     private var earned: Bool { level >= 1 }
 
     var body: some View {
+        if let picture { pictureBody(picture) } else { drawnBody }
+    }
+
+    private func pictureBody(_ name: String) -> some View {
+        ZStack(alignment: .bottom) {
+            VStack(spacing: 2) {
+                // Stars over the badge, one for Bronze up to five for Diamond; none until the first tier.
+                HStack(spacing: 1) {
+                    ForEach(0..<(tier?.stars ?? 0), id: \.self) { _ in Image(systemName: "star.fill").font(.system(size: 8)).foregroundStyle(tier?.color ?? .clear) }
+                }.frame(height: 10)
+                Image(name).resizable().scaledToFit().frame(width: 74, height: 74)
+                    .saturation(earned ? 1 : 0).opacity(earned ? 1 : 0.32)
+            }
+            Text(verbatim: "\(level)").font(.nunaBoldFigure(size: 30)).foregroundStyle(earned ? Color.white : Color(red: 0.55, green: 0.56, blue: 0.58))
+                .offset(y: 14).shadow(color: .black.opacity(0.6), radius: 4)
+        }
+        .frame(width: 80, height: 100)
+    }
+
+    private var drawnBody: some View {
         ZStack(alignment: .bottom) {
             ZStack {
                 badge.frame(width: 70, height: 70)
@@ -458,7 +481,7 @@ struct NunaProfileView: View {
     }
 
     private var achievements: some View {
-        let list = NunaAchievementCatalog.build(days: allDays, workouts: workouts)
+        let list = NunaAchievementCatalog.build(days: allDays, workouts: workouts, consistency: repo.importedSleep.compactMapValues(\.consistencyPct))
         // The earned ones first, then the nearest to a first level, so the row opens on what is going on.
         let shown = list.sorted { ($0.level > 0 ? 1000 + $0.count : $0.count) > ($1.level > 0 ? 1000 + $1.count : $1.count) }.prefix(6)
         let earned = list.filter { $0.level > 0 }.count
@@ -477,7 +500,7 @@ struct NunaProfileView: View {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(Array(shown)) { a in
                         VStack(spacing: 8) {
-                            NunaAchievementBadge(shape: a.shape, icon: a.icon, level: a.level)
+                            NunaAchievementBadge(shape: a.shape, icon: a.icon, level: a.level, picture: a.picture, tier: a.tier)
                             Text(a.title).font(.nuna(size: 13.5, weight: .regular)).foregroundStyle(NunaPalette.textPrimary).textCase(nil).lineLimit(1)
                         }.frame(width: 104)
                     }
