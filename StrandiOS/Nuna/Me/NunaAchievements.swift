@@ -28,15 +28,16 @@ struct NunaAchievementDef: Identifiable {
     var tier: NunaAchievementTier? { picture == nil ? nil : NunaAchievementTier.of(count) }
 }
 
-/// The tiers of a picture badge, from how many times it was earned: Bronze with 1 star from 100, then Silver 2, Gold 3, Platinum 4 and Diamond 5 stars,
-/// each tier another 100 times. Below 100 the badge is earned but has no star yet. These are the only numbers to change to move the tiers.
+/// The tiers of a picture badge, from how many times it was earned: 1 star (Bronze) for 1–100, 2 (Silver) for 101–500, 3 (Gold) for 501–1,000,
+/// 4 (Platinum) for 1,001–2,000 and 5 (Diamond) from 2,001 up (to 5,000 and beyond). These are the only numbers to change to move the tiers.
 enum NunaAchievementTier: Int, CaseIterable {
     case bronze = 1, silver, gold, platinum, diamond
-    static let firstAt = 100, step = 100
+    /// The count each tier starts at.
+    static let starts = [1, 101, 501, 1001, 2001]
     var stars: Int { rawValue }
     static func of(_ count: Int) -> NunaAchievementTier? {
-        guard count >= firstAt else { return nil }
-        return NunaAchievementTier(rawValue: min((count - firstAt) / step + 1, 5))
+        guard let i = starts.lastIndex(where: { count >= $0 }) else { return nil }
+        return NunaAchievementTier(rawValue: i + 1)
     }
     var color: Color {
         switch self {
@@ -61,7 +62,7 @@ enum NunaAchievementCatalog {
     static func build(days: [DailyMetric], workouts: [WorkoutRow], consistency: [String: Double] = [:], yearsYounger: Int = 0) -> [NunaAchievementDef] {
         let sorted = days.sorted { $0.day < $1.day }
         func rest(_ d: DailyMetric) -> Double { AnalyticsEngine.Rest.composite(daily: d) ?? 0 }
-        let strainAllOut = 18.0 / 21 * 100
+        let strainAllOut = 20.0 / 21 * 100
         // Seven green days in a row, counted once each: every time a run of green days reaches another seven.
         var greenWeeks = 0, run = 0
         for d in sorted { if (d.recovery ?? 0) >= 67 { run += 1; if run % 7 == 0 { greenWeeks += 1 } } else { run = 0 } }
@@ -84,6 +85,19 @@ enum NunaAchievementCatalog {
                 }
             } else { streak = [] }
         }
+        // Pillow Perfect: seven days in a row at 100% sleep performance, counted each time a run reaches another seven.
+        var pillows = 0, pRun = 0, pPrev: String?
+        for d in sorted {
+            if let q = pPrev, !isNextDay(q, d.day) { pRun = 0 }
+            pPrev = d.day
+            if (AnalyticsEngine.Rest.composite(daily: d) ?? 0) >= 99.5 { pRun += 1; if pRun % 7 == 0 { pillows += 1 } } else { pRun = 0 }
+        }
+        // Green At Last: a green Recovery (67%+) after 14 or more days out of the green; days with no Recovery are skipped.
+        var backInGreen = 0, outOfGreen = 0
+        for d in sorted {
+            guard let r = d.recovery else { continue }
+            if r >= 67 { if outOfGreen >= 14 { backInGreen += 1 }; outOfGreen = 0 } else { outOfGreen += 1 }
+        }
         func sport(_ test: (String) -> Bool) -> Int { workouts.filter { test(WorkoutSource.displaySport($0.sport).lowercased()) }.count }
         let kinds = Set(workouts.map { WorkoutSource.displaySport($0.sport).lowercased() }).count
         return [
@@ -95,16 +109,21 @@ enum NunaAchievementCatalog {
             .init(id: "runnersHigh", title: "Runner's High", group: .activities, shape: .seal, icon: "figure.run", count: sport { $0.contains("run") }, picture: "ach-runners-high", perLevel: 1),
             .init(id: "onePercentClub", title: "1% Club", group: .recovery, shape: .shield, icon: "bolt.slash.fill", count: sorted.filter { $0.recovery.map { Int($0.rounded()) == 1 } == true }.count, picture: "ach-one-percent-club", perLevel: 1),
             .init(id: "strainSeeker", title: "Strain Seeker", group: .strain, shape: .diamond, icon: "dumbbell.fill", count: sorted.filter { ($0.strain ?? 0) >= 15.0 / 21 * 100 }.count, picture: "ach-strain-seeker", perLevel: 1),
-            .init(id: "sleepSpecialist", title: "Sleep Specialist", group: .sleep, shape: .hexagon, icon: "moon.fill", count: sorted.filter { rest($0) >= 70 }.count),
-            .init(id: "greenMonster", title: "Green Monster", group: .recovery, shape: .shield, icon: "leaf.fill", count: sorted.filter { ($0.recovery ?? 0) >= 67 }.count),
-            .init(id: "greenWeek", title: "Green Week", group: .recovery, shape: .shield, icon: "calendar", count: greenWeeks),
-            .init(id: "peakDay", title: "Peak Day", group: .recovery, shape: .shield, icon: "bolt.fill", count: sorted.filter { ($0.recovery ?? 0) >= 90 }.count),
+            .init(id: "sleepSpecialist", title: "Sleep Specialist", group: .sleep, shape: .hexagon, icon: "moon.fill", count: sorted.filter { rest($0) >= 85 }.count, picture: "ach-sleep-specialist", perLevel: 1),
+            .init(id: "pillowPerfect", title: "Pillow Perfect", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: pillows, picture: "ach-pillow-perfect", perLevel: 1),
+            .init(id: "greenMonster", title: "Green Monster", group: .recovery, shape: .shield, icon: "leaf.fill", count: sorted.filter { ($0.recovery ?? 0) >= 67 }.count, picture: "ach-green-monster", perLevel: 1),
+            .init(id: "ninetyNineClub", title: "99% Club", group: .recovery, shape: .shield, icon: "percent", count: sorted.filter { ($0.recovery ?? 0) >= 98.5 }.count, picture: "ach-ninety-nine-club", perLevel: 1),
+            .init(id: "greenAtLast", title: "Green At Last", group: .recovery, shape: .shield, icon: "leaf.fill", count: backInGreen, picture: "ach-green-at-last", perLevel: 1),
+            .init(id: "greenWeek", title: "Green Week", group: .recovery, shape: .shield, icon: "calendar", count: greenWeeks, picture: "ach-green-week", perLevel: 1),
+            .init(id: "peakDay", title: "Peak Day", group: .recovery, shape: .shield, icon: "bolt.fill", count: sorted.filter { ($0.recovery ?? 0) >= 90 && rest($0) >= 99.5 }.count, picture: "ach-peak-day", perLevel: 1),
             .init(id: "steadyStepper", title: "Steady Stepper", group: .strain, shape: .diamond, icon: "shoeprints.fill", count: sorted.filter { ($0.steps ?? 0) >= 10_000 }.count),
-            .init(id: "allOut", title: "All Out Day", group: .strain, shape: .diamond, icon: "flame.fill", count: sorted.filter { ($0.strain ?? 0) >= strainAllOut }.count),
+            .init(id: "allOut", title: "All Out Day", group: .strain, shape: .diamond, icon: "flame.fill", count: sorted.filter { ($0.strain ?? 0) >= strainAllOut }.count, picture: "ach-all-out-day", perLevel: 1),
             .init(id: "jack", title: "Jack of All Trades", group: .other, shape: .diamond, icon: "square.grid.2x2.fill", count: kinds),
             .init(id: "walkStar", title: "Walk Star", group: .activities, shape: .seal, icon: "figure.walk", count: sport { $0.contains("walk") }),
             .init(id: "bubblegum", title: "Bubblegum Body", group: .activities, shape: .seal, icon: "figure.flexibility", count: sport { $0.contains("stretch") || $0.contains("yoga") || $0.contains("pilates") }),
-            .init(id: "barbell", title: "Barbell Boss", group: .activities, shape: .seal, icon: "dumbbell", count: workouts.filter { NunaWorkoutKind.isStrength($0) }.count),
+            .init(id: "liftLegend", title: "Lift Legend", group: .activities, shape: .seal, icon: "dumbbell", count: sport { $0.contains("weightlift") }, picture: "ach-lift-legend", perLevel: 1),
+            .init(id: "wodStar", title: "WOD Star", group: .activities, shape: .seal, icon: "figure.cross.training", count: sport { $0.contains("functional") }, picture: "ach-wod-star", perLevel: 1),
+            .init(id: "gearGrinder", title: "Gear Grinder", group: .activities, shape: .seal, icon: "bicycle", count: sport { $0.contains("cycl") }, picture: "ach-gear-grinder", perLevel: 1),
         ]
     }
 }
