@@ -23,9 +23,13 @@ struct NunaAchievementDef: Identifiable {
     var picture: String? = nil
     var perLevel = 5
 
-    var level: Int { count / perLevel }
-    var progress: Int { count % perLevel }
-    var tier: NunaAchievementTier? { NunaAchievementTier.of(count) }
+    var level: Int { id == "healthspanTimeTraveler" ? abs(count) : count / perLevel }
+    var progress: Int { id == "healthspanTimeTraveler" ? 0 : count % perLevel }
+    var tier: NunaAchievementTier? { NunaAchievementTier.of(id == "healthspanTimeTraveler" ? abs(count) : count) }
+    var levelText: String? {
+        guard id == "healthspanTimeTraveler" else { return nil }
+        return count > 0 ? "+\(count)" : "\(count)"
+    }
 }
 
 /// The tiers of a badge, from how many times it was earned: 1 star (Bronze) for 1–100, 2 (Silver) for 101–500, 3 (Gold) for 501–1,000,
@@ -205,7 +209,7 @@ struct NunaAchievementsView: View {
 
     private func cell(_ a: NunaAchievementDef) -> some View {
         VStack(spacing: 8) {
-            NunaAchievementBadge(shape: a.shape, icon: a.icon, level: a.level, picture: a.picture, tier: a.tier)
+            NunaAchievementBadge(shape: a.shape, icon: a.icon, level: a.level, picture: a.picture, tier: a.tier, levelText: a.levelText)
             Text(a.title).font(.nuna(size: 15, weight: .regular)).foregroundStyle(NunaPalette.textPrimary).textCase(nil).multilineTextAlignment(.center)
             if a.progress > 0 {
                 (Text(verbatim: "\(a.progress)").font(.nuna(size: 15, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
