@@ -214,10 +214,7 @@ struct NunaAchievementBadge: View {
     private func pictureBody(_ name: String) -> some View {
         ZStack(alignment: .bottom) {
             VStack(spacing: 2) {
-                // Stars over the badge, one for Bronze up to five for Diamond; none until the first tier.
-                HStack(spacing: 1) {
-                    ForEach(0..<(tier?.stars ?? 0), id: \.self) { _ in Image(systemName: "star.fill").font(.system(size: 8)).foregroundStyle(tier?.color ?? .clear) }
-                }.frame(height: 10)
+                stars
                 Image(name).resizable().scaledToFit().frame(width: 74, height: 74)
                     .saturation(earned ? 1 : 0).opacity(earned ? 1 : 0.32)
             }
@@ -227,17 +224,33 @@ struct NunaAchievementBadge: View {
         .frame(width: 80, height: 100)
     }
 
-    private var drawnBody: some View {
-        ZStack(alignment: .bottom) {
-            ZStack {
-                badge.frame(width: 70, height: 70)
-                Image(systemName: earned ? icon : "lock.fill").font(.system(size: earned ? 28 : 22, weight: earned ? .semibold : .regular))
-                    .foregroundStyle(earned ? Color.white : Color(red: 0.42, green: 0.43, blue: 0.45))
+    /// The tier's stars, small and pale, in a shallow arc over the badge: one for Bronze up to five for Diamond, none until the badge is earned.
+    private var stars: some View {
+        let n = tier?.stars ?? 0
+        return HStack(spacing: 1.5) {
+            ForEach(0..<n, id: \.self) { i in
+                Image(systemName: "star.fill").font(.system(size: 5.5))
+                    .foregroundStyle(Color(red: 0.80, green: 0.78, blue: 1.0))
+                    .offset(y: pow(Double(i) - Double(n - 1) / 2, 2) * 0.9)
             }
-            Text(verbatim: "\(level)").font(.nunaBoldFigure(size: 30)).foregroundStyle(earned ? Color.white : Color(red: 0.55, green: 0.56, blue: 0.58))
-                .offset(y: 14).shadow(color: .black.opacity(0.6), radius: 4)
+        }.frame(height: 10)
+    }
+
+    private var drawnBody: some View {
+        VStack(spacing: 2) {
+            stars
+            ZStack(alignment: .bottom) {
+                ZStack {
+                    badge.frame(width: 70, height: 70)
+                    Image(systemName: earned ? icon : "lock.fill").font(.system(size: earned ? 28 : 22, weight: earned ? .semibold : .regular))
+                        .foregroundStyle(earned ? Color.white : Color(red: 0.42, green: 0.43, blue: 0.45))
+                }
+                Text(verbatim: "\(level)").font(.nunaBoldFigure(size: 30)).foregroundStyle(earned ? Color.white : Color(red: 0.55, green: 0.56, blue: 0.58))
+                    .offset(y: 14).shadow(color: .black.opacity(0.6), radius: 4)
+            }
+            .frame(width: 74, height: 90)
         }
-        .frame(width: 74, height: 90)
+        .frame(width: 80, height: 100)
     }
 
     @ViewBuilder private var badge: some View {

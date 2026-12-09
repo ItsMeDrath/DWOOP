@@ -25,10 +25,10 @@ struct NunaAchievementDef: Identifiable {
 
     var level: Int { count / perLevel }
     var progress: Int { count % perLevel }
-    var tier: NunaAchievementTier? { picture == nil ? nil : NunaAchievementTier.of(count) }
+    var tier: NunaAchievementTier? { NunaAchievementTier.of(count) }
 }
 
-/// The tiers of a picture badge, from how many times it was earned: 1 star (Bronze) for 1–100, 2 (Silver) for 101–500, 3 (Gold) for 501–1,000,
+/// The tiers of a badge, from how many times it was earned: 1 star (Bronze) for 1–100, 2 (Silver) for 101–500, 3 (Gold) for 501–1,000,
 /// 4 (Platinum) for 1,001–2,000 and 5 (Diamond) from 2,001 up (to 5,000 and beyond). These are the only numbers to change to move the tiers.
 enum NunaAchievementTier: Int, CaseIterable {
     case bronze = 1, silver, gold, platinum, diamond
