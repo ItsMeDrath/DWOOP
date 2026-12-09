@@ -67,7 +67,7 @@ struct NunaLevelBadge: View {
             if locked {
                 Image(systemName: "lock").font(.system(size: size * 0.34, weight: .regular)).foregroundStyle(.white)
             } else {
-                Text(verbatim: "\(level)").font(.nunaBoldFigure(size: size * 0.4)).foregroundStyle(.white).offset(y: -size * 0.08)
+                Text(verbatim: levelText ?? "\(level)").font(.nunaBoldFigure(size: size * 0.4)).foregroundStyle(.white).offset(y: -size * 0.08)
             }
             if locked, tier.hasRing {
                 HStack(spacing: 2) { ForEach(0..<tier.stars, id: \.self) { _ in Image(systemName: "star.fill").font(.system(size: size * 0.11)) } }
@@ -204,6 +204,7 @@ struct NunaAchievementBadge: View {
     /// An `ach-<id>` picture drawn in place of the frame and symbol, and the tier whose stars sit on top of it.
     var picture: String? = nil
     var tier: NunaAchievementTier? = nil
+    var levelText: String? = nil
 
     private var earned: Bool { level >= 1 }
 
