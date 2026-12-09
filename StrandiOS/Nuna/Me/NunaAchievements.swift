@@ -51,11 +51,17 @@ enum NunaAchievementTier: Int, CaseIterable {
 
 /// Works the badges out from the stored days and saved workouts, on this phone. Nothing is filled in: a badge with no days behind it stays locked.
 enum NunaAchievementCatalog {
-    /// `consistency` is the imported sleep consistency per day (0–100), which only the badges that need it read.
-    static func build(days: [DailyMetric], workouts: [WorkoutRow], consistency: [String: Double] = [:]) -> [NunaAchievementDef] {
+    /// Whole years the WHOOP Age is under the real age; 0 when it is older, the same, or either is not known.
+    static func yearsYounger(age: Int, bodyAge: Double?) -> Int {
+        guard let bodyAge, age > 0 else { return 0 }
+        return max(Int((Double(age) - bodyAge).rounded()), 0)
+    }
+
+    /// `consistency` is the imported sleep consistency per day (0–100) and `yearsYounger` is how many years the WHOOP Age is under the real age (0 when it is not); only the badges that need them read them.
+    static func build(days: [DailyMetric], workouts: [WorkoutRow], consistency: [String: Double] = [:], yearsYounger: Int = 0) -> [NunaAchievementDef] {
         let sorted = days.sorted { $0.day < $1.day }
         func rest(_ d: DailyMetric) -> Double { AnalyticsEngine.Rest.composite(daily: d) ?? 0 }
-        let strainWorking = 10.0 / 21 * 100, strainAllOut = 18.0 / 21 * 100
+        let strainAllOut = 18.0 / 21 * 100
         // Seven green days in a row, counted once each: every time a run of green days reaches another seven.
         var greenWeeks = 0, run = 0
         for d in sorted { if (d.recovery ?? 0) >= 67 { run += 1; if run % 7 == 0 { greenWeeks += 1 } } else { run = 0 } }
@@ -84,13 +90,16 @@ enum NunaAchievementCatalog {
             .init(id: "humanMetronome", title: "Human Metronome", group: .sleep, shape: .hexagon, icon: "metronome.fill", count: metronomes, picture: "ach-human-metronome", perLevel: 1),
             .init(id: "zombieSleeper", title: "Zombie Sleeper", group: .sleep, shape: .hexagon, icon: "figure.walk", count: zombies, picture: "ach-zombie-sleeper", perLevel: 1),
             .init(id: "hibernationHero", title: "Hibernation Hero", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: hibernations, picture: "ach-hibernation-hero", perLevel: 1),
+            .init(id: "sandman", title: "Sandman", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: sorted.filter { (AnalyticsEngine.Rest.composite(daily: $0) ?? 0) >= 99.5 }.count, picture: "ach-sandman", perLevel: 1),
+            .init(id: "healthspanTimeTraveler", title: "Healthspan Time Traveler", group: .other, shape: .hexagon, icon: "hourglass", count: max(yearsYounger, 0), picture: "ach-healthspan-time-traveler", perLevel: 1),
+            .init(id: "runnersHigh", title: "Runner's High", group: .activities, shape: .seal, icon: "figure.run", count: sport { $0.contains("run") }, picture: "ach-runners-high", perLevel: 1),
+            .init(id: "onePercentClub", title: "1% Club", group: .recovery, shape: .shield, icon: "bolt.slash.fill", count: sorted.filter { $0.recovery.map { Int($0.rounded()) == 1 } == true }.count, picture: "ach-one-percent-club", perLevel: 1),
+            .init(id: "strainSeeker", title: "Strain Seeker", group: .strain, shape: .diamond, icon: "dumbbell.fill", count: sorted.filter { ($0.strain ?? 0) >= 15.0 / 21 * 100 }.count, picture: "ach-strain-seeker", perLevel: 1),
             .init(id: "sleepSpecialist", title: "Sleep Specialist", group: .sleep, shape: .hexagon, icon: "moon.fill", count: sorted.filter { rest($0) >= 70 }.count),
-            .init(id: "sandman", title: "Sandman", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: sorted.filter { ($0.totalSleepMin ?? 0) >= 480 }.count),
             .init(id: "greenMonster", title: "Green Monster", group: .recovery, shape: .shield, icon: "leaf.fill", count: sorted.filter { ($0.recovery ?? 0) >= 67 }.count),
             .init(id: "greenWeek", title: "Green Week", group: .recovery, shape: .shield, icon: "calendar", count: greenWeeks),
             .init(id: "peakDay", title: "Peak Day", group: .recovery, shape: .shield, icon: "bolt.fill", count: sorted.filter { ($0.recovery ?? 0) >= 90 }.count),
             .init(id: "steadyStepper", title: "Steady Stepper", group: .strain, shape: .diamond, icon: "shoeprints.fill", count: sorted.filter { ($0.steps ?? 0) >= 10_000 }.count),
-            .init(id: "strainSeeker", title: "Strain Seeker", group: .strain, shape: .diamond, icon: "dumbbell.fill", count: sorted.filter { ($0.strain ?? 0) >= strainWorking }.count),
             .init(id: "allOut", title: "All Out Day", group: .strain, shape: .diamond, icon: "flame.fill", count: sorted.filter { ($0.strain ?? 0) >= strainAllOut }.count),
             .init(id: "jack", title: "Jack of All Trades", group: .other, shape: .diamond, icon: "square.grid.2x2.fill", count: kinds),
             .init(id: "walkStar", title: "Walk Star", group: .activities, shape: .seal, icon: "figure.walk", count: sport { $0.contains("walk") }),
@@ -109,10 +118,13 @@ private func isNextDay(_ a: String, _ b: String) -> Bool {
 /// Achievements: the totals, a row of filters and every badge by group, each with its level and how far the next one is.
 struct NunaAchievementsView: View {
     @EnvironmentObject private var repo: Repository
+    @EnvironmentObject private var profile: ProfileStore
+    @State private var bodyAge: Double? = NunaHealthspan.lastBodyAge
     @State private var workouts: [WorkoutRow] = []
     @State private var filter: NunaAchievementDef.Group?
 
-    private var list: [NunaAchievementDef] { NunaAchievementCatalog.build(days: repo.days, workouts: workouts, consistency: repo.importedSleep.compactMapValues(\.consistencyPct)) }
+    private var list: [NunaAchievementDef] { NunaAchievementCatalog.build(days: repo.days, workouts: workouts, consistency: repo.importedSleep.compactMapValues(\.consistencyPct),
+                                                                                  yearsYounger: NunaAchievementCatalog.yearsYounger(age: profile.age, bodyAge: bodyAge)) }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .top), count: 3)
 
     var body: some View {
@@ -139,7 +151,10 @@ struct NunaAchievementsView: View {
                 }
             }
         }
-        .task(id: repo.refreshSeq) { workouts = await repo.workoutRows() }
+        .task(id: repo.refreshSeq) {
+            workouts = await repo.workoutRows()
+            bodyAge = await NunaHealthspan.latest(repo: repo, profile: profile)?.bodyAge
+        }
     }
 
     private func total(_ n: Int, _ label: LocalizedStringKey) -> some View {

@@ -481,7 +481,8 @@ struct NunaProfileView: View {
     }
 
     private var achievements: some View {
-        let list = NunaAchievementCatalog.build(days: allDays, workouts: workouts, consistency: repo.importedSleep.compactMapValues(\.consistencyPct))
+        let list = NunaAchievementCatalog.build(days: allDays, workouts: workouts, consistency: repo.importedSleep.compactMapValues(\.consistencyPct),
+                                                  yearsYounger: NunaAchievementCatalog.yearsYounger(age: profile.age, bodyAge: whoopAge))
         // The earned ones first, then the nearest to a first level, so the row opens on what is going on.
         let shown = list.sorted { ($0.level > 0 ? 1000 + $0.count : $0.count) > ($1.level > 0 ? 1000 + $1.count : $1.count) }.prefix(6)
         let earned = list.filter { $0.level > 0 }.count
