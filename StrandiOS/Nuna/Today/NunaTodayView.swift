@@ -561,12 +561,12 @@ struct NunaTodayView: View {
     private var dayNav: some View {
         HStack(spacing: 0) {
             Button { model.dayOffset += 1 } label: {
-                Image(systemName: "chevron.left").font(.system(size: 12, weight: .heavy)).frame(width: 30, height: 28).contentShape(Rectangle())
+                Image(systemName: "chevron.left").font(.system(size: 13, weight: .heavy)).frame(width: 33, height: 32).contentShape(Rectangle())
             }
             .foregroundStyle(NunaPalette.textPrimary)
             Button { showDate = true } label: {
-                Text(verbatim: dateTitle).font(.nuna(size: 11.5, weight: .heavy)).tracking(nunaTrackingHead(0.8)).textCase(.uppercase)
-                    .foregroundStyle(NunaPalette.textPrimary).frame(minWidth: 84).padding(.horizontal, 6).frame(height: 28)
+                Text(verbatim: dateTitle).font(.nuna(size: 12.5, weight: .heavy)).tracking(nunaTrackingHead(0.8)).textCase(.uppercase)
+                    .foregroundStyle(NunaPalette.textPrimary).frame(minWidth: 92).padding(.horizontal, 7).frame(height: 32)
                     .background(NunaPalette.textPrimary.opacity(0.14), in: Capsule())
             }
             Button { if model.dayOffset > 0 { model.dayOffset -= 1 } } label: {
