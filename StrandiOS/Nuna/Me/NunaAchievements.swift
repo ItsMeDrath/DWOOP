@@ -52,14 +52,14 @@ enum NunaAchievementTier: Int, CaseIterable {
 
 /// Works the badges out from the stored days and saved workouts, on this phone. Nothing is filled in: a badge with no days behind it stays locked.
 enum NunaAchievementCatalog {
-    /// Whole years the WHOOP Age is under the real age; 0 when it is older, the same, or either is not known.
-    static func yearsYounger(age: Int, bodyAge: Double?) -> Int {
+    /// Signed whole-year difference: negative means WHOOP Age is younger; positive means it is older.
+    static func healthspanAgeOffset(age: Int, bodyAge: Double?) -> Int {
         guard let bodyAge, age > 0 else { return 0 }
-        return max(Int((Double(age) - bodyAge).rounded()), 0)
+        return Int((bodyAge - Double(age)).rounded())
     }
 
-    /// `consistency` is the imported sleep consistency per day (0–100) and `yearsYounger` is how many years the WHOOP Age is under the real age (0 when it is not); only the badges that need them read them.
-    static func build(days: [DailyMetric], workouts: [WorkoutRow], consistency: [String: Double] = [:], yearsYounger: Int = 0) -> [NunaAchievementDef] {
+    /// `consistency` is imported sleep consistency (0–100); `healthspanAgeOffset` is negative when WHOOP Age is younger and positive when older.
+    static func build(days: [DailyMetric], workouts: [WorkoutRow], consistency: [String: Double] = [:], healthspanAgeOffset: Int = 0) -> [NunaAchievementDef] {
         let sorted = days.sorted { $0.day < $1.day }
         func rest(_ d: DailyMetric) -> Double { AnalyticsEngine.Rest.composite(daily: d) ?? 0 }
         let strainAllOut = 20.0 / 21 * 100
@@ -105,7 +105,7 @@ enum NunaAchievementCatalog {
             .init(id: "zombieSleeper", title: "Zombie Sleeper", group: .sleep, shape: .hexagon, icon: "figure.walk", count: zombies, picture: "ach-zombie-sleeper", perLevel: 1),
             .init(id: "hibernationHero", title: "Hibernation Hero", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: hibernations, picture: "ach-hibernation-hero", perLevel: 1),
             .init(id: "sandman", title: "Sandman", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: sorted.filter { (AnalyticsEngine.Rest.composite(daily: $0) ?? 0) >= 99.5 }.count, picture: "ach-sandman", perLevel: 1),
-            .init(id: "healthspanTimeTraveler", title: "Healthspan Time Traveler", group: .other, shape: .hexagon, icon: "hourglass", count: max(yearsYounger, 0), picture: "ach-healthspan-time-traveler", perLevel: 1),
+            .init(id: "healthspanTimeTraveler", title: "Healthspan Time Traveler", group: .other, shape: .hexagon, icon: "hourglass", count: healthspanAgeOffset, picture: "ach-healthspan-time-traveler", perLevel: 1),
             .init(id: "runnersHigh", title: "Runner's High", group: .activities, shape: .seal, icon: "figure.run", count: sport { $0.contains("run") }, picture: "ach-runners-high", perLevel: 1),
             .init(id: "onePercentClub", title: "1% Club", group: .recovery, shape: .shield, icon: "bolt.slash.fill", count: sorted.filter { $0.recovery.map { Int($0.rounded()) == 1 } == true }.count, picture: "ach-one-percent-club", perLevel: 1),
             .init(id: "strainSeeker", title: "Strain Seeker", group: .strain, shape: .diamond, icon: "dumbbell.fill", count: sorted.filter { ($0.strain ?? 0) >= 15.0 / 21 * 100 }.count, picture: "ach-strain-seeker", perLevel: 1),
@@ -143,7 +143,7 @@ struct NunaAchievementsView: View {
     @State private var filter: NunaAchievementDef.Group?
 
     private var list: [NunaAchievementDef] { NunaAchievementCatalog.build(days: repo.days, workouts: workouts, consistency: repo.importedSleep.compactMapValues(\.consistencyPct),
-                                                                                  yearsYounger: NunaAchievementCatalog.yearsYounger(age: profile.age, bodyAge: bodyAge)) }
+                                                                                  healthspanAgeOffset: NunaAchievementCatalog.healthspanAgeOffset(age: profile.age, bodyAge: bodyAge)) }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .top), count: 3)
 
     var body: some View {
