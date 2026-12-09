@@ -219,7 +219,7 @@ struct NunaAchievementBadge: View {
                 Image(name).resizable().scaledToFit().frame(width: 74, height: 74)
                     .saturation(earned ? 1 : 0).opacity(earned ? 1 : 0.32)
             }
-            Text(verbatim: "\(level)").font(.nunaBoldFigure(size: 30)).foregroundStyle(earned ? Color.white : Color(red: 0.55, green: 0.56, blue: 0.58))
+            Text(verbatim: levelText ?? "\(level)").font(.nunaBoldFigure(size: 30)).foregroundStyle(earned ? Color.white : Color(red: 0.55, green: 0.56, blue: 0.58))
                 .offset(y: 14).shadow(color: .black.opacity(0.6), radius: 4)
         }
         .frame(width: 80, height: 100)
