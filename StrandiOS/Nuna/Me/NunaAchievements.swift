@@ -119,7 +119,7 @@ enum NunaAchievementCatalog {
             .init(id: "steadyStepper", title: "Steady Stepper", group: .strain, shape: .diamond, icon: "shoeprints.fill", count: sorted.filter { ($0.steps ?? 0) >= 10_000 }.count),
             .init(id: "allOut", title: "All Out Day", group: .strain, shape: .diamond, icon: "flame.fill", count: sorted.filter { ($0.strain ?? 0) >= strainAllOut }.count, picture: "ach-all-out-day", perLevel: 1),
             .init(id: "jack", title: "Jack of All Trades", group: .other, shape: .diamond, icon: "square.grid.2x2.fill", count: kinds),
-            .init(id: "walkStar", title: "Walk Star", group: .activities, shape: .seal, icon: "figure.walk", count: sport { $0.contains("walk") }),
+            .init(id: "walkStar", title: "Walk Star", group: .activities, shape: .seal, icon: "figure.walk", count: sport { $0.contains("walk") }, picture: "ach-walk-star", perLevel: 1),
             .init(id: "bubblegum", title: "Bubblegum Body", group: .activities, shape: .seal, icon: "figure.flexibility", count: sport { $0.contains("stretch") || $0.contains("yoga") || $0.contains("pilates") }),
             .init(id: "liftLegend", title: "Lift Legend", group: .activities, shape: .seal, icon: "dumbbell", count: sport { $0.contains("weightlift") }, picture: "ach-lift-legend", perLevel: 1),
             .init(id: "wodStar", title: "WOD Star", group: .activities, shape: .seal, icon: "figure.cross.training", count: sport { $0.contains("functional") }, picture: "ach-wod-star", perLevel: 1),

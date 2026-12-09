@@ -419,6 +419,7 @@ struct NunaProfileView: View {
                         NunaFitnessOrbCenter(value: whoopAge, gap: nil, numberSize: 24, showsGap: false, showsCaption: false)
                     }
                     .frame(width: 66, height: 66)
+                    .scaleEffect(1.2)   // 20% bigger on screen; the card, its text and the row keep their layout size
                     .frame(height: 78)
                 }
             }.buttonStyle(.plain)
