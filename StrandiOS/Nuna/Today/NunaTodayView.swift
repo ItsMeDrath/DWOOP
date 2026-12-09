@@ -570,7 +570,7 @@ struct NunaTodayView: View {
                     .background(NunaPalette.textPrimary.opacity(0.14), in: Capsule())
             }
             Button { if model.dayOffset > 0 { model.dayOffset -= 1 } } label: {
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .heavy)).frame(width: 30, height: 28).contentShape(Rectangle())
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .heavy)).frame(width: 33, height: 32).contentShape(Rectangle())
                     .foregroundStyle(NunaPalette.textPrimary.opacity(model.dayOffset > 0 ? 1 : 0.38))
             }
             .disabled(model.dayOffset == 0)
