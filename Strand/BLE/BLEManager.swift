@@ -3613,18 +3613,19 @@ public final class BLEManager: NSObject, ObservableObject {
         guard broadcastHrGateReport == nil, ecgGateReport == nil else {
             log("Broadcast HR: a device-config write is already being verified — ignored."); return
         }
-        // Experiment: turning ON also asks the strap to enable its standard heart-rate service (opcode 14),
-        // which may be what makes it advertise live without a link restart. OFF never touches the service.
-        if on {
-            let hrProfileBody = GenericHrProfileGate.body(on: true)
-            if GenericHrProfileGate.admitsSend(opcode: GenericHrProfileGate.toggleGenericHrProfileCmd,
-                                               payload: hrProfileBody,
-                                               broadcastHrOptIn: PuffinExperiment.broadcastHrEnabled) {
-                send(.toggleGenericHRProfile, payload: hrProfileBody)
-                log("Broadcast HR: TOGGLE_GENERIC_HR_PROFILE(14) 01 sent (experimental on a 5/MG); the ack proves nothing — waiting for the strap's own \(GenericHrProfileGate.enabledEvent) event.")
-            } else {
-                log("Broadcast HR: TOGGLE_GENERIC_HR_PROFILE(14) REFUSED by the 5/MG send gate; the device-config write still runs.")
-            }
+        // Keep the strap's GENERIC HR profile in sync in BOTH directions. The Settings opt-in is
+        // already false by the time this method handles OFF, so the gate deliberately admits the exact
+        // one-byte 00 undo payload without an opt-in. The strap's event 24/25, not the command ACK,
+        // reports whether the profile actually changed.
+        let hrProfileBody = GenericHrProfileGate.body(on: on)
+        if GenericHrProfileGate.admitsSend(opcode: GenericHrProfileGate.toggleGenericHrProfileCmd,
+                                           payload: hrProfileBody,
+                                           broadcastHrOptIn: PuffinExperiment.broadcastHrEnabled) {
+            send(.toggleGenericHRProfile, payload: hrProfileBody)
+            let expectedEvent = on ? GenericHrProfileGate.enabledEvent : GenericHrProfileGate.disabledEvent
+            log("Broadcast HR: TOGGLE_GENERIC_HR_PROFILE(14) \(on ? "01" : "00") sent (experimental on a 5/MG); the ack proves nothing — waiting for the strap's own \(expectedEvent) event.")
+        } else {
+            log("Broadcast HR: TOGGLE_GENERIC_HR_PROFILE(14) \(on ? "01" : "00") REFUSED by the 5/MG send gate; the device-config write still runs.")
         }
         let payload = [0x01] + Whoop5Config.deviceConfigBody(name: DeviceConfigWriteGate.broadcastHrKey,
                                                              value: DeviceConfigWriteGate.value(on: on))
