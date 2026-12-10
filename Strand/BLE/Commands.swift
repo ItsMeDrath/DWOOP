@@ -19,6 +19,8 @@ import WhoopProtocol
 /// See the "Destructive commands" note in docs/PROTOCOL.md.
 public enum WhoopCommand: UInt8, CaseIterable {
     case toggleRealtimeHR      = 3
+    /// Switch for the standard BLE heart-rate service (0x180D). Gated by `GenericHrProfileGate`.
+    case toggleGenericHRProfile = 14
     case reportVersionInfo     = 7
     case setClock              = 10
     case getClock              = 11
@@ -219,6 +221,7 @@ public enum WhoopCommand: UInt8, CaseIterable {
         case .sendHistoricalData:    return "Send Historical Data"
         case .historicalDataResult:  return "Historical Data Result"
         case .getBatteryLevel:       return "Get Battery Level"
+        case .toggleGenericHRProfile:return "Toggle Generic HR Profile"
         case .rebootStrap:           return "Reboot Strap"
         case .powerCycleStrap:       return "Power Cycle Strap"
         case .getDataRange:          return "Get Data Range"

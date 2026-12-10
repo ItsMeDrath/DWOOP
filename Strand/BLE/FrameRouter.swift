@@ -448,6 +448,10 @@ public final class FrameRouter {
                 if ev.hasPrefix("BLE_BONDED") {
                     state.bonded = true
                 }
+                if let hrProfileOn = GenericHrProfileGate.liveStateFromEvent(ev, replayedOffload: false) {
+                    state.append(log: "Strap: standard heart-rate service is now "
+                                 + (hrProfileOn ? "ON" : "OFF") + " (strap event \(ev))")
+                }
                 // BATTERY_LEVEL events carry the only charging flag the strap reports (wire
                 // observation: u8 bit0, ~every 8 min on captured links). Flag only — battery %
                 // keeps its family-specific source (#77). No freshness gate needed here: this
