@@ -49,7 +49,7 @@ struct NunaManualWorkoutSheet: View {
         let e = editing
         _sport = State(initialValue: e.map { WorkoutSource.editableSport($0.sport) } ?? detected?.sport ?? "")
         let defaultEnd = Date()
-        _start = State(initialValue: e.map { Date(timeIntervalSince1970: TimeInterval($0.startTs)) } ?? detected.map { Date(timeIntervalSince1970: TimeInterval($0.startSec)) } ?? defaultEnd.addingTimeInterval(-45 * 60))
+        _start = State(initialValue: e.map { Date(timeIntervalSince1970: TimeInterval($0.startTs)) } ?? detected.map { Date(timeIntervalSince1970: TimeInterval($0.startSec)) } ?? defaultEnd.addingTimeInterval(-10 * 60))
         _end = State(initialValue: e.map { Date(timeIntervalSince1970: TimeInterval($0.endTs)) } ?? detected.map { Date(timeIntervalSince1970: TimeInterval($0.endSec)) } ?? defaultEnd)
         _avgHrText = State(initialValue: e?.avgHr.map(String.init) ?? detected.map { String($0.avgBpm) } ?? "")
         _kcalText = State(initialValue: e?.energyKcal.map { String(Int($0.rounded())) } ?? "")

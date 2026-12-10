@@ -73,16 +73,16 @@ struct ManualWorkoutSheet: View {
         // Seeds the LOCALE-STABLE editable form, not the localized display: the field's content is
         // persisted verbatim on save, and a translated word would split cross-source dedup per language.
         _sport = State(initialValue: e.map { WorkoutSource.editableSport($0.sport) } ?? "")
-        // A fresh add opens on a VALID 45 minute session ending now, keeping the long-standing 45 minute
-        // default length. It used to start at `Date()` with a 45 minute duration, so the implied end was
-        // always 45 minutes in the future and `buildManualRow` rejected it: the sheet opened with Save
+        // A fresh add opens on a VALID 10 minute session ending now, using a 10 minute (was 45)
+        // default length. It used to start at `Date()` with a 10 minute duration, so the implied end was
+        // always 10 minutes in the future and `buildManualRow` rejected it: the sheet opened with Save
         // already disabled. That was invisible while the only complaint was the catch-all "Check the
         // values and try again."; now that an end in the future says so by name, it would greet every
         // fresh add with a red line. Anchoring to the end is also the truer default for the retroactive
         // entry this sheet is for.
         let defaultEnd = Date()
         _start = State(initialValue: e.map { Date(timeIntervalSince1970: TimeInterval($0.startTs)) }
-                       ?? defaultEnd.addingTimeInterval(-45 * 60))
+                       ?? defaultEnd.addingTimeInterval(-10 * 60))
         _end = State(initialValue: e.map { Date(timeIntervalSince1970: TimeInterval($0.endTs)) }
                      ?? defaultEnd)
         _avgHrText = State(initialValue: e?.avgHr.map(String.init) ?? "")
