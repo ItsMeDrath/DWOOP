@@ -214,6 +214,7 @@ struct NunaBodyRecordingsView: View {
     private struct Entry: Identifiable {
         let id = UUID()
         let day: String
+        let key: String
         let value: Double
         let unit: String
         let label: String
@@ -231,7 +232,10 @@ struct NunaBodyRecordingsView: View {
             ForEach(months, id: \.key) { month in
                 VStack(alignment: .leading, spacing: 10) {
                     nunaRuledHeader(LocalizedStringKey(month.title))
-                    ForEach(month.entries) { e in entryRow(e) }
+                    ForEach(month.entries) { e in
+                        // Only what was added by hand can be removed; Apple Health readings are not ours to delete.
+                        if e.manual { NunaSwipeToDeleteRow { await delete(e) } content: { entryRow(e) } } else { entryRow(e) }
+                    }
                 }
             }
             if entries.isEmpty {
@@ -270,13 +274,75 @@ struct NunaBodyRecordingsView: View {
         .background(NunaPalette.cardSurface, in: RoundedRectangle(cornerRadius: NunaRadius.cardSmall, style: .continuous))
     }
 
+    /// Removes one hand-added reading from the phone's own store and tells the other body screens to reread.
+    private func delete(_ e: Entry) async {
+        guard e.manual, let store = await repo.storeHandle() else { return }
+        _ = try? await store.deleteMetricSeriesPoint(deviceId: nunaManualSource, day: e.day, key: e.key)
+        withAnimation(.easeOut(duration: 0.2)) { entries.removeAll { $0.id == e.id } }
+        NotificationCenter.default.post(name: .nunaBodyMeasurementChanged, object: nil)
+    }
+
     private func load() async {
         var out: [Entry] = []
         for (key, unit, label) in [("weight", "kg", String(localized: "Weight")), ("body_fat", "%", String(localized: "Body fat"))] {
-            for p in await repo.exploreSeries(key: key, source: "apple-health", days: 4000) { out.append(Entry(day: p.day, value: p.value, unit: unit, label: label, manual: false)) }
-            for p in await repo.exploreSeries(key: key, source: nunaManualSource, days: 4000) { out.append(Entry(day: p.day, value: p.value, unit: unit, label: label, manual: true)) }
+            for p in await repo.exploreSeries(key: key, source: "apple-health", days: 4000) { out.append(Entry(day: p.day, key: key, value: p.value, unit: unit, label: label, manual: false)) }
+            for p in await repo.exploreSeries(key: key, source: nunaManualSource, days: 4000) { out.append(Entry(day: p.day, key: key, value: p.value, unit: unit, label: label, manual: true)) }
         }
         entries = out
+    }
+}
+
+/// A row that swipes left to show a red Delete button (a full swipe deletes at once). The pages here are plain scroll views, not Lists, so
+/// `swipeActions` is not available; this gives the same gesture. Vertical drags are left to the scroll view.
+struct NunaSwipeToDeleteRow<Content: View>: View {
+    let onDelete: () async -> Void
+    @ViewBuilder var content: Content
+    @State private var dx: CGFloat = 0
+    @State private var settledOpen = false
+    private let buttonWidth: CGFloat = 88
+    private let fullSwipe: CGFloat = 190
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            Button {
+                Task { await onDelete() }
+            } label: {
+                VStack(spacing: 3) {
+                    Image(systemName: "trash.fill").font(.system(size: 17, weight: .semibold))
+                    Text("Delete").font(.nuna(size: 12, weight: .semibold)).textCase(nil)
+                }
+                .foregroundStyle(Color.white)
+                .frame(width: buttonWidth)
+                .frame(maxHeight: .infinity)
+                .background(Color(red: 0.86, green: 0.18, blue: 0.22), in: RoundedRectangle(cornerRadius: NunaRadius.cardSmall, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .opacity(dx < -4 ? 1 : 0)
+            .accessibilityHidden(dx == 0)
+
+            content
+                .offset(x: dx)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 18, coordinateSpace: .local)
+                        .onChanged { v in
+                            guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                            let base: CGFloat = settledOpen ? -buttonWidth : 0
+                            dx = min(0, base + v.translation.width)
+                        }
+                        .onEnded { v in
+                            guard abs(v.translation.width) > abs(v.translation.height) else { return }
+                            if dx <= -fullSwipe {
+                                withAnimation(.easeOut(duration: 0.15)) { dx = -600 }
+                                Task { await onDelete(); dx = 0; settledOpen = false }
+                            } else {
+                                let open = dx < -buttonWidth / 2
+                                settledOpen = open
+                                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { dx = open ? -buttonWidth : 0 }
+                            }
+                        }
+                )
+        }
+        .clipShape(RoundedRectangle(cornerRadius: NunaRadius.cardSmall, style: .continuous))
     }
 }
 #endif
