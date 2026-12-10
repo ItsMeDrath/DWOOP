@@ -138,7 +138,7 @@ enum NunaAchievementCatalog {
             .init(id: "weedWarden", title: "Weed Warden", group: .activities, shape: .seal, icon: "leaf.fill", count: sport { $0.contains("yard") || $0.contains("garden") || $0.contains("lawn") }, picture: "ach-weed-warden", perLevel: 1),
             .init(id: "monsterMash", title: "Monster Mash", group: .other, shape: .diamond, icon: "flame.fill", count: halloweens, picture: "ach-monster-mash", perLevel: 1),
             .init(id: "pitchRoyalty", title: "Pitch Royalty", group: .activities, shape: .seal, icon: "soccerball", count: sport { $0.contains("soccer") }, picture: "ach-pitch-royalty", perLevel: 1),
-            .init(id: "rallyMaster", title: "Rally Master", group: .activities, shape: .seal, icon: "tennis.racket", count: sport { isRacketSport($0) }, picture: "ach-rally-master", perLevel: 1),
+            .init(id: "courtCommander", title: "Court Commander", group: .activities, shape: .seal, icon: "tennis.racket", count: sport { isRacketSport($0) }, picture: "ach-court-commander", perLevel: 1),
             .init(id: "walkStar", title: "Walk Star", group: .activities, shape: .seal, icon: "figure.walk", count: sport { $0.contains("walk") }, picture: "ach-walk-star", perLevel: 1),
             .init(id: "bubblegum", title: "Bubblegum Body", group: .activities, shape: .seal, icon: "figure.flexibility", count: sport { $0.contains("stretch") || $0.contains("yoga") || $0.contains("pilates") }, picture: "ach-bubblegum-body"),
             .init(id: "barbell", title: "Barbell Boss", group: .activities, shape: .seal, icon: "dumbbell", count: workouts.filter { isBarbell($0) }.count, picture: "ach-barbell-boss", perLevel: 1),
