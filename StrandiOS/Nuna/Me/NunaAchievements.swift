@@ -69,7 +69,6 @@ enum NunaAchievementCatalog {
         // Never substitute imported WHOOP sleep_performance or the legacy Rest composite.
         let sleepDays = Array(Set(sorted.map(\.day)).union(performance.keys)).sorted()
         func perfOpt(_ day: String) -> Double? { performance[day] }
-        func rest(_ d: DailyMetric) -> Double { perfOpt(d.day) ?? 0 }
         let strainAllOut = 20.0 / 21 * 100
         // Seven green days in a row, counted once each: every time a run of green days reaches another seven.
         var greenWeeks = 0, run = 0
@@ -165,13 +164,14 @@ private func isNextDay(_ a: String, _ b: String) -> Bool {
 struct NunaAchievementsView: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
+    @ObservedObject private var sleepModel = NunaSleepModel.shared
     @State private var bodyAge: Double? = NunaHealthspan.lastBodyAge
     @State private var workouts: [WorkoutRow] = []
     @State private var filter: NunaAchievementDef.Group?
 
     private var list: [NunaAchievementDef] {
-        let sleepScores = NunaSleepModel.shared.loaded
-            ? NunaSleepModel.shared.scoresByDay()
+        let sleepScores = sleepModel.loaded
+            ? sleepModel.scoresByDay()
             : NunaSleepModel.cachedSleepScores()
         return NunaAchievementCatalog.build(days: repo.days, workouts: workouts,
                                              consistency: repo.importedSleep.compactMapValues(\.consistencyPct),
