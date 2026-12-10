@@ -133,7 +133,7 @@ enum NunaAchievementCatalog {
             .init(id: "jack", title: "Jack of All Trades", group: .other, shape: .diamond, icon: "square.grid.2x2.fill", count: kinds, picture: "ach-jack-of-all-trades"),
             .init(id: "strideScholar", title: "Stride Scholar", group: .activities, shape: .seal, icon: "figure.elliptical", count: sport { $0.contains("elliptical") || $0.contains("stair") || $0.contains("stepmill") }, picture: "ach-stride-scholar", perLevel: 1),
             .init(id: "yogiMaster", title: "Yogi Master", group: .activities, shape: .seal, icon: "figure.yoga", count: sport { $0.contains("yoga") }, picture: "ach-yogi-master", perLevel: 1),
-            .init(id: "summitSeeker", title: "Summit Seeker", group: .activities, shape: .seal, icon: "figure.hiking", count: sport { $0.contains("hik") }, picture: "ach-summit-seeker", perLevel: 1),
+            .init(id: "summitSeeker", title: "Summit Seeker", group: .activities, shape: .seal, icon: "figure.hiking", count: sport { $0.contains("hik") || $0.contains("ruck") }, picture: "ach-summit-seeker", perLevel: 1),
             .init(id: "weedWarden", title: "Weed Warden", group: .activities, shape: .seal, icon: "leaf.fill", count: sport { $0.contains("yard") || $0.contains("garden") || $0.contains("lawn") }, picture: "ach-weed-warden", perLevel: 1),
             .init(id: "monsterMash", title: "Monster Mash", group: .other, shape: .diamond, icon: "flame.fill", count: halloweens, picture: "ach-monster-mash", perLevel: 1),
             .init(id: "pitchRoyalty", title: "Pitch Royalty", group: .activities, shape: .seal, icon: "soccerball", count: sport { $0.contains("soccer") }, picture: "ach-pitch-royalty", perLevel: 1),
