@@ -63,9 +63,11 @@ enum NunaAchievementCatalog {
     }
 
     /// `consistency` is imported sleep consistency (0–100); `healthspanAgeOffset` is negative when WHOOP Age is younger and positive when older.
-    static func build(days: [DailyMetric], workouts: [WorkoutRow], consistency: [String: Double] = [:], healthspanAgeOffset: Int = 0) -> [NunaAchievementDef] {
+    static func build(days: [DailyMetric], workouts: [WorkoutRow], consistency: [String: Double] = [:], performance: [String: Double] = [:], healthspanAgeOffset: Int = 0) -> [NunaAchievementDef] {
         let sorted = days.sorted { $0.day < $1.day }
-        func rest(_ d: DailyMetric) -> Double { AnalyticsEngine.Rest.composite(daily: d) ?? 0 }
+        // Sleep performance the way the Sleep page reads it: the imported WHOOP figure for the day when there is one, else the Rest composite.
+        func perfOpt(_ d: DailyMetric) -> Double? { performance[d.day] ?? AnalyticsEngine.Rest.composite(daily: d) }
+        func rest(_ d: DailyMetric) -> Double { perfOpt(d) ?? 0 }
         let strainAllOut = 20.0 / 21 * 100
         // Seven green days in a row, counted once each: every time a run of green days reaches another seven.
         var greenWeeks = 0, run = 0
@@ -77,7 +79,7 @@ enum NunaAchievementCatalog {
         // Human Metronome: seven days in a row with sleep consistency of 90% or more and an average sleep performance of 70% or more, counted once each.
         var metronomes = 0; var streak: [Double] = []; var prev: String?
         for d in sorted {
-            let perf = AnalyticsEngine.Rest.composite(daily: d)
+            let perf = perfOpt(d)
             let follows = prev.map { isNextDay($0, d.day) } ?? true
             prev = d.day
             if !follows { zRun = 0; streak = [] }
@@ -94,7 +96,7 @@ enum NunaAchievementCatalog {
         for d in sorted {
             if let q = pPrev, !isNextDay(q, d.day) { pRun = 0 }
             pPrev = d.day
-            if (AnalyticsEngine.Rest.composite(daily: d) ?? 0) >= 99.5 { pRun += 1; if pRun % 7 == 0 { pillows += 1 } } else { pRun = 0 }
+            if rest(d) >= 99.5 { pRun += 1; if pRun % 7 == 0 { pillows += 1 } } else { pRun = 0 }
         }
         // Green At Last: a green Recovery (67%+) after 14 or more days out of the green; days with no Recovery are skipped.
         var backInGreen = 0, outOfGreen = 0
@@ -114,7 +116,7 @@ enum NunaAchievementCatalog {
             .init(id: "humanMetronome", title: "Human Metronome", group: .sleep, shape: .hexagon, icon: "metronome.fill", count: metronomes, picture: "ach-human-metronome", perLevel: 1),
             .init(id: "zombieSleeper", title: "Zombie Sleeper", group: .sleep, shape: .hexagon, icon: "figure.walk", count: zombies, picture: "ach-zombie-sleeper", perLevel: 1),
             .init(id: "hibernationHero", title: "Hibernation Hero", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: hibernations, picture: "ach-hibernation-hero", perLevel: 1),
-            .init(id: "sandman", title: "Sandman", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: sorted.filter { (AnalyticsEngine.Rest.composite(daily: $0) ?? 0) >= 99.5 }.count, picture: "ach-sandman", perLevel: 1),
+            .init(id: "sandman", title: "Sandman", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: sorted.filter { rest($0) >= 99.5 }.count, picture: "ach-sandman", perLevel: 1),
             .init(id: "healthspanTimeTraveler", title: "Time Traveler", group: .other, shape: .hexagon, icon: "hourglass", count: healthspanAgeOffset, picture: "ach-healthspan-time-traveler", perLevel: 1),
             .init(id: "runnersHigh", title: "Runner's High", group: .activities, shape: .seal, icon: "figure.run", count: sport { $0.contains("run") }, picture: "ach-runners-high", perLevel: 1),
             .init(id: "onePercentClub", title: "1% Club", group: .recovery, shape: .shield, icon: "bolt.slash.fill", count: sorted.filter { $0.recovery.map { Int($0.rounded()) == 1 } == true }.count, picture: "ach-one-percent-club", perLevel: 1),
@@ -126,7 +128,7 @@ enum NunaAchievementCatalog {
             .init(id: "greenAtLast", title: "Green At Last", group: .recovery, shape: .shield, icon: "leaf.fill", count: backInGreen, picture: "ach-green-at-last", perLevel: 1),
             .init(id: "greenWeek", title: "Green Week", group: .recovery, shape: .shield, icon: "calendar", count: greenWeeks, picture: "ach-green-week", perLevel: 1),
             .init(id: "peakDay", title: "Peak Day", group: .recovery, shape: .shield, icon: "bolt.fill", count: sorted.filter { ($0.recovery ?? 0) >= 90 && rest($0) >= 99.5 }.count, picture: "ach-peak-day", perLevel: 1),
-            .init(id: "steadyStepper", title: "Steady Stepper", group: .strain, shape: .diamond, icon: "shoeprints.fill", count: sorted.filter { ($0.steps ?? 0) >= 10_000 }.count),
+            .init(id: "steadyStepper", title: "Steady Stepper", group: .strain, shape: .diamond, icon: "shoeprints.fill", count: sorted.filter { ($0.steps ?? 0) >= 10_000 }.count, picture: "ach-steady-stepper"),
             .init(id: "allOut", title: "All Out Day", group: .strain, shape: .diamond, icon: "flame.fill", count: sorted.filter { ($0.strain ?? 0) >= strainAllOut }.count, picture: "ach-all-out-day", perLevel: 1),
             .init(id: "jack", title: "Jack of All Trades", group: .other, shape: .diamond, icon: "square.grid.2x2.fill", count: kinds, picture: "ach-jack-of-all-trades"),
             .init(id: "strideScholar", title: "Stride Scholar", group: .activities, shape: .seal, icon: "figure.elliptical", count: sport { $0.contains("elliptical") || $0.contains("stair") || $0.contains("stepmill") }, picture: "ach-stride-scholar", perLevel: 1),
@@ -134,6 +136,7 @@ enum NunaAchievementCatalog {
             .init(id: "summitSeeker", title: "Summit Seeker", group: .activities, shape: .seal, icon: "figure.hiking", count: sport { $0.contains("hik") }, picture: "ach-summit-seeker", perLevel: 1),
             .init(id: "weedWarden", title: "Weed Warden", group: .activities, shape: .seal, icon: "leaf.fill", count: sport { $0.contains("yard") || $0.contains("garden") || $0.contains("lawn") }, picture: "ach-weed-warden", perLevel: 1),
             .init(id: "monsterMash", title: "Monster Mash", group: .other, shape: .diamond, icon: "flame.fill", count: halloweens, picture: "ach-monster-mash", perLevel: 1),
+            .init(id: "pitchRoyalty", title: "Pitch Royalty", group: .activities, shape: .seal, icon: "soccerball", count: sport { $0.contains("soccer") }, picture: "ach-pitch-royalty", perLevel: 1),
             .init(id: "walkStar", title: "Walk Star", group: .activities, shape: .seal, icon: "figure.walk", count: sport { $0.contains("walk") }, picture: "ach-walk-star", perLevel: 1),
             .init(id: "bubblegum", title: "Bubblegum Body", group: .activities, shape: .seal, icon: "figure.flexibility", count: sport { $0.contains("stretch") || $0.contains("yoga") || $0.contains("pilates") }, picture: "ach-bubblegum-body"),
             .init(id: "barbell", title: "Barbell Boss", group: .activities, shape: .seal, icon: "dumbbell", count: workouts.filter { isBarbell($0) }.count, picture: "ach-barbell-boss", perLevel: 1),
@@ -165,6 +168,7 @@ struct NunaAchievementsView: View {
     @State private var filter: NunaAchievementDef.Group?
 
     private var list: [NunaAchievementDef] { NunaAchievementCatalog.build(days: repo.days, workouts: workouts, consistency: repo.importedSleep.compactMapValues(\.consistencyPct),
+                                                                                  performance: repo.importedSleep.compactMapValues(\.performancePct),
                                                                                   healthspanAgeOffset: NunaAchievementCatalog.healthspanAgeOffset(age: profile.age, bodyAge: bodyAge)) }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .top), count: 3)
 
