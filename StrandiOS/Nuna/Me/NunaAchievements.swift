@@ -102,6 +102,12 @@ enum NunaAchievementCatalog {
             guard let r = d.recovery else { continue }
             if r >= 67 { if outOfGreen >= 14 { backInGreen += 1 }; outOfGreen = 0 } else { outOfGreen += 1 }
         }
+        // Monster Mash: one single workout of 10+ Strain on Halloween (October 31), counted once per year.
+        let halloweens = Set(workouts.compactMap { w -> Int? in
+            guard (w.strain ?? 0) >= 10.0 / 21 * 100 else { return nil }
+            let c = Calendar.current.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: TimeInterval(w.startTs)))
+            return c.month == 10 && c.day == 31 ? c.year : nil
+        }).count
         func sport(_ test: (String) -> Bool) -> Int { workouts.filter { test(WorkoutSource.displaySport($0.sport).lowercased()) }.count }
         let kinds = Set(workouts.map { WorkoutSource.displaySport($0.sport).lowercased() }).count
         return [
@@ -109,7 +115,7 @@ enum NunaAchievementCatalog {
             .init(id: "zombieSleeper", title: "Zombie Sleeper", group: .sleep, shape: .hexagon, icon: "figure.walk", count: zombies, picture: "ach-zombie-sleeper", perLevel: 1),
             .init(id: "hibernationHero", title: "Hibernation Hero", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: hibernations, picture: "ach-hibernation-hero", perLevel: 1),
             .init(id: "sandman", title: "Sandman", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: sorted.filter { (AnalyticsEngine.Rest.composite(daily: $0) ?? 0) >= 99.5 }.count, picture: "ach-sandman", perLevel: 1),
-            .init(id: "healthspanTimeTraveler", title: "Healthspan Time Traveler", group: .other, shape: .hexagon, icon: "hourglass", count: healthspanAgeOffset, picture: "ach-healthspan-time-traveler", perLevel: 1),
+            .init(id: "healthspanTimeTraveler", title: "Time Traveler", group: .other, shape: .hexagon, icon: "hourglass", count: healthspanAgeOffset, picture: "ach-healthspan-time-traveler", perLevel: 1),
             .init(id: "runnersHigh", title: "Runner's High", group: .activities, shape: .seal, icon: "figure.run", count: sport { $0.contains("run") }, picture: "ach-runners-high", perLevel: 1),
             .init(id: "onePercentClub", title: "1% Club", group: .recovery, shape: .shield, icon: "bolt.slash.fill", count: sorted.filter { $0.recovery.map { Int($0.rounded()) == 1 } == true }.count, picture: "ach-one-percent-club", perLevel: 1),
             .init(id: "strainSeeker", title: "Strain Seeker", group: .strain, shape: .diamond, icon: "dumbbell.fill", count: sorted.filter { ($0.strain ?? 0) >= 15.0 / 21 * 100 }.count, picture: "ach-strain-seeker", perLevel: 1),
@@ -122,14 +128,26 @@ enum NunaAchievementCatalog {
             .init(id: "peakDay", title: "Peak Day", group: .recovery, shape: .shield, icon: "bolt.fill", count: sorted.filter { ($0.recovery ?? 0) >= 90 && rest($0) >= 99.5 }.count, picture: "ach-peak-day", perLevel: 1),
             .init(id: "steadyStepper", title: "Steady Stepper", group: .strain, shape: .diamond, icon: "shoeprints.fill", count: sorted.filter { ($0.steps ?? 0) >= 10_000 }.count),
             .init(id: "allOut", title: "All Out Day", group: .strain, shape: .diamond, icon: "flame.fill", count: sorted.filter { ($0.strain ?? 0) >= strainAllOut }.count, picture: "ach-all-out-day", perLevel: 1),
-            .init(id: "jack", title: "Jack of All Trades", group: .other, shape: .diamond, icon: "square.grid.2x2.fill", count: kinds),
+            .init(id: "jack", title: "Jack of All Trades", group: .other, shape: .diamond, icon: "square.grid.2x2.fill", count: kinds, picture: "ach-jack-of-all-trades"),
+            .init(id: "strideScholar", title: "Stride Scholar", group: .activities, shape: .seal, icon: "figure.elliptical", count: sport { $0.contains("elliptical") || $0.contains("stair") || $0.contains("stepmill") }, picture: "ach-stride-scholar", perLevel: 1),
+            .init(id: "yogiMaster", title: "Yogi Master", group: .activities, shape: .seal, icon: "figure.yoga", count: sport { $0.contains("yoga") }, picture: "ach-yogi-master", perLevel: 1),
+            .init(id: "summitSeeker", title: "Summit Seeker", group: .activities, shape: .seal, icon: "figure.hiking", count: sport { $0.contains("hik") }, picture: "ach-summit-seeker", perLevel: 1),
+            .init(id: "weedWarden", title: "Weed Warden", group: .activities, shape: .seal, icon: "leaf.fill", count: sport { $0.contains("yard") || $0.contains("garden") || $0.contains("lawn") }, picture: "ach-weed-warden", perLevel: 1),
+            .init(id: "monsterMash", title: "Monster Mash", group: .other, shape: .diamond, icon: "flame.fill", count: halloweens, picture: "ach-monster-mash", perLevel: 1),
             .init(id: "walkStar", title: "Walk Star", group: .activities, shape: .seal, icon: "figure.walk", count: sport { $0.contains("walk") }, picture: "ach-walk-star", perLevel: 1),
-            .init(id: "bubblegum", title: "Bubblegum Body", group: .activities, shape: .seal, icon: "figure.flexibility", count: sport { $0.contains("stretch") || $0.contains("yoga") || $0.contains("pilates") }),
-            .init(id: "liftLegend", title: "Lift Legend", group: .activities, shape: .seal, icon: "dumbbell", count: sport { $0.contains("weightlift") }, picture: "ach-lift-legend", perLevel: 1),
+            .init(id: "bubblegum", title: "Bubblegum Body", group: .activities, shape: .seal, icon: "figure.flexibility", count: sport { $0.contains("stretch") || $0.contains("yoga") || $0.contains("pilates") }, picture: "ach-bubblegum-body"),
+            .init(id: "barbell", title: "Barbell Boss", group: .activities, shape: .seal, icon: "dumbbell", count: workouts.filter { isBarbell($0) }.count, picture: "ach-barbell-boss", perLevel: 1),
             .init(id: "wodStar", title: "WOD Star", group: .activities, shape: .seal, icon: "figure.cross.training", count: sport { $0.contains("functional") }, picture: "ach-wod-star", perLevel: 1),
             .init(id: "gearGrinder", title: "Gear Grinder", group: .activities, shape: .seal, icon: "bicycle", count: sport { $0.contains("cycl") }, picture: "ach-gear-grinder", perLevel: 1),
         ]
     }
+}
+
+/// Anything lifted with a barbell: weightlifting, powerlifting, strength training and the like (the app's own strength test, plus lifting names it may miss).
+private func isBarbell(_ w: WorkoutRow) -> Bool {
+    if NunaWorkoutKind.isStrength(w) { return true }
+    let s = WorkoutSource.displaySport(w.sport).lowercased()
+    return ["weightlift", "powerlift", "strength", "barbell", "olympic", "deadlift", "squat", "bench"].contains { s.contains($0) }
 }
 
 private func isNextDay(_ a: String, _ b: String) -> Bool {
