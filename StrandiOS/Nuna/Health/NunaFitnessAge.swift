@@ -163,7 +163,13 @@ struct NunaFitnessAgeView: View {
                 Text(gapCaption).font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
             }.frame(maxWidth: .infinity)
             // Drawn larger than the room it takes, so its glow is not cut off at the edge of the drawing.
-            NunaFitnessOrb(tint: tint, size: 170, irregularity: orbShape) { NunaFitnessOrbCenter(value: bodyAge, gap: nil, numberSize: 30, captionSize: 10.5, showsGap: false) }
+            NunaFitnessOrb(tint: tint, size: 170, irregularity: orbShape) {
+                if let age = bodyAge, age < 18 {
+                    Text("<18").font(.nuna(size: 30, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
+                } else {
+                    NunaFitnessOrbCenter(value: bodyAge, gap: nil, numberSize: 30, captionSize: 10.5, showsGap: false)
+                }
+            }
                 .frame(width: 130, height: 130)
             VStack(spacing: 3) {
                 Text(verbatim: pace.map { String(format: "%.1fx", locale: AppLanguage.activeLocale, $0.pace) } ?? "–").font(.nuna(size: 32, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
@@ -183,7 +189,15 @@ struct NunaFitnessAgeView: View {
     private var hero: some View {
         // Drawn over a room as wide as the page, so an orb a little wider than the page does not widen the page.
         Color.clear.frame(maxWidth: .infinity).frame(height: 350)
-            .overlay { NunaFitnessOrb(tint: tint, size: 380, irregularity: orbShape) { NunaFitnessOrbCenter(value: bodyAge, gap: gap, numberSize: 48) } }
+            .overlay {
+                NunaFitnessOrb(tint: tint, size: 380, irregularity: orbShape) {
+                    if let age = bodyAge, age < 18 {
+                        Text("<18").font(.nuna(size: 48, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
+                    } else {
+                        NunaFitnessOrbCenter(value: bodyAge, gap: gap, numberSize: 48)
+                    }
+                }
+            }
             .padding(.top, 4)
     }
 
