@@ -50,7 +50,7 @@ The engine retains its existing minimum of **3 available inputs** before showing
 
 - **The latest 30 calendar days** make the number the WHOOP Age page and the Health tab show; both read it through one function, so they cannot differ.
 - **Refreshed and stored weekly, on Saturday.** Each Saturday's history point is calculated from the 30 days ending on that Saturday (`body_age` in `metricSeries`, with `vitality` beside it for the computed source). The trend pages and the pace read those weekly values.
-- The rolling window is read by one reader (`VitalityWeekReader`) for the stored number, the page's breakdown and the Health tab, so the number stored, the factors listed and the figure drawn are made from the same week the same way.
+- The rolling window is read by one reader (`VitalityWeekReader`) for the stored number, the page's breakdown and the Health tab, so the number stored, the factors listed and the figure drawn are made from the same rolling window the same way.
 
 ## Pace of aging
 
@@ -65,7 +65,7 @@ The weeks stored by an older version are on another scale (the first version of 
 2. the older `body_age` and `vitality` rows of the computed source are dropped;
 3. the mark is written last, so a pass that was cut short runs again.
 
-A 30-day window with too little recorded is left out and never filled in, so the history may start later than the old one did, and a week whose heart-rate samples are gone has fewer inputs than a recent one. A restore that replaces the database brings back a database without the mark, which is rebuilt the same way. Code: `BodyAgeHistory` (the pure part) and `IntelligenceEngine.rebuildBodyAgeHistoryIfNeeded`.
+A 30-day window with too little recorded is left out and never filled in, so the history may start later than the old one did, and a 30-day window whose heart-rate samples are gone has fewer inputs than a recent one. A restore that replaces the database brings back a database without the mark, which is rebuilt the same way. Code: `BodyAgeHistory` (the pure part) and `IntelligenceEngine.rebuildBodyAgeHistoryIfNeeded`.
 
 ## What was before
 
