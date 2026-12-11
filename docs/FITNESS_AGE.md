@@ -1,17 +1,17 @@
 # Fitness age (Body age)
 
-A weekly number you can read at a glance, and the **pace of aging** that follows from it.
+A rolling 30-day number you can read at a glance, and the **pace of aging** that follows from it.
 
 ## What it is
 
-Fitness age is a **wellness comparison**, not a biological or clinical age. It answers one question: *"How do my habits and fitness of the last seven days compare with the typical person of my age, expressed in years?"*
+Fitness age is a **wellness comparison**, not a biological or clinical age. It answers one question: *"How do my habits and fitness of the last 30 days compare with the typical person of my age, expressed in years?"*
 Below your real age, you are doing better than typical; above it, worse. It says nothing about how old your body, cells or organs are, and it carries no medical meaning.
 
 It is worked out **on the phone**, from data the app already holds. Nothing is sent anywhere.
 
 ## How it is made
 
-The existing weekly input collection and all existing break-even values are retained. The change is only the mapping from each metric reading to years added to or removed from calendar age.
+The nine inputs now use a rolling 30-calendar-day window. Existing break-even values are retained; activity totals are converted to weekly-equivalent minutes before applying the existing weekly break-even points. The change is only the mapping from each metric reading to years added to or removed from calendar age.
 
 Each factor is mapped piecewise-linearly around its existing break-even, which remains exactly **zero years**. The nine year contributions are added directly:
 
@@ -23,7 +23,7 @@ The displayed contribution for each factor is the same value used in the sum. Th
 
 ### The nine inputs
 
-The input windows and existing break-even points have not changed. The endpoints below describe the new year mapping.
+The existing break-even points have not changed. Daily readings are averaged across the rolling 30-day window; weekly activity break-evens below use 30-day totals converted to a seven-day equivalent. The endpoints below describe the new year mapping.
 
 | Input | Existing break-even (still neutral) | Requested year mapping |
 |---|---:|---|
@@ -46,26 +46,26 @@ Heart-rate variability is not one of the nine displayed inputs. If another calle
 An input with no data (no steps for three days, no VO₂ max you typed or can be worked out without a waist, no body fat reading) is **listed as "No data" with what it needs** and does not count as zero. A Body age needs at least **3 inputs**.
 The engine retains its existing minimum of **3 available inputs** before showing an age. The iOS page shows whole years and displays `<18` for calculated values below 18.
 
-## The week and the number
+## The 30-day window and weekly history
 
-- **The latest seven days** make the number the Fitness age page and the Health tab show; both read it through one function, so they cannot differ.
-- **Weekly, on Saturday.** The weekly job stores the week's Body age under that Saturday (`body_age` in `metricSeries`, with `vitality` beside it for the computed source). The trend pages and the pace read those weekly values.
-- The week is read by one reader (`VitalityWeekReader`) for the stored number, the page's breakdown and the Health tab, so the number stored, the factors listed and the figure drawn are made from the same week the same way.
+- **The latest 30 calendar days** make the number the WHOOP Age page and the Health tab show; both read it through one function, so they cannot differ.
+- **Refreshed and stored weekly, on Saturday.** Each Saturday's history point is calculated from the 30 days ending on that Saturday (`body_age` in `metricSeries`, with `vitality` beside it for the computed source). The trend pages and the pace read those weekly values.
+- The rolling window is read by one reader (`VitalityWeekReader`) for the stored number, the page's breakdown and the Health tab, so the number stored, the factors listed and the figure drawn are made from the same week the same way.
 
 ## Pace of aging
 
-The Body age moves by one year per calendar year plus the change in its offset, so the pace is `1 + slope of the offset`: **1.0×** is aging at the speed of the calendar, **below 1** slower, **below 0** younger over time. A weekly value is noisy, so a line is fitted through up to 26 weekly readings, the noise around it is measured
+The Body age moves by one year per calendar year plus the change in its offset, so the pace is `1 + slope of the offset`: **1.0×** is aging at the speed of the calendar, **below 1** slower, **below 0** younger over time. A weekly snapshot of the rolling 30-day value is noisy, so a line is fitted through up to 26 weekly readings, the noise around it is measured
 and the slope is pulled towards 1.0× in proportion to it. The dial runs from −1.0× to 3.0× and needs six weekly readings spanning five weeks. See [CALCULATIONS.md](CALCULATIONS.md#pace-of-aging). Code: `PaceOfAging`.
 
 ## When the model changes
 
 The weeks stored by an older version are on another scale (the first version of this model had six inputs and other break-even points), and a pace fitted across them and new weeks would read the step between them as a change in you. So the stored history carries a mark, `body_age_model`, and the first time a version with a newer model opens:
 
-1. the last **26 completed weeks** are worked out again with the current model, from the days and series the app holds for them;
+1. the last **26 completed weeks** are worked out again with the current model, from the 30 calendar days ending at each snapshot date and the series the app holds for them;
 2. the older `body_age` and `vitality` rows of the computed source are dropped;
 3. the mark is written last, so a pass that was cut short runs again.
 
-A week with too little recorded is left out and never filled in, so the history may start later than the old one did, and a week whose heart-rate samples are gone has fewer inputs than a recent one. A restore that replaces the database brings back a database without the mark, which is rebuilt the same way. Code: `BodyAgeHistory` (the pure part) and `IntelligenceEngine.rebuildBodyAgeHistoryIfNeeded`.
+A 30-day window with too little recorded is left out and never filled in, so the history may start later than the old one did, and a week whose heart-rate samples are gone has fewer inputs than a recent one. A restore that replaces the database brings back a database without the mark, which is rebuilt the same way. Code: `BodyAgeHistory` (the pure part) and `IntelligenceEngine.rebuildBodyAgeHistoryIfNeeded`.
 
 ## What was before
 
