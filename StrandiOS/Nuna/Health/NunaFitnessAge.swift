@@ -104,7 +104,7 @@ struct NunaFitnessAgeView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .task(id: repo.refreshSeq) { bodyAges = await repo.exploreSeries(key: "body_age", source: "my-whoop", days: 400) }
-        // The age of the latest 7 days: read again when the days or the profile change.
+        // The age of the latest 30 days: read again when the days or the profile change.
         .task(id: "\(days.last?.day ?? "")-\(days.count)-\(repo.refreshSeq)-\(profile.age)-\(profile.sex)-\(profile.waistCm)") {
             healthspan = await NunaHealthspan.latest(repo: repo, profile: profile)
             loaded = true
@@ -257,34 +257,34 @@ struct NunaFitnessAgeView: View {
                 Factor(id: "consistency", title: "Sleep consistency", value: consistency, valueText: consistency.map { n($0) } ?? "", unit: "%", range: 40...100,
                        reference: VitalityEngine.consistencyBreakEven * 100, referenceText: n(VitalityEngine.consistencyBreakEven * 100) + "%", higherIsBetter: true,
                        years: r.years("consistency"), lowText: "40%", highText: "100%",
-                       note: "How regular your sleep and wake times are over the last 7 days. The existing 70% break-even stays neutral; 40% maps to +1 year and 100% to -1.5 years.",
+                       note: "How regular your sleep and wake times are over the last 30 days. The existing 70% break-even stays neutral; 40% maps to +1 year and 100% to -1.5 years.",
                        missing: "Needs at least 3 nights of sleep.", trend: .consistency),
                 Factor(id: "sleep", title: "Hours of sleep", value: i.sleepHours, valueText: i.sleepHours.map { hm($0 * 60) } ?? "", unit: "h", range: 4...9,
                        reference: 7.5, referenceText: "7:30", higherIsBetter: true,
                        years: r.years("sleep"), lowText: "4h", highText: "9h",
-                       note: "Your average night over the last 7 days. The existing 7½-hour break-even stays neutral; 4 hours maps to +2.5 years and 9 hours to -1.5 years.",
+                       note: "Your average night over the last 30 days. The existing 7½-hour break-even stays neutral; 4 hours maps to +2.5 years and 9 hours to -1.5 years.",
                        missing: "Needs sleep from your nights.", trend: .hoursNeededHours),
             ]),
             ("Strain", [
                 Factor(id: "zonesLow", title: "Time in HR zones 1–3 (weekly)", value: i.zonesLowMin, valueText: i.zonesLowMin.map { hm($0) } ?? "", unit: "h", range: 0...180,
                        reference: VitalityEngine.lowZoneBreakEven, referenceText: hm(VitalityEngine.lowZoneBreakEven), higherIsBetter: true,
                        years: r.years("zonesLow"), lowText: "0h", highText: "3h",
-                       note: "Time in heart rate zones 1 to 3 over the last 7 days. The first hour and a half a week counts the most.",
-                       missing: "Needs heart rate samples from the last 7 days.", trend: .hrZonesLow),
+                       note: "Time in heart rate zones 1 to 3 over the last 30 days. The first hour and a half a week counts the most.",
+                       missing: "Needs heart rate samples from the last 30 days.", trend: .hrZonesLow),
                 Factor(id: "zonesHigh", title: "Time in HR zones 4–5 (weekly)", value: i.zonesHighMin, valueText: i.zonesHighMin.map { hm($0) } ?? "", unit: "h", range: 0...60,
                        reference: VitalityEngine.highZoneBreakEven, referenceText: hm(VitalityEngine.highZoneBreakEven), higherIsBetter: true,
                        years: r.years("zonesHigh"), lowText: "0h", highText: "1h",
-                       note: "Time in heart rate zones 4 and 5, the hard efforts, over the last 7 days. A few minutes is enough to stop it adding to your age.",
-                       missing: "Needs heart rate samples from the last 7 days.", trend: .hrZonesHigh),
+                       note: "Time in heart rate zones 4 and 5, the hard efforts, over the last 30 days. A few minutes is enough to stop it adding to your age.",
+                       missing: "Needs heart rate samples from the last 30 days.", trend: .hrZonesHigh),
                 Factor(id: "strength", title: "Strength activity time (weekly)", value: i.strengthMin, valueText: i.strengthMin.map { hm($0) } ?? "", unit: "h", range: 0...240,
                        reference: VitalityEngine.strengthBreakEven, referenceText: hm(VitalityEngine.strengthBreakEven), higherIsBetter: true,
                        years: r.years("strength"), lowText: "0h", highText: "4h",
-                       note: "Time in strength training over the last 7 days. Around 45 minutes a week is where it stops adding to your age.",
-                       missing: "Needs heart rate samples from the last 7 days.", trend: .strengthTime),
+                       note: "Time in strength training over the last 30 days. Around 45 minutes a week is where it stops adding to your age.",
+                       missing: "Needs heart rate samples from the last 30 days.", trend: .strengthTime),
                 Factor(id: "steps", title: "Steps", value: i.steps, valueText: i.steps.map { Int($0.rounded()).formatted() } ?? "", unit: "steps", range: 0...16000,
                        reference: 7000, referenceText: (7000).formatted(), higherIsBetter: true,
                        years: r.years("steps"), lowText: "0K", highText: "16K",
-                       note: "Your average daily steps over the last 7 days. Around 7,000 a day is where it stops adding to your age.",
+                       note: "Your average daily steps over the last 30 days. Around 7,000 a day is where it stops adding to your age.",
                        missing: "Needs steps from at least 3 days.", trend: .steps),
             ]),
             ("Fitness", [
@@ -296,7 +296,7 @@ struct NunaFitnessAgeView: View {
                 Factor(id: "rhr", title: "Resting HR", value: i.restingHR, valueText: i.restingHR.map { n($0) } ?? "", unit: "bpm", range: 40...80,
                        reference: VitalityEngine.restingHRBreakEven, referenceText: n(VitalityEngine.restingHRBreakEven) + " bpm", higherIsBetter: false,
                        years: r.years("rhr"), lowText: "40bpm", highText: "80bpm",
-                       note: "The median of your resting heart rate over the last 7 days. The existing 60 bpm break-even stays neutral; 40 bpm maps to -4 years and 80 bpm to +1.5 years.",
+                       note: "The median of your resting heart rate over the last 30 days. The existing 60 bpm break-even stays neutral; 40 bpm maps to -4 years and 80 bpm to +1.5 years.",
                        missing: "Needs resting heart rate from your nights.", trend: .rhr),
                 Factor(id: "leanMass", title: "Lean body mass", value: i.leanMassPct, valueText: i.leanMassPct.map { n($0, 1) } ?? "", unit: "%", range: 60...90,
                        reference: VitalityEngine.leanMassBreakEven, referenceText: n(VitalityEngine.leanMassBreakEven) + "%", higherIsBetter: true,
@@ -328,7 +328,7 @@ struct NunaFitnessAgeView: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             heading(t)
             Spacer(minLength: 4)
-            legendMark("arrowtriangle.down.fill", "Last 7 days")
+            legendMark("arrowtriangle.down.fill", "Last 30 days")
             Rectangle().fill(NunaPalette.textMuted.opacity(0.5)).frame(width: 1, height: 18)
             legendMark("arrowtriangle.up.fill", "Break-even")
         }
@@ -508,8 +508,8 @@ struct NunaFitnessAgeView: View {
         NunaCard {
             VStack(alignment: .leading, spacing: 8) {
                 Text(loaded ? "Not ready yet" : " ").font(.nuna(size: 17, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                Text(profile.age > 0 ? "WHOOP Age needs at least 3 of its 9 inputs from the last 7 days. Wear your strap for a few more days."
-                                     : "WHOOP Age needs your age in your profile and at least 3 of its 9 inputs from the last 7 days.")
+                Text(profile.age > 0 ? "WHOOP Age needs at least 3 of its 9 inputs from the last 30 days. Wear your strap for a few more days."
+                                     : "WHOOP Age needs your age in your profile and at least 3 of its 9 inputs from the last 30 days.")
                     .font(.nuna(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -564,7 +564,7 @@ private struct NunaFitnessScale: View {
             let barTop: CGFloat = expanded ? 76 : 46
             ZStack(alignment: .topLeading) {
                 if expanded {
-                    Text("Last 7 days").font(.nuna(size: 16, weight: .regular)).foregroundStyle(NunaPalette.textPrimary).textCase(nil).fixedSize()
+                    Text("Last 30 days").font(.nuna(size: 16, weight: .regular)).foregroundStyle(NunaPalette.textPrimary).textCase(nil).fixedSize()
                         .position(x: min(max(x, 56), max(w - 56, 56)), y: 10)
                     figure(valueText, unit, size: 22).position(x: min(max(x, 60), max(w - 60, 60)), y: 36)
                     Image(systemName: "arrowtriangle.down.fill").font(.nuna(size: 15)).foregroundStyle(NunaPalette.textPrimary).position(x: x, y: 62)
@@ -632,7 +632,7 @@ private struct NunaFitnessAgeInfoSheet: View {
          Page(tint: NunaPalette.recoveryBlue, title: "Balanced", text: "Your pace is near 1.0x. Your WHOOP Age rises steadily, at the same rate as your calendar age.", ruler: 1, shape: 0.5),
          Page(tint: NunaPalette.caution, title: "Trending faster", text: "Your pace is above 1.0x. Your current habits may be pushing your WHOOP Age up. Small, healthy habits can shift the trend.", ruler: 3, shape: 1),
          Page(tint: NunaPalette.textSecondary, title: "How it's calculated",
-              text: "Nine inputs from the last 7 days are read against the existing break-even points. Only the years assigned to readings have changed: the requested values are mapped around each unchanged break-even and added directly to calendar age. This is a personal wellness score, not a validated biological-age formula.",
+              text: "Nine inputs from the last 30 days are read against the existing break-even points. Only the years assigned to readings have changed: the requested values are mapped around each unchanged break-even and added directly to calendar age. This is a personal wellness score, not a validated biological-age formula.",
               ruler: nil, orb: false)]
     }
 
