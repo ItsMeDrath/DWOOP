@@ -19,7 +19,7 @@ Each factor is mapped piecewise-linearly around its existing break-even, which r
 Body age = calendar age + sum(years from the available nine inputs)
 ```
 
-The displayed contribution for each factor is the same value used in the sum. There is no hazard-ratio conversion or overlap shrink in this age calculation. The result is allowed below 18 internally; every WHOOP Age display shows **<18** instead of the exact value.
+The displayed contribution for each factor is the same value used in the sum. The new mappings do not use hazard-ratio conversion or overlap shrink; the previous positive-age mapping is retained below the lean-mass break-even and at zero strength activity. The result is allowed below 18 internally; every WHOOP Age display shows **<18** instead of the exact value.
 
 ### The nine inputs
 
