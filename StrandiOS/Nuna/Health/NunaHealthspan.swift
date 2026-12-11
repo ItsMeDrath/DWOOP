@@ -3,7 +3,7 @@ import Foundation
 import StrandAnalytics
 import WhoopStore
 
-/// The latest week as the fitness age page reads it: the nine inputs (the ones a week has; the others are nil), what each adds or takes away, and the Body Age
+/// The latest rolling 30-day window as the WHOOP Age page reads it: the nine inputs (the ones a week has; the others are nil), what each adds or takes away, and the Body Age
 /// they make, which is the one age the page shows.
 struct NunaHealthspanResult {
     let inputs: VitalityEngine.Inputs
@@ -18,7 +18,7 @@ struct NunaHealthspanResult {
     var inputsUsed: Int { contributions.count }
 }
 
-/// Reads the week through `VitalityWeekReader` (the reader the weekly job that stores `body_age` and the Health screen use too) and runs it through `VitalityEngine`, so
+/// Reads the rolling 30-day window through `VitalityWeekReader` (the reader the weekly job that stores `body_age` and the Health screen use too) and runs it through `VitalityEngine`, so
 /// the figures here are the stored ones.
 enum NunaHealthspan {
     /// The result for the last read, so the Health tab's card and the fitness age page, which both ask for the latest age, read the week once and show the same figure.
