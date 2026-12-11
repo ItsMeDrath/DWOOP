@@ -113,7 +113,7 @@ enum VitalityWeekReader {
             for p in await repo.exploreSeries(key: "body_fat", source: source, days: lookback + 30) { fat[p.day] = p.value }
         }
         let fatFrom = Repository.localDayKey(cal.date(byAdding: .day, value: -29, to: dates.last ?? Date()) ?? Date())
-        let recent = fat.filter { $0.key >= fatFrom && $0.key <= weekEnd }.map(\.value)
+        let recent = fat.filter { $0.key >= fatFrom && $0.key <= windowEnd }.map(\.value)
         data.leanMassPct = recent.isEmpty ? nil : 100 - recent.reduce(0, +) / Double(recent.count)
         return data
     }
