@@ -37,9 +37,9 @@ final class BodyAgeHistoryTests: XCTestCase {
     }
 
     private func week(rhr: Double) -> VitalityEngine.WeekData {
-        VitalityEngine.WeekData(chronoAge: 30, sex: "male", restingHRs: Array(repeating: rhr, count: 7),
-                                sleepNights: Array(repeating: 7.5, count: 7), storedConsistency: Array(repeating: 85, count: 7),
-                                steps: Array(repeating: 9000, count: 7))
+        VitalityEngine.WeekData(chronoAge: 30, sex: "male", restingHRs: Array(repeating: rhr, count: 30),
+                                sleepNights: Array(repeating: 7.5, count: 30), storedConsistency: Array(repeating: 85, count: 30),
+                                steps: Array(repeating: 9000, count: 30))
     }
 
     func testPointsAreWhatTheEngineSaysForEachWeekAndSkipWeeksWithTooLittle() {
