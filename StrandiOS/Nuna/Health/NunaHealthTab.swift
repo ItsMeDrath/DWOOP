@@ -54,7 +54,7 @@ struct NunaFitnessAgeSummary: View {
     @AppStorage("nuna.fitnessAgeCalibratingHidden") private var calibratingHidden = false
     /// The Body Age stored each week, which the pace is read from.
     @State private var series: [(day: String, value: Double)] = []
-    /// The age of the latest 7 days, the figure on the orb: the one the fitness age page shows.
+    /// The age of the latest 30 days, the figure on the orb: the one the fitness age page shows.
     @State private var live: NunaHealthspanResult?
     @State private var loaded = false
 
@@ -184,7 +184,7 @@ struct NunaFitnessAgeSummary: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("WHOOP Age").font(.nuna(size: 13, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
             Text(loaded ? "Not ready yet" : " ").font(.nuna(size: 17, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-            Text("WHOOP Age needs your age in your profile and at least 3 of its 9 inputs from the last 7 days.")
+            Text("WHOOP Age needs your age in your profile and at least 3 of its 9 inputs from the last 30 days.")
                 .font(.nuna(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
