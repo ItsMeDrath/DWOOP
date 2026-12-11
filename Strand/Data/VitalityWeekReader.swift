@@ -109,7 +109,7 @@ enum VitalityWeekReader {
         let entered = (await repo.exploreSeries(key: "vo2max_est", source: manualSource, days: lookback + 365)).filter { $0.day <= windowEnd }.max { $0.day < $1.day }?.value
         data.cardioVO2 = entered ?? (waistCm > 0 ? vo2Estimate : nil)
 
-        // Lean body mass: what the mean body fat of the 30 days up to the week's end leaves of 100%, Apple Health with a hand entry winning for its day.
+        // Lean body mass: what the mean body fat of the 30 days up to the window's end leaves of 100%, Apple Health with a hand entry winning for its day.
         var fat: [String: Double] = [:]
         for source in ["apple-health", manualSource] {
             for p in await repo.exploreSeries(key: "body_fat", source: source, days: lookback + 30) { fat[p.day] = p.value }
