@@ -262,7 +262,7 @@ struct NunaFitnessAgeView: View {
                 Factor(id: "sleep", title: "Hours of sleep", value: i.sleepHours, valueText: i.sleepHours.map { hm($0 * 60) } ?? "", unit: "h", range: 4...9,
                        reference: 7.5, referenceText: "7:30", higherIsBetter: true,
                        years: r.years("sleep"), lowText: "4h", highText: "9h",
-                       note: "Your average night over the last 7 days. About 7½ hours is where it stops adding to your age; much less or much more adds to it.",
+                       note: "Your average night over the last 7 days. The existing 7½-hour break-even stays neutral; 4 hours maps to +2.5 years and 9 hours to -1.5 years.",
                        missing: "Needs sleep from your nights.", trend: .hoursNeededHours),
             ]),
             ("Strain", [
@@ -291,7 +291,7 @@ struct NunaFitnessAgeView: View {
                 Factor(id: "vo2max", title: "VO₂ max", value: i.vo2max, valueText: i.vo2max.map { n($0) } ?? "", unit: "ml/kg/min", range: 15...70,
                        reference: expectedVO2, referenceText: n(expectedVO2), higherIsBetter: true,
                        years: r.years("vo2max"), lowText: "15", highText: "70",
-                       note: "Your cardio fitness, entered by you or worked out with your waist, against the typical figure for your age and sex.",
+                       note: "Your cardio fitness, entered by you or worked out with your waist. The existing age-and-sex reference stays neutral; 15 maps to +10 years and 70 or higher to -4 years.",
                        missing: "Enter a VO₂ max, or add your waist so it can be worked out.", trend: .vo2max),
                 Factor(id: "rhr", title: "Resting HR", value: i.restingHR, valueText: i.restingHR.map { n($0) } ?? "", unit: "bpm", range: 40...80,
                        reference: VitalityEngine.restingHRBreakEven, referenceText: n(VitalityEngine.restingHRBreakEven) + " bpm", higherIsBetter: false,
@@ -301,7 +301,7 @@ struct NunaFitnessAgeView: View {
                 Factor(id: "leanMass", title: "Lean body mass", value: i.leanMassPct, valueText: i.leanMassPct.map { n($0, 1) } ?? "", unit: "%", range: 60...90,
                        reference: VitalityEngine.leanMassBreakEven, referenceText: n(VitalityEngine.leanMassBreakEven) + "%", higherIsBetter: true,
                        years: r.years("leanMass"), lowText: "60%", highText: "90%",
-                       note: "The share of your body that is not fat, from your last 30 days of body fat. From 78% up it adds nothing; below that it adds to your age.",
+                       note: "The share of your body that is not fat. The existing 78% break-even stays in place; 90% maps to -0.5 years, while the existing positive-age calculation below 78% is retained.",
                        missing: "Needs body fat from Apple Health or a measurement you add.", trend: .leanBodyMass),
             ]),
         ]
@@ -632,7 +632,7 @@ private struct NunaFitnessAgeInfoSheet: View {
          Page(tint: NunaPalette.recoveryBlue, title: "Balanced", text: "Your pace is near 1.0x. Your WHOOP Age rises steadily, at the same rate as your calendar age.", ruler: 1, shape: 0.5),
          Page(tint: NunaPalette.caution, title: "Trending faster", text: "Your pace is above 1.0x. Your current habits may be pushing your WHOOP Age up. Small, healthy habits can shift the trend.", ruler: 3, shape: 1),
          Page(tint: NunaPalette.textSecondary, title: "How it's calculated",
-              text: "Nine inputs from the last 7 days (resting heart rate, VO₂ max, hours and consistency of sleep, steps, time in heart-rate zones 1–3 and 4–5, strength training and lean body mass) are each read against a break-even point. The years each adds or takes away are added to your calendar age. The break-evens come from published mortality studies; lean body mass and a few others follow the WHOOP Healthspan page.",
+              text: "Nine inputs from the last 7 days are read against the existing break-even points. Only the years assigned to readings have changed: the requested values are mapped around each unchanged break-even and added directly to calendar age. This is a personal wellness score, not a validated biological-age formula.",
               ruler: nil, orb: false)]
     }
 
