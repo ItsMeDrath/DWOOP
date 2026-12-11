@@ -24,7 +24,7 @@ private struct NunaFitnessScrollOffset: ViewModifier {
     }
 }
 
-/// The fitness age page (docs/FITNESS_AGE.md): one age, the Body Age the nine inputs of the Healthspan model make from the latest 7 days, its gap to the real age, the
+/// The fitness age page (docs/FITNESS_AGE.md): one age, the Body Age the nine inputs of the Healthspan model make from the latest 30 days, its gap to the real age, the
 /// pace of aging, the nine inputs each as the years it adds or takes away, and how the age moved.
 ///
 /// The inputs are grouped as on the WHOOP Healthspan page: Sleep (consistency, hours), Strain (time in heart-rate zones 1–3 and 4–5, strength, steps) and Fitness
@@ -50,8 +50,8 @@ struct NunaFitnessAgeView: View {
 
     private func date(_ day: String) -> Date? { Self.dayParser.date(from: day) }
 
-    /// The latest 7 days, the only data the age is made from.
-    private var days: [DailyMetric] { Array(repo.days.sorted { $0.day < $1.day }.suffix(7)) }
+    /// The latest 30 days, the only data the age is made from.
+    private var days: [DailyMetric] { Array(repo.days.sorted { $0.day < $1.day }.suffix(30)) }
     private var bodyAge: Double? { healthspan?.bodyAge }
 
     /// Calendar age minus the age in whole years; positive is younger.
