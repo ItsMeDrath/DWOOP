@@ -568,7 +568,7 @@ final class IntelligenceEngine: ObservableObject {
         return !rows.isEmpty
     }
 
-    /// Rebuilds the stored Body Age history once for each version of the model. The weeks stored by an older version were made with other inputs and other
+    /// Rebuilds the stored WHOOP Age history once for each model version. The rolling windows stored by an older version were made with other inputs and other
     /// break-even points, so a pace of aging fitted across them and the weeks stored now would read the step between the two as a change in the wearer. The
     /// completed weeks of the last 26 are worked out again with the model of this version, from the days and series the app holds for them, and the older
     /// rows are dropped, those further back included: they are on the old scale and the pace never reads them. A week with too little recorded is left
@@ -2674,7 +2674,6 @@ final class IntelligenceEngine: ObservableObject {
             )
         }
 
-        // ── Vitality / Body Age (Phase 7) , weekly, keyed to the week's Saturday ────────────────────
         // ── WHOOP Age (Phase 7): rolling 30-day inputs, stored weekly under Saturday ──────────────
         // Daily metrics are averaged over 30 days; activity totals become weekly-equivalent minutes so
         // the existing break-even values stay in their original units. The same reader feeds the Health
