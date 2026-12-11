@@ -24,7 +24,7 @@ public enum VitalityEngine {
     /// we don't multiply the same underlying signal several times. 0.75 is a deliberately gentle shrink.
     static let overlapShrink = 0.75
     /// Body Age is clamped to a sane band; Vitality maps Δage linearly around 50 (= "at your age").
-    static let minBodyAge = 20.0, maxBodyAge = 90.0
+    static let minBodyAge = 0.0, maxBodyAge = 90.0
     static let vitalityPerYear = 2.5   // each year younger than your age = +2.5 Vitality points
 
     /// The wearable inputs Vitality reads. All optional — the score uses whatever is present (≥ minFactors).
