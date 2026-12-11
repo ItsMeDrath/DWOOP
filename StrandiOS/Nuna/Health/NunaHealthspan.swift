@@ -24,7 +24,7 @@ enum NunaHealthspan {
     /// The result for the last read, so the Health tab's card and the fitness age page, which both ask for the latest age, read the week once and show the same figure.
     @MainActor private static var cached: (key: String, result: NunaHealthspanResult?)?
 
-    /// The age of the latest 7 days. Read once for the same days, profile and VO₂ max, and shared by every screen that shows the age.
+    /// The age of the latest 30 days. Read once for the same days, profile and VO₂ max, and shared by every screen that shows the age.
     /// The body age of the last read, whatever it was read for, so a screen can show it on its first frame while `latest` checks it is current.
     @MainActor static var lastBodyAge: Double? { cached?.result?.bodyAge }
 
@@ -32,7 +32,7 @@ enum NunaHealthspan {
     @MainActor private static var vo2Cache: (seq: Int, value: Double?)?
 
     @MainActor static func latest(repo: Repository, profile: ProfileStore) async -> NunaHealthspanResult? {
-        let days = Array(repo.days.sorted { $0.day < $1.day }.suffix(7))
+        let days = Array(repo.days.sorted { $0.day < $1.day }.suffix(30))
         let vo2: Double?
         if let kept = vo2Cache, kept.seq == repo.refreshSeq {
             vo2 = kept.value
