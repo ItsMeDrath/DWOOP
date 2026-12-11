@@ -1,29 +1,18 @@
 import Foundation
 
-// VitalityEngine.swift — a transparent 0–100 "Vitality" wellness score + an optional "Body Age in years".
+// VitalityEngine.swift — the existing weekly input reader and break-even points for the WHOOP Age page.
 //
-// INDEPENDENT implementation of the published, peer-reviewed method WHOOP's "Healthspan / WHOOP Age" also
-// uses (NOT medical advice; a wellness comparison, never a clinical biological age): map each wearable-
-// measurable input to its published ALL-CAUSE-MORTALITY hazard ratio relative to a population reference,
-// sum the log-hazards with an overlap correction (the inputs are correlated, so the naive sum overstates),
-// and convert that combined hazard into a "years of aging" offset using the Gompertz mortality-rate
-// doubling time (mortality roughly doubles every ~8 years, so 1 doubling of hazard ≈ 8 years of age).
-//
-// Body Age = chronological age + Δage. An average-for-their-age person nets ~0 and reads at their own age;
-// healthier-than-average reads younger, less healthy reads older. Presented with a ±band and a hard
-// "wellness trend, not a biological/clinical age" disclaimer, gated on a minimum number of inputs.
-//
-// Per-factor hazard ratios are taken from large cohorts / meta-analyses (UK Biobank, FRIEND, pooled
-// step- and activity-mortality meta-analyses, sleep-regularity and HRV cohorts). They are deliberately
-// CONSERVATIVE and the model is clamped, because this is a wellness estimate, not a diagnosis.
+// The age calculation is a custom wellness score: each of the nine existing inputs is mapped to a
+// user-specified year impact around its existing break-even, then the available impacts are added to
+// chronological age. This is NOT WHOOP's proprietary formula and is not a validated biological-age or
+// clinical model. The legacy log-hazard fields remain for the existing positive lean-mass / no-strength
+// side mappings and for callers that still use the optional HRV contribution.
 public enum VitalityEngine {
 
-    // Gompertz: mortality-rate doubling time ≈ 8 years → ln(hazard) per year of age = ln(2)/8.
-    static let lnHazardPerYear = 0.6931471805599453 / 8.0   // ≈ 0.0866
-    /// Correlated inputs (fitness, RHR, activity all move together) → shrink the naive log-hazard sum so
-    /// we don't multiply the same underlying signal several times. 0.75 is a deliberately gentle shrink.
+    // Legacy conversion retained only for the existing positive-side fallback mappings and optional HRV.
+    static let lnHazardPerYear = 0.6931471805599453 / 8.0
     static let overlapShrink = 0.75
-    /// Body Age is clamped to a sane band; Vitality maps Δage linearly around 50 (= "at your age").
+    /// Calculated age is floored at zero; Vitality maps Δage linearly around 50 (= "at your age").
     static let minBodyAge = 0.0, maxBodyAge = 90.0
     static let vitalityPerYear = 2.5   // each year younger than your age = +2.5 Vitality points
 
