@@ -54,6 +54,6 @@ final class BodyAgeHistoryTests: XCTestCase {
     func testTheMarkerKeyAndVersionAreStable() {
         // Stored in the database and read back by later versions: changing either would rebuild every history again.
         XCTAssertEqual(BodyAgeHistory.markerKey, "body_age_model")
-        XCTAssertEqual(BodyAgeHistory.modelVersion, 3)
+        XCTAssertEqual(BodyAgeHistory.modelVersion, 4)
     }
 }
