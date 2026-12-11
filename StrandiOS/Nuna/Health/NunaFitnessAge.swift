@@ -280,7 +280,7 @@ struct NunaFitnessAgeView: View {
                        reference: VitalityEngine.strengthBreakEven, referenceText: hm(VitalityEngine.strengthBreakEven), higherIsBetter: true,
                        years: r.years("strength"), lowText: "0h", highText: "4h",
                        note: "Your average weekly strength-training time, based on the last 30 days. Around 45 minutes a week is where it stops adding to your age.",
-                       missing: "Needs heart rate samples from the last 30 days.", trend: .strengthTime),
+                       missing: "Needs strength workout or heart rate data from the last 30 days.", trend: .strengthTime),
                 Factor(id: "steps", title: "Steps", value: i.steps, valueText: i.steps.map { Int($0.rounded()).formatted() } ?? "", unit: "steps", range: 0...16000,
                        reference: 7000, referenceText: (7000).formatted(), higherIsBetter: true,
                        years: r.years("steps"), lowText: "0K", highText: "16K",
