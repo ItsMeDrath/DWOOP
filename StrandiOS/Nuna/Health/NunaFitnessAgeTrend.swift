@@ -66,7 +66,10 @@ struct NunaFitnessAgeTrendView: View {
 
     private var canGoBack: Bool { all.first.map { $0.date < win.start } ?? false }
 
-    private func fmt(_ v: Double) -> String { String(format: "%.1f", locale: AppLanguage.activeLocale, v) }
+    private func fmt(_ v: Double) -> String {
+        if !isPace && v < 18 { return "<18" }
+        return String(format: "%.1f", locale: AppLanguage.activeLocale, v)
+    }
 
     private var pickedTitle: String {
         guard let picked else { return "" }
