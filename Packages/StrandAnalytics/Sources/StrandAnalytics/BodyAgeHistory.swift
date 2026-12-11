@@ -1,12 +1,12 @@
 import Foundation
 
-/// The weekly Body Age is stored under each week's Saturday. The model that makes it changed with version 3 (nine inputs, new break-even points), so the
+/// The weekly Body Age is stored under each week's Saturday. The model that makes it changed with version 4 (nine inputs, revised years mapping; existing break-even points retained), so the
 /// weeks stored by an older version are on another scale than the weeks stored now, and a pace of aging fitted across both would read the step between
 /// them as a change in the wearer. This is the pure part of rebuilding that history: which Saturdays to rebuild, which days make each week, and the
 /// figures a week's data comes to. Reading the data and writing the rows is the app's job (`IntelligenceEngine`).
 public enum BodyAgeHistory {
     /// The model the stored Body Age is made with. A history marked with a lower number is rebuilt.
-    public static let modelVersion = 3
+    public static let modelVersion = 4
     /// How many completed weeks are rebuilt: the weeks the pace of aging reads (`PaceOfAging.windowDays`).
     public static let maxWeeks = 26
     /// A week with fewer days than this is left out; too little of it was recorded to say anything.
