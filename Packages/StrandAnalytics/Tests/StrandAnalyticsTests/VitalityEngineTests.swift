@@ -29,8 +29,8 @@ final class VitalityEngineTests: XCTestCase {
         let r = VitalityEngine.compute(.init(
             chronoAge: 40, restingHR: 80, vo2max: 34.5, expectedVO2max: 45,
             sleepHours: 5.5, sleepConsistency: 0.5, rmssd: 31.5, rmssdNorm: 45, steps: 3000))!
-        XCTAssertEqual(r.bodyAge, 50.43, accuracy: 0.1)
-        XCTAssertEqual(r.vitality, 23.93, accuracy: 0.2)
+        XCTAssertEqual(r.bodyAge, 48.94, accuracy: 0.1)
+        XCTAssertEqual(r.vitality, 27.65, accuracy: 0.2)
         XCTAssertLessThan(r.deltaYears, 0)      // older than chrono age
     }
 
@@ -47,6 +47,7 @@ final class VitalityEngineTests: XCTestCase {
             chronoAge: 22, restingHR: 40, vo2max: 70, expectedVO2max: 40,
             sleepHours: 7.5, sleepConsistency: 1.0, rmssd: 90, rmssdNorm: 45, steps: 11000))!
         XCTAssertGreaterThanOrEqual(young.bodyAge, VitalityEngine.minBodyAge)
+        XCTAssertLessThan(young.bodyAge, 18) // the UI presents this as "<18"
         XCTAssertLessThanOrEqual(young.vitality, 100)
         XCTAssertGreaterThanOrEqual(young.vitality, 0)
 
@@ -74,7 +75,8 @@ final class VitalityEngineTests: XCTestCase {
         XCTAssertEqual(c.first { $0.key == "zonesHigh" }!.lnHazard, 0.012, accuracy: 1e-9)
         XCTAssertEqual(c.first { $0.key == "strength" }!.lnHazard, 0.09, accuracy: 1e-9)
         let r = VitalityEngine.compute(.init(chronoAge: 40, zonesLowMin: 0, zonesHighMin: 0, strengthMin: 0))!
-        XCTAssertEqual(r.bodyAge, 40 + (0.151 + 0.012 + 0.09) * 0.75 / VitalityEngine.lnHazardPerYear, accuracy: 0.05)
+        let expectedYears = 1.0 + 0.5 + (0.09 * VitalityEngine.overlapShrink / VitalityEngine.lnHazardPerYear)
+        XCTAssertEqual(r.bodyAge, 40 + expectedYears, accuracy: 0.01)
     }
 
     /// More activity than the break-even reads younger, and each curve stops giving at its ceiling.
@@ -113,10 +115,48 @@ final class VitalityEngineTests: XCTestCase {
             return VitalityEngine.years(of: c)
         }
         XCTAssertEqual(years(78), 0, accuracy: 1e-9)
-        XCTAssertEqual(years(85), 0, accuracy: 1e-9)
+        XCTAssertEqual(years(85), -0.5 * 7.0 / 12.0, accuracy: 1e-9)
         XCTAssertEqual(years(60.2), 5.6, accuracy: 0.05)
         XCTAssertEqual(years(60), years(45), accuracy: 1e-9)
         XCTAssertLessThan(years(70), years(65))
+    }
+
+    /// The new year mapping hits every requested endpoint while preserving the original neutral points.
+    func testRequestedYearMappingAndExistingBreakEvens() {
+        func years(_ key: String, _ input: VitalityEngine.Inputs) -> Double {
+            let c = VitalityEngine.contributions(input).first { $0.key == key }!
+            return VitalityEngine.years(of: c)
+        }
+        XCTAssertEqual(years("rhr", .init(chronoAge: 40, restingHR: 40)), -4, accuracy: 1e-9)
+        XCTAssertEqual(years("rhr", .init(chronoAge: 40, restingHR: 60)), 0, accuracy: 1e-9)
+        XCTAssertEqual(years("rhr", .init(chronoAge: 40, restingHR: 80)), 1.5, accuracy: 1e-9)
+
+        XCTAssertEqual(years("vo2max", .init(chronoAge: 40, vo2max: 15, expectedVO2max: 45)), 10, accuracy: 1e-9)
+        XCTAssertEqual(years("vo2max", .init(chronoAge: 40, vo2max: 45, expectedVO2max: 45)), 0, accuracy: 1e-9)
+        XCTAssertEqual(years("vo2max", .init(chronoAge: 40, vo2max: 70, expectedVO2max: 45)), -4, accuracy: 1e-9)
+
+        XCTAssertEqual(years("leanMass", .init(chronoAge: 40, leanMassPct: 90)), -0.5, accuracy: 1e-9)
+        XCTAssertEqual(years("leanMass", .init(chronoAge: 40, leanMassPct: 78)), 0, accuracy: 1e-9)
+        XCTAssertEqual(years("steps", .init(chronoAge: 40, steps: 0)), 2.5, accuracy: 1e-9)
+        XCTAssertEqual(years("steps", .init(chronoAge: 40, steps: 7000)), 0, accuracy: 1e-9)
+        XCTAssertEqual(years("steps", .init(chronoAge: 40, steps: 16000)), -2.5, accuracy: 1e-9)
+
+        XCTAssertEqual(years("zonesHigh", .init(chronoAge: 40, zonesHighMin: 0)), 0.5, accuracy: 1e-9)
+        XCTAssertEqual(years("zonesHigh", .init(chronoAge: 40, zonesHighMin: 10)), 0, accuracy: 1e-9)
+        XCTAssertEqual(years("zonesHigh", .init(chronoAge: 40, zonesHighMin: 60)), -2, accuracy: 1e-9)
+        XCTAssertEqual(years("zonesLow", .init(chronoAge: 40, zonesLowMin: 0)), 1, accuracy: 1e-9)
+        XCTAssertEqual(years("zonesLow", .init(chronoAge: 40, zonesLowMin: 92)), 0, accuracy: 1e-9)
+        XCTAssertEqual(years("zonesLow", .init(chronoAge: 40, zonesLowMin: 180)), -2, accuracy: 1e-9)
+
+        XCTAssertEqual(years("sleep", .init(chronoAge: 40, sleepHours: 4)), 2.5, accuracy: 1e-9)
+        XCTAssertEqual(years("sleep", .init(chronoAge: 40, sleepHours: 7.5)), 0, accuracy: 1e-9)
+        XCTAssertEqual(years("sleep", .init(chronoAge: 40, sleepHours: 9)), -1.5, accuracy: 1e-9)
+        XCTAssertEqual(years("consistency", .init(chronoAge: 40, sleepConsistency: 0.4)), 1, accuracy: 1e-9)
+        XCTAssertEqual(years("consistency", .init(chronoAge: 40, sleepConsistency: 0.7)), 0, accuracy: 1e-9)
+        XCTAssertEqual(years("consistency", .init(chronoAge: 40, sleepConsistency: 1.0)), -1.5, accuracy: 1e-9)
+
+        XCTAssertEqual(years("strength", .init(chronoAge: 40, strengthMin: 45)), 0, accuracy: 1e-9)
+        XCTAssertEqual(years("strength", .init(chronoAge: 40, strengthMin: 240)), -2, accuracy: 1e-9)
     }
 
     /// The VO₂ reference follows the two verified FRIEND medians at ages 25 and 75, by sex, and the clamp holds outside 20 to 80.
