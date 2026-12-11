@@ -583,13 +583,13 @@ final class IntelligenceEngine: ObservableObject {
         if let version = marked.map(\.value).max(), Int(version) >= BodyAgeHistory.modelVersion { return false }
 
         let saturdays = BodyAgeHistory.saturdays(before: newestDay)
-        guard let first = saturdays.first, let last = saturdays.last, let from = BodyAgeHistory.addDays(first, -6) else { return false }
+        guard let first = saturdays.first, let last = saturdays.last, let from = BodyAgeHistory.addDays(first, -29) else { return false }
         let dailies = Dictionary((await repo.dailyMetrics(fromDay: from, toDay: last)).map { ($0.day, $0) }, uniquingKeysWith: { _, l in l })
         let estimates = Dictionary(((try? await store.metricSeries(deviceId: computedId, key: "vo2max_est", from: first, to: last)) ?? [])
             .map { ($0.day, $0.value) }, uniquingKeysWith: { _, l in l })
         var weeks: [(saturday: String, data: VitalityEngine.WeekData)] = []
         for saturday in saturdays {
-            let days = BodyAgeHistory.weekDays(endingOn: saturday).compactMap { dailies[$0] }
+            let days = BodyAgeHistory.rollingDays(endingOn: saturday).compactMap { dailies[$0] }
             guard days.count >= BodyAgeHistory.minDays else { continue }
             let data = await VitalityWeekReader.read(
                 repo: repo, days: days, age: profile.age, sex: profile.sex, waistCm: profile.waistCm, vo2Estimate: estimates[saturday])
@@ -2675,15 +2675,19 @@ final class IntelligenceEngine: ObservableObject {
         }
 
         // ── Vitality / Body Age (Phase 7) , weekly, keyed to the week's Saturday ────────────────────
-        // Roll the last 7 days into the mortality-hazard model and upsert a weekly Vitality (0–100) + Body Age.
-        // VitalityEngine gates on ≥3 inputs, so a sparse week writes nothing. The week is read by the same
-        // VitalityWeekReader the Health screen's breakdown and the fitness age card use, so the number stored,
-        // the factors listed beside it and the figure drawn cannot differ: the nine inputs of the WHOOP Healthspan
-        // page (resting HR, cardio fitness, sleep duration + regularity, steps, zones 1–3 and 4–5, strength, lean body mass).
-        // Weeks stored by an older model are rebuilt first, once, so the week written below lands in a history of one scale.
+        // ── WHOOP Age (Phase 7): rolling 30-day inputs, stored weekly under Saturday ──────────────
+        // Daily metrics are averaged over 30 days; activity totals become weekly-equivalent minutes so
+        // the existing break-even values stay in their original units. The same reader feeds the Health
+        // screen and age page. Rebuild old history first so every stored point uses this same window.
         await rebuildBodyAgeHistoryIfNeeded(newestDay: newestDay)
+        let bodyAgeFrom = BodyAgeHistory.addDays(newestDay, -29) ?? newestDay
+        let bodyAgeDaily = await repo.dailyMetrics(fromDay: bodyAgeFrom, toDay: newestDay)
+        var bodyAgeByDay: [String: DailyMetric] = [:]
+        for d in bodyAgeDaily { bodyAgeByDay[d.day] = d }
+        for d in dailies where d.day >= bodyAgeFrom && d.day <= newestDay { bodyAgeByDay[d.day] = d }
+        let bodyAgeDays = Array(bodyAgeByDay.values.sorted { $0.day < $1.day }.suffix(30))
         let vWeek = await VitalityWeekReader.read(
-            repo: repo, days: Array(fa7), age: profile.age, sex: profile.sex, waistCm: profile.waistCm,
+            repo: repo, days: bodyAgeDays, age: profile.age, sex: profile.sex, waistCm: profile.waistCm,
             vo2Estimate: faPts.first(where: { $0.key == "vo2max_est" })?.value)
         if let vRes = VitalityEngine.compute(VitalityEngine.weeklyInputs(vWeek)) {
             let satKey = IntelligenceEngine.saturdayKey(onOrBefore: newestDay)
