@@ -14,7 +14,7 @@ final class VitalityEngineTests: XCTestCase {
         XCTAssertEqual(r.factorsUsed, 6)
     }
 
-    /// A clearly healthy person reads younger + higher vitality (hand-computed Δage ≈ −7.34).
+    /// A clearly healthy person reads younger + higher vitality under the revised direct year mapping.
     func testHealthyPersonIsYounger() {
         let r = VitalityEngine.compute(.init(
             chronoAge: 40, restingHR: 52, vo2max: 55.5, expectedVO2max: 45,
@@ -24,7 +24,7 @@ final class VitalityEngineTests: XCTestCase {
         XCTAssertGreaterThan(r.deltaYears, 0)   // younger than chrono age
     }
 
-    /// A clearly unhealthy person reads older + lower vitality (hand-computed Δage ≈ +10.43).
+    /// A clearly unhealthy person reads older + lower vitality under the revised direct year mapping.
     func testUnhealthyPersonIsOlder() {
         let r = VitalityEngine.compute(.init(
             chronoAge: 40, restingHR: 80, vo2max: 34.5, expectedVO2max: 45,
@@ -58,7 +58,7 @@ final class VitalityEngineTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(old.vitality, 0)
     }
 
-    /// Someone exactly at each activity break-even adds no hazard, so the three new factors leave an average person at their age.
+    /// Someone exactly at each existing break-even contributes zero years, so the activity factors leave the average person at their age.
     func testActivityFactorsAtBreakEvenAreNeutral() {
         let r = VitalityEngine.compute(.init(
             chronoAge: 40, restingHR: VitalityEngine.restingHRBreakEven, sleepHours: 7.5, sleepConsistency: VitalityEngine.consistencyBreakEven,
@@ -67,8 +67,7 @@ final class VitalityEngineTests: XCTestCase {
         XCTAssertEqual(r.factorsUsed, 6)
     }
 
-    /// No activity at all ages the wearer: each factor adds hazard against its break-even, in the order the curves give
-    /// (zones 1–3 +0.151, zones 4–5 +0.012, strength +0.09, hand-computed), and the years follow from the shrink and the Gompertz slope.
+    /// No activity uses the new year mappings for zones 1–3 and 4–5, while the existing strength positive-side mapping is retained.
     func testNoActivityAgesTheWearer() {
         let c = VitalityEngine.contributions(.init(chronoAge: 40, zonesLowMin: 0, zonesHighMin: 0, strengthMin: 0))
         XCTAssertEqual(c.first { $0.key == "zonesLow" }!.lnHazard, 0.151, accuracy: 1e-9)
@@ -90,7 +89,7 @@ final class VitalityEngineTests: XCTestCase {
         XCTAssertEqual(VitalityEngine.lowZoneEffect(600), VitalityEngine.lowZoneEffect(5000), accuracy: 1e-12)
     }
 
-    /// The inputs that existed before are unchanged by the new ones being absent (the old callers read the same).
+    /// Existing weekly inputs and neutral points remain unchanged; their new year mapping is applied.
     func testExistingInputsUnchangedWithoutActivity() {
         let r = VitalityEngine.compute(.init(
             chronoAge: 40, restingHR: 52, vo2max: 55.5, expectedVO2max: 45,
@@ -108,7 +107,7 @@ final class VitalityEngineTests: XCTestCase {
         XCTAssertEqual(r.bodyAge, 40 + total, accuracy: 1e-9)
     }
 
-    /// Lean body mass is neutral from its break-even up and reads +5.6 years at the 60.2% WHOOP's page showed, with the ceiling at 60%.
+    /// Lean body mass keeps its previous positive-age mapping below the existing break-even and maps 90% to -0.5 years.
     func testLeanBodyMass() {
         func years(_ pct: Double) -> Double {
             let c = VitalityEngine.contributions(.init(chronoAge: 40, leanMassPct: pct)).first { $0.key == "leanMass" }!
