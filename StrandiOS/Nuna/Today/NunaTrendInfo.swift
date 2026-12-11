@@ -103,10 +103,10 @@ struct NunaTrendInfo: View {
                 .paragraph("RR is normally very steady from night to night, so a sharp change is likely meaningful. Illness, fatigue, allergies or a change in altitude can move it, and an unusually high or low rate can sometimes point to an underlying health issue."),
             ])
         case .fitnessAge:
-            return ("What is Fitness age?", [
-                .paragraph("Fitness age compares your cardiorespiratory fitness with the average person of your sex and age. A fitness age below your calendar age means you are fitter than average for your age."),
-                .paragraph("PHMN works it out once a week from your age, sex, the median resting heart rate of the last 7 days and a physical activity index built from your recent training (the Nes 2011 non-exercise model)."),
-                .paragraph("A lower resting heart rate and regular training bring it down. It moves slowly, so read it over weeks, not days."),
+            return ("What is WHOOP Age?", [
+                .paragraph("WHOOP Age estimates your body age from nine health and activity inputs, compared with your calendar age. A WHOOP Age below your calendar age means your current measurements and habits are scoring younger than your actual age."),
+                .paragraph("WHOOP works it out using a rolling 30-day window: resting heart rate, VO₂ max, lean body mass, sleep duration, sleep consistency, daily steps, time in heart rate zones 1–3 and 4–5, and strength-training time. Daily measurements are averaged over the window; activity time is converted to a weekly average."),
+                .paragraph("A lower resting heart rate, better sleep, regular activity and stronger cardio fitness can bring it down. It moves gradually, so read the trend over weeks rather than judging a single reading."),
             ])
         case .paceOfAging:
             return ("What is Pace of aging?", [
