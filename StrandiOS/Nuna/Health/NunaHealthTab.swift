@@ -120,7 +120,15 @@ struct NunaFitnessAgeSummary: View {
         let gap: Int? = profile.age > 0 ? Int((Double(profile.age) - age).rounded()) : nil
         // Over a room as wide as the card, so an orb a little wider than the card does not widen it.
         return Color.clear.frame(maxWidth: .infinity).frame(height: 320)
-            .overlay { NunaFitnessOrb(tint: tint, size: 360, irregularity: NunaFitnessAgeTone.irregularity(pace: PaceOfAging.compute(readings)?.pace)) { NunaFitnessOrbCenter(value: age, gap: gap, numberSize: 48) } }
+            .overlay {
+                NunaFitnessOrb(tint: tint, size: 360, irregularity: NunaFitnessAgeTone.irregularity(pace: PaceOfAging.compute(readings)?.pace)) {
+                    if age < 18 {
+                        Text("<18").font(.nuna(size: 48, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
+                    } else {
+                        NunaFitnessOrbCenter(value: age, gap: gap, numberSize: 48)
+                    }
+                }
+            }
     }
 
     /// The note while the pace is still firming up; it can be closed and stays closed.
