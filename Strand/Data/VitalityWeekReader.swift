@@ -50,9 +50,9 @@ extension WorkoutSource {
     }
 }
 
-/// Reads one week of a wearer's data into the `VitalityEngine.WeekData` the Body Age is worked out from. The weekly job that stores `body_age`, the Health
-/// screen's breakdown and the fitness age page's card all read through here, so the number stored, the factors listed and the figure drawn are made from the same
-/// week the same way.
+/// Reads a rolling 30-day window into the weekly-shaped `VitalityEngine.WeekData`. Daily metrics are averaged over the available 30-day window; activity totals
+/// are converted to weekly-equivalent minutes so the established weekly break-even values remain unchanged. The weekly history job, Health screen and age page
+/// all use this reader, so stored and displayed values share the same calculation.
 enum VitalityWeekReader {
     /// Where a hand entry lives (a VO₂ max, a body measurement), apart from the estimates.
     static let manualSource = "noop-manual"
@@ -62,11 +62,11 @@ enum VitalityWeekReader {
     }()
 
     /// - Parameters:
-    ///   - days: the week's daily rows (seven days ending on the week's last day).
+    ///   - days: up to 30 daily rows ending on the window's last day.
     ///   - vo2Estimate: the VO₂ max the weekly job worked out for the week; used only when the wearer's waist is set (the estimate that needs no waist runs far high).
     @MainActor static func read(repo: Repository, days: [DailyMetric], age: Int, sex: String, waistCm: Double, vo2Estimate: Double?) async -> VitalityEngine.WeekData {
         let sorted = days.sorted { $0.day < $1.day }
-        let weekEnd = sorted.last?.day ?? ""
+        let windowEnd = sorted.last?.day ?? ""
         let dates = sorted.compactMap { dayParser.date(from: $0.day) }
         let cal = Calendar.current
         // How far back the series reads must reach the week, however old it is.
@@ -77,10 +77,8 @@ enum VitalityWeekReader {
         data.restingHRs = sorted.compactMap { $0.restingHr }.map(Double.init)
         data.sleepNights = sorted.compactMap { $0.totalSleepMin }.map { $0 / 60 }.filter { $0 > 0 }
 
-        // WHOOP Age must use the imported NUNA Sleep Consistency values, not
-        // SleepModel.consistencySeries' approximate bedtime-spread fallback (the
-        // Default NOOP calculation). Keep the values inside this exact seven-day
-        // window; missing imported days are omitted rather than filled with NOOP.
+        // WHOOP Age uses imported NUNA Sleep Consistency values, not SleepModel's approximate fallback.
+        // Average only values present in this exact 30-day window; missing days are omitted.
         let nunaConsistency = sorted.compactMap { repo.importedSleep[$0.day]?.consistencyPct }
             .filter { $0.isFinite }
         let sleepConsistency = nunaConsistency.isEmpty
@@ -92,19 +90,21 @@ enum VitalityWeekReader {
                                    uniquingKeysWith: { _, l in l })
         data.steps = sorted.compactMap { d in d.steps.map(Double.init) ?? estimated[d.day] }
 
-        // Zones and strength. A week with no minutes in any zone has no heart-rate samples left to read, so the zones are left out then.
+        // Zones and strength: convert the 30-day totals to weekly-equivalent minutes to preserve the existing break-even units.
         let zones = await ZoneMinutes.perDay(repo: repo, age: age, days: dates)
         if zones.values.reduce(0.0, { $0 + $1.reduce(0, +) }) > 0 {
-            data.zonesLowMin = zones.values.reduce(0.0) { $0 + $1[0] + $1[1] + $1[2] }
-            data.zonesHighMin = zones.values.reduce(0.0) { $0 + $1[3] + $1[4] }
+            let weeklyScale = 7.0 / 30.0
+            data.zonesLowMin = zones.values.reduce(0.0) { $0 + $1[0] + $1[1] + $1[2] } * weeklyScale
+            data.zonesHighMin = zones.values.reduce(0.0) { $0 + $1[3] + $1[4] } * weeklyScale
         }
         let from = Int(first.timeIntervalSince1970)
         let to = Int((cal.date(byAdding: .day, value: 1, to: dates.last ?? Date()) ?? Date()).timeIntervalSince1970)
-        data.strengthMin = await repo.workoutRows(days: lookback).filter { $0.startTs >= from && $0.startTs < to && WorkoutSource.isStrength($0) }
+        let strength30 = await repo.workoutRows(days: lookback).filter { $0.startTs >= from && $0.startTs < to && WorkoutSource.isStrength($0) }
             .reduce(0.0) { $0 + (($1.durationS ?? Double($1.endTs - $1.startTs)) / 60) }
+        data.strengthMin = strength30 * (7.0 / 30.0)
 
-        // Cardio fitness: the latest figure the wearer entered up to the week's end, else the estimate when it was worked out with their waist.
-        let entered = (await repo.exploreSeries(key: "vo2max_est", source: manualSource, days: lookback + 365)).filter { $0.day <= weekEnd }.max { $0.day < $1.day }?.value
+        // Cardio fitness: the latest figure the wearer entered up to the window's end, else the estimate when it was worked out with their waist.
+        let entered = (await repo.exploreSeries(key: "vo2max_est", source: manualSource, days: lookback + 365)).filter { $0.day <= windowEnd }.max { $0.day < $1.day }?.value
         data.cardioVO2 = entered ?? (waistCm > 0 ? vo2Estimate : nil)
 
         // Lean body mass: what the mean body fat of the 30 days up to the week's end leaves of 100%, Apple Health with a hand entry winning for its day.
