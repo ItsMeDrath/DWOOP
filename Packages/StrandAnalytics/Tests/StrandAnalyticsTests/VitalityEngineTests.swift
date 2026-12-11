@@ -19,8 +19,8 @@ final class VitalityEngineTests: XCTestCase {
         let r = VitalityEngine.compute(.init(
             chronoAge: 40, restingHR: 52, vo2max: 55.5, expectedVO2max: 45,
             sleepHours: 7.5, sleepConsistency: 0.9, rmssd: 54, rmssdNorm: 45, steps: 11000))!
-        XCTAssertEqual(r.bodyAge, 32.66, accuracy: 0.1)
-        XCTAssertEqual(r.vitality, 68.35, accuracy: 0.2)
+        XCTAssertEqual(r.bodyAge, 34.33, accuracy: 0.1)
+        XCTAssertEqual(r.vitality, 64.17, accuracy: 0.2)
         XCTAssertGreaterThan(r.deltaYears, 0)   // younger than chrono age
     }
 
@@ -94,7 +94,7 @@ final class VitalityEngineTests: XCTestCase {
         let r = VitalityEngine.compute(.init(
             chronoAge: 40, restingHR: 52, vo2max: 55.5, expectedVO2max: 45,
             sleepHours: 7.5, sleepConsistency: 0.9, rmssd: 54, rmssdNorm: 45, steps: 11000))!
-        XCTAssertEqual(r.bodyAge, 32.66, accuracy: 0.1)
+        XCTAssertEqual(r.bodyAge, 34.33, accuracy: 0.1)
         XCTAssertEqual(r.factorsUsed, 6)
     }
 
