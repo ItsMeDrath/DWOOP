@@ -28,10 +28,12 @@ final class BodyAgeHistoryTests: XCTestCase {
         XCTAssertNil(BodyAgeHistory.addDays("2026-13-99x", 1))
     }
 
-    func testAWeekIsTheSevenDaysEndingOnItsSaturday() {
-        XCTAssertEqual(BodyAgeHistory.weekDays(endingOn: "2026-11-07"),
-                       ["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07"])
-        XCTAssertEqual(BodyAgeHistory.weekDays(endingOn: "2027-01-02").first, "2026-12-27")
+    func testRollingWindowContainsThirtyDaysEndingOnItsSaturday() {
+        let days = BodyAgeHistory.rollingDays(endingOn: "2026-11-07")
+        XCTAssertEqual(days.count, 30)
+        XCTAssertEqual(days.first, "2026-10-09")
+        XCTAssertEqual(days.last, "2026-11-07")
+        XCTAssertEqual(BodyAgeHistory.rollingDays(endingOn: "2027-01-02").first, "2026-12-04")
     }
 
     private func week(rhr: Double) -> VitalityEngine.WeekData {
@@ -54,6 +56,6 @@ final class BodyAgeHistoryTests: XCTestCase {
     func testTheMarkerKeyAndVersionAreStable() {
         // Stored in the database and read back by later versions: changing either would rebuild every history again.
         XCTAssertEqual(BodyAgeHistory.markerKey, "body_age_model")
-        XCTAssertEqual(BodyAgeHistory.modelVersion, 4)
+        XCTAssertEqual(BodyAgeHistory.modelVersion, 5)
     }
 }
