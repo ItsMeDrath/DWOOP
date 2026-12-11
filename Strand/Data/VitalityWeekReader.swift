@@ -67,10 +67,12 @@ enum VitalityWeekReader {
     @MainActor static func read(repo: Repository, days: [DailyMetric], age: Int, sex: String, waistCm: Double, vo2Estimate: Double?) async -> VitalityEngine.WeekData {
         let sorted = days.sorted { $0.day < $1.day }
         let windowEnd = sorted.last?.day ?? ""
-        let dates = sorted.compactMap { dayParser.date(from: $0.day) }
         let cal = Calendar.current
-        // How far back the series reads must reach the week, however old it is.
-        let first = dates.first ?? Date()
+        let windowEndDate = dayParser.date(from: windowEnd) ?? Date()
+        // Always inspect all 30 calendar days for HR samples, even if a day has no DailyMetric row.
+        let dates = (0..<30).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: windowEndDate) }
+        // How far back the series reads must reach the full rolling window, however old it is.
+        let first = dates.first ?? windowEndDate
         let lookback = max(60, (cal.dateComponents([.day], from: first, to: Date()).day ?? 0) + 40)
 
         var data = VitalityEngine.WeekData(chronoAge: Double(age), sex: sex)
