@@ -66,10 +66,8 @@ struct NunaFitnessAgeTrendView: View {
 
     private var canGoBack: Bool { all.first.map { $0.date < win.start } ?? false }
 
-    private func fmt(_ v: Double) -> String {
-        if !isPace && v < 18 { return "<18" }
-        return String(format: "%.1f", locale: AppLanguage.activeLocale, v)
-    }
+    private func fmt(_ v: Double) -> String { String(format: "%.1f", locale: AppLanguage.activeLocale, v) }
+    private func ageFmt(_ v: Double) -> String { v < 18 ? "<18" : fmt(v) }
 
     private var pickedTitle: String {
         guard let picked else { return "" }
@@ -110,7 +108,7 @@ struct NunaFitnessAgeTrendView: View {
                 Text(verbatim: pickedValue == nil ? String(localized: "Average") : pickedTitle).font(.nuna(size: 11.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase)
                     .foregroundStyle(pickedValue == nil ? NunaPalette.textPrimary : NunaPalette.textSecondary)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(verbatim: shown.map(fmt) ?? "–").font(.nuna(size: 40, weight: .semibold, design: NunaType.design)).foregroundStyle(colour)
+                    Text(verbatim: shown.map { isPace ? fmt($0) : ageFmt($0) } ?? "–").font(.nuna(size: 40, weight: .semibold, design: NunaType.design)).foregroundStyle(colour)
                     if shown != nil, !unit.isEmpty { Text(verbatim: unit).font(.nuna(size: 16, weight: .semibold)).foregroundStyle(colour).textCase(nil) }
                 }
             }
@@ -134,12 +132,12 @@ struct NunaFitnessAgeTrendView: View {
             if average < 0.95 { return String(localized: "Your pace of aging averaged \(fmt(average))x in this period: you aged more slowly than the calendar.") }
             return String(localized: "Your pace of aging averaged \(fmt(average))x in this period: you aged at about the same rate as the calendar.")
         }
-        guard showsCalendar else { return String(localized: "Your WHOOP Age averaged \(fmt(average)) in this period.") }
+        guard showsCalendar else { return String(localized: "Your WHOOP Age averaged \(ageFmt(average)) in this period.") }
         let calendar = pts.map { calendarAge(on: $0.date) }.reduce(0, +) / Double(pts.count)
         let gap = average - calendar
-        if abs(gap) < 0.5 { return String(localized: "Your WHOOP Age averaged \(fmt(average)) in this period, about the same as your calendar age.") }
-        return gap > 0 ? String(localized: "Your WHOOP Age averaged \(fmt(average)) in this period, \(fmt(gap)) years older than your calendar age.")
-                       : String(localized: "Your WHOOP Age averaged \(fmt(average)) in this period, \(fmt(-gap)) years younger than your calendar age.")
+        if abs(gap) < 0.5 { return String(localized: "Your WHOOP Age averaged \(ageFmt(average)) in this period, about the same as your calendar age.") }
+        return gap > 0 ? String(localized: "Your WHOOP Age averaged \(ageFmt(average)) in this period, \(fmt(gap)) years older than your calendar age.")
+                       : String(localized: "Your WHOOP Age averaged \(ageFmt(average)) in this period, \(fmt(-gap)) years younger than your calendar age.")
     }
 
     private var legend: some View {
@@ -234,7 +232,7 @@ struct NunaFitnessAgeTrendView: View {
                     if let d = v.as(Double.self) {
                         // The line the pace is read against is the one label the page lights up.
                         let reference = isPace && d == 1
-                        Text(verbatim: fmt(d) + unit).font(.nuna(size: 12, weight: .heavy)).textCase(nil)
+                        Text(verbatim: (isPace ? fmt(d) : ageFmt(d)) + unit).font(.nuna(size: 12, weight: .heavy)).textCase(nil)
                             .foregroundStyle(reference ? NunaPalette.textPrimary : NunaPalette.textMuted)
                     }
                 }
@@ -250,7 +248,7 @@ struct NunaFitnessAgeTrendView: View {
                 if let frame = proxy.plotFrame.map({ geo[$0] }) {
                     ZStack {
                         if let p = shownPoint, let x = proxy.position(forX: p.date), let y = proxy.position(forY: p.value) {
-                            figure(fmt(p.value) + unit, tint, x: frame.minX + x, y: frame.minY + y + (!isPace && calendarAbove ? 22 : -22), in: frame)
+                            figure((isPace ? fmt(p.value) : ageFmt(p.value)) + unit, tint, x: frame.minX + x, y: frame.minY + y + (!isPace && calendarAbove ? 22 : -22), in: frame)
                         }
                         if showsCalendar, let l = last, let x = proxy.position(forX: l.date), let y = proxy.position(forY: calendarAge(on: l.date)) {
                             figure(fmt(calendarAge(on: l.date)), NunaPalette.textPrimary, x: frame.minX + x, y: frame.minY + y + (calendarAbove ? -22 : 22), in: frame)
