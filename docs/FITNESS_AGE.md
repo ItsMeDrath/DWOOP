@@ -11,41 +11,40 @@ It is worked out **on the phone**, from data the app already holds. Nothing is s
 
 ## How it is made
 
-PHMN follows the published method that WHOOP's *Healthspan* page also describes, with its own implementation (`VitalityEngine` in `Packages/StrandAnalytics`):
+The existing weekly input collection and all existing break-even values are retained. The change is only the mapping from each metric reading to years added to or removed from calendar age.
 
-1. Each input is turned into a **log-hazard**: how much more or less likely a person with that value is to die of any cause, against a reference, from large cohorts and meta-analyses.
-2. The log-hazards are summed and **shrunk by 0.75**, because the inputs are correlated (fitness, resting heart rate and activity move together) and a plain sum would count the same signal several times.
-3. The sum becomes years through the **Gompertz** doubling time: mortality roughly doubles every 8 years, so one unit of `ln(hazard)` is `8 / ln 2` years.
+Each factor is mapped piecewise-linearly around its existing break-even, which remains exactly **zero years**. The nine year contributions are added directly:
 
 ```
-years(factor) = lnHazard · 0.75 / (ln 2 / 8)
-Body age      = age + Σ years(factor)          (kept between 20 and 90)
+Body age = calendar age + sum(years from the available nine inputs)
 ```
 
-The years of the nine inputs **add up to the Body age**, so the page can list each one and the list sums to the figure.
+The displayed contribution for each factor is the same value used in the sum. There is no hazard-ratio conversion or overlap shrink in this age calculation. The result is allowed below 18 internally; every WHOOP Age display shows **<18** instead of the exact value.
 
 ### The nine inputs
 
-Each input has a **break-even**: at that value it adds nothing. Better than it takes years away, worse adds years.
+The input windows and existing break-even points have not changed. The endpoints below describe the new year mapping.
 
-| Input | Reads | Break-even | Source and how it is read |
-|---|---|---|---|
-| **Resting heart rate** | median of the week's nights (bpm) | 60 | about +10.5% all-cause mortality per +10 bpm (UK Biobank, meta-analyses) |
-| **VO₂ max** | one you typed, or the estimate worked out with your waist | the median for your age and sex | about 14% per 3.5 ml/kg/min (MET) against the FRIEND registry median (Kaminsky 2015): 48.0 men / 37.6 women at 25 to 24.4 / 18.3 at 75, in a line |
-| **Sleep duration** | mean of the nights (hours) | 7.5 h, ±0.5 h free | U-shaped; each hour beyond that band adds about 12% |
-| **Sleep regularity** | the stored sleep consistency, else the spread of the nights | 70% | most regular against least regular is about HR 0.70 (UK Biobank sleep regularity) |
-| **Steps** | mean of the days (needs three days) | 7,000 | about 12% per 1,000 steps a day up to 7,000, tapering to 11,000 |
-| **Heart-rate zones 1 to 3** | minutes in the week | 92 min | Wen et al. 2011: the first 92 min a week of moderate activity lowers all-cause mortality about 14%, each further 92 min about 4% more, flat past 10 h |
-| **Heart-rate zones 4 to 5** | minutes in the week | 10 min | a deliberately small reading of Arem 2015 and Stamatakis 2022: up to about 10% by two hours a week |
-| **Strength activity** | minutes of strength training in the week | 45 min | Momma et al. 2022: 30 to 60 min a week goes with 10 to 17% lower mortality, no gain past an hour |
-| **Lean body mass** | 100 minus the mean body fat of the last 30 days (%) | 78% (rising to a ceiling at 60%) | **Not from a cohort**: read off the colour bar of WHOOP's Healthspan page, one reading's worth of evidence. It treats men and women alike, so for women it reads older |
+| Input | Existing break-even (still neutral) | Requested year mapping |
+|---|---:|---|
+| **Resting heart rate** | 60 bpm | 40 bpm = −4 years; 80 bpm = +1.5 years |
+| **VO₂ max** | Existing age-and-sex expected VO₂ max | 15 = +10 years; 70 or higher = −4 years |
+| **Sleep duration** | 7.5 h | 4 h = +2.5 years; 9 h = −1.5 years |
+| **Sleep consistency** | 70% | 40% = +1 year; 100% = −1.5 years |
+| **Steps** | 7,000/day | 0 = +2.5 years; 16,000/day = −2.5 years |
+| **Heart-rate zones 1–3** | 92 min/week | 0 = +1 year; 180 min (3 h)/week = −2 years |
+| **Heart-rate zones 4–5** | 10 min/week | 0 = +0.5 years; 60 min (1 h)/week = −2 years |
+| **Strength activity** | 45 min/week | 240 min (4 h)/week = −2 years; the previous positive-age side below break-even is retained |
+| **Lean body mass** | 78% | 90% = −0.5 years; the previous positive-age side below break-even is retained |
 
-Heart-rate variability is not one of the nine (the engine can read it, the page does not). The zone minutes are the same ones the Zones pages show, read from the stored heart-rate samples; a week with no samples left leaves the zones out rather than reading zero.
+The break-even points are deliberately not moved to the midpoints of the endpoints. For example, the resting-heart-rate break-even remains 60 bpm, and the VO₂ max break-even remains the existing age-and-sex reference. This means the interpolation on either side of a break-even can have different slopes.
+
+Heart-rate variability is not one of the nine displayed inputs. If another caller supplies it, its previous contribution conversion is retained; the WHOOP Age page and weekly inputs do not include it.
 
 ### What is left out, and never guessed
 
 An input with no data (no steps for three days, no VO₂ max you typed or can be worked out without a waist, no body fat reading) is **listed as "No data" with what it needs** and does not count as zero. A Body age needs at least **3 inputs**.
-The engine carries a **±5-year band** (`bandYears`) as the honest size of its error; the iOS page shows whole years, with a note under it that this is a wellness estimate.
+The engine retains its existing minimum of **3 available inputs** before showing an age. The iOS page shows whole years and displays `<18` for calculated values below 18.
 
 ## The week and the number
 
