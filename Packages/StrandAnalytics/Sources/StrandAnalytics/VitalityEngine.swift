@@ -63,14 +63,19 @@ public enum VitalityEngine {
         public let key: String
         public let label: String
         public let lnHazard: Double
-        public init(key: String, label: String, lnHazard: Double) {
+        /// Original metric value and its existing neutral point. These let the age mapping change
+        /// without changing how the metric is collected or where its break-even sits.
+        public let rawValue: Double?
+        public let breakEven: Double?
+        public init(key: String, label: String, lnHazard: Double, rawValue: Double? = nil, breakEven: Double? = nil) {
             self.key = key; self.label = label; self.lnHazard = lnHazard
+            self.rawValue = rawValue; self.breakEven = breakEven
         }
     }
 
     public struct Result: Equatable, Sendable {
         public let vitality: Double        // 0–100 (50 = typical for your age)
-        public let bodyAge: Double         // years, clamped
+        public let bodyAge: Double         // years, floored at zero and capped at maxBodyAge
         public let chronoAge: Double
         public let deltaYears: Double      // chronoAge − bodyAge (positive = younger than your age)
         public let bandYears: Double
@@ -137,12 +142,14 @@ public enum VitalityEngine {
         var out: [Contribution] = []
         if let rhr = inputs.restingHR {
             out.append(Contribution(key: "rhr", label: "Resting heart rate",
-                                    lnHazard: ((rhr - restingHRBreakEven) / 10) * 0.100))
+                                    lnHazard: ((rhr - restingHRBreakEven) / 10) * 0.100,
+                                    rawValue: rhr, breakEven: restingHRBreakEven))
         }
         if let vo2 = inputs.vo2max, let exp = inputs.expectedVO2max, exp > 0 {
             // (expected − vo2): if fitter than expected this is negative → protective.
             out.append(Contribution(key: "vo2max", label: "Cardio fitness",
-                                    lnHazard: clamp((exp - vo2) / 3.5, -4, 4) * 0.130))
+                                    lnHazard: clamp((exp - vo2) / 3.5, -4, 4) * 0.130,
+                                    rawValue: vo2, breakEven: exp))
         }
         if let sh = inputs.sleepHours {
             // 7.5 h is break-even. Shorter sleep adds age; longer sleep reduces age
@@ -155,11 +162,13 @@ public enum VitalityEngine {
             } else {
                 lnHazard = 0
             }
-            out.append(Contribution(key: "sleep", label: "Sleep duration", lnHazard: lnHazard))
+            out.append(Contribution(key: "sleep", label: "Sleep duration", lnHazard: lnHazard,
+                                    rawValue: sh, breakEven: 7.5))
         }
         if let c = inputs.sleepConsistency {
             out.append(Contribution(key: "consistency", label: "Sleep regularity",
-                                    lnHazard: (consistencyBreakEven - clamp(c, 0, 1)) * 0.450))
+                                    lnHazard: (consistencyBreakEven - clamp(c, 0, 1)) * 0.450,
+                                    rawValue: c * 100, breakEven: consistencyBreakEven * 100))
         }
         if let h = inputs.rmssd, let norm = inputs.rmssdNorm, norm > 0 {
             out.append(Contribution(key: "hrv", label: "Heart-rate variability",
@@ -169,22 +178,27 @@ public enum VitalityEngine {
             // Below ~7k each −1,000 steps adds hazard; protection caps near 11k (diminishing returns).
             let deficit = (7000 - clamp(s, 0, 11000)) / 1000
             out.append(Contribution(key: "steps", label: "Daily steps",
-                                    lnHazard: clamp(deficit, -4, 4) * 0.064))
+                                    lnHazard: clamp(deficit, -4, 4) * 0.064,
+                                    rawValue: s, breakEven: 7000))
         }
         if let m = inputs.zonesLowMin {
             out.append(Contribution(key: "zonesLow", label: "Heart rate zones 1–3",
-                                    lnHazard: lowZoneEffect(m) - lowZoneEffect(lowZoneBreakEven)))
+                                    lnHazard: lowZoneEffect(m) - lowZoneEffect(lowZoneBreakEven),
+                                    rawValue: m, breakEven: lowZoneBreakEven))
         }
         if let m = inputs.zonesHighMin {
             out.append(Contribution(key: "zonesHigh", label: "Heart rate zones 4–5",
-                                    lnHazard: highZoneEffect(m) - highZoneEffect(highZoneBreakEven)))
+                                    lnHazard: highZoneEffect(m) - highZoneEffect(highZoneBreakEven),
+                                    rawValue: m, breakEven: highZoneBreakEven))
         }
         if let m = inputs.strengthMin {
             out.append(Contribution(key: "strength", label: "Strength activity",
-                                    lnHazard: strengthEffect(m) - strengthEffect(strengthBreakEven)))
+                                    lnHazard: strengthEffect(m) - strengthEffect(strengthBreakEven),
+                                    rawValue: m, breakEven: strengthBreakEven))
         }
         if let l = inputs.leanMassPct {
-            out.append(Contribution(key: "leanMass", label: "Lean body mass", lnHazard: leanMassEffect(l)))
+            out.append(Contribution(key: "leanMass", label: "Lean body mass", lnHazard: leanMassEffect(l),
+                                    rawValue: l, breakEven: leanMassBreakEven))
         }
         return out
     }
@@ -220,10 +234,60 @@ public enum VitalityEngine {
         -0.12 * min(clamp(minutesPerWeek, 0, 600), 60) / 60
     }
 
-    /// The years of age a factor adds (positive, older) or takes away (negative, younger) as `compute` counts it, after the overlap shrink, so a screen
-    /// that lists the factors shows figures that add up to the Body Age.
+    /// Linear age mapping around the existing break-even. The old metric curves, input windows and
+    /// break-even values remain untouched; only the years assigned to each reading change.
+    private static func mappedYears(_ value: Double, breakEven: Double,
+                                    low: Double, lowYears: Double,
+                                    high: Double, highYears: Double) -> Double {
+        if value <= breakEven {
+            guard breakEven > low else { return lowYears }
+            let t = clamp((value - low) / (breakEven - low), 0, 1)
+            return lowYears * (1 - t)
+        }
+        guard high > breakEven else { return highYears }
+        let t = clamp((value - breakEven) / (high - breakEven), 0, 1)
+        return highYears * t
+    }
+
+    /// Years added (positive) or removed (negative) by one factor. The existing break-even is always
+    /// exactly zero. The nine displayed inputs use the user's requested endpoints; HRV, if supplied
+    /// by another caller, retains its former conversion.
     public static func years(of contribution: Contribution) -> Double {
-        contribution.lnHazard * overlapShrink / lnHazardPerYear
+        guard let value = contribution.rawValue, let neutral = contribution.breakEven else {
+            return contribution.lnHazard * overlapShrink / lnHazardPerYear
+        }
+        switch contribution.key {
+        case "rhr":
+            return mappedYears(value, breakEven: neutral, low: 40, lowYears: -4, high: 80, highYears: 1.5)
+        case "vo2max":
+            return mappedYears(value, breakEven: neutral, low: 15, lowYears: 10, high: 70, highYears: -4)
+        case "sleep":
+            return mappedYears(value, breakEven: neutral, low: 4, lowYears: 2.5, high: 9, highYears: -1.5)
+        case "consistency":
+            return mappedYears(value, breakEven: neutral, low: 40, lowYears: 1, high: 100, highYears: -1.5)
+        case "steps":
+            return mappedYears(value, breakEven: neutral, low: 0, lowYears: 2.5, high: 16000, highYears: -2.5)
+        case "zonesHigh":
+            return mappedYears(value, breakEven: neutral, low: 0, lowYears: 0.5, high: 60, highYears: -2)
+        case "zonesLow":
+            return mappedYears(value, breakEven: neutral, low: 0, lowYears: 1, high: 180, highYears: -2)
+        case "strength":
+            // Keep the existing no-strength positive-side score, while setting four hours/week to -2.
+            let zeroYears = 0.09 * overlapShrink / lnHazardPerYear
+            if value <= neutral {
+                let t = neutral > 0 ? clamp(value / neutral, 0, 1) : 1
+                return zeroYears * (1 - t)
+            }
+            return mappedYears(value, breakEven: neutral, low: neutral, lowYears: 0, high: 240, highYears: -2)
+        case "leanMass":
+            if value < neutral {
+                // Preserve the existing positive-age side for lower lean body mass.
+                return contribution.lnHazard * overlapShrink / lnHazardPerYear
+            }
+            return mappedYears(value, breakEven: neutral, low: neutral, lowYears: 0, high: 90, highYears: -0.5)
+        default:
+            return contribution.lnHazard * overlapShrink / lnHazardPerYear
+        }
     }
 
     // MARK: Lean body mass and the age/sex VO₂ reference
@@ -321,9 +385,10 @@ public enum VitalityEngine {
         guard inputs.chronoAge > 0 else { return nil }
         let contribs = contributions(inputs)
         guard contribs.count >= minFactors else { return nil }
-        let sumLn = contribs.reduce(0) { $0 + $1.lnHazard } * overlapShrink
-        let deltaAge = sumLn / lnHazardPerYear              // +ve = ages you
-        let bodyAge = clamp(inputs.chronoAge + deltaAge, minBodyAge, maxBodyAge)
+        // Sum the nine displayed year contributions directly; each factor's displayed value therefore
+        // adds exactly to the resulting age.
+        let deltaAge = contribs.reduce(0) { $0 + years(of: $1) } // +ve = ages you
+        let bodyAge = clamp(inputs.chronoAge + deltaAge, 0, maxBodyAge)
         let delta = inputs.chronoAge - bodyAge              // +ve = younger than your age
         let vitality = clamp(50 + delta * vitalityPerYear, 0, 100)
         return Result(vitality: vitality, bodyAge: bodyAge, chronoAge: inputs.chronoAge,
