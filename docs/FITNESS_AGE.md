@@ -13,13 +13,15 @@ It is worked out **on the phone**, from data the app already holds. Nothing is s
 
 The nine inputs now use a rolling 30-calendar-day window. Existing break-even values are retained; activity totals are converted to weekly-equivalent minutes before applying the existing weekly break-even points. The change is only the mapping from each metric reading to years added to or removed from calendar age.
 
-Each factor is mapped piecewise-linearly around its existing break-even, which remains exactly **zero years**. The nine year contributions are added directly:
+Each factor is mapped piecewise-linearly around its existing break-even, which remains exactly **zero years**. The nine year contributions are summed, then the combined adjustment is clamped to −25 through +25 years:
 
 ```
-Body age = calendar age + sum(years from the available nine inputs)
+Raw adjustment = sum(years from the available nine inputs)
+Adjustment = clamp(raw adjustment, −25, +25)
+Body age = calendar age + adjustment
 ```
 
-The displayed contribution for each factor is the same value used in the sum. The new mappings do not use hazard-ratio conversion or overlap shrink; the previous positive-age mapping is retained below the lean-mass break-even and at zero strength activity. The result is allowed below 18 internally; every WHOOP Age display shows **<18** instead of the exact value.
+The displayed contribution for each factor is the same value used in the raw sum; when the combined adjustment reaches the ±25-year cap, the displayed age uses the capped total. The new mappings do not use hazard-ratio conversion or overlap shrink; the previous positive-age mapping is retained below the lean-mass break-even and at zero strength activity. The result is allowed below 18 internally; every WHOOP Age display shows **<18** instead of the exact value.
 
 ### The nine inputs
 
@@ -28,14 +30,14 @@ The existing break-even points have not changed. Daily readings are averaged acr
 | Input | Existing break-even (still neutral) | Requested year mapping |
 |---|---:|---|
 | **Resting heart rate** | 60 bpm | 40 bpm = −4 years; 80 bpm = +1.5 years |
-| **VO₂ max** | Existing age-and-sex expected VO₂ max | 15 = +10 years; 70 or higher = −4 years |
+| **VO₂ max** | Existing age-and-sex expected VO₂ max | 15 = +9 years; 70 or higher = −9 years |
 | **Sleep duration** | 7.5 h | 4 h = +2.5 years; 9 h = −1.5 years |
 | **Sleep consistency** | 70% | 40% = +1 year; 100% = −1.5 years |
 | **Steps** | 7,000/day | 0 = +2.5 years; 16,000/day = −2.5 years |
 | **Heart-rate zones 1–3** | 92 min/week | 0 = +1 year; 180 min (3 h)/week = −2 years |
 | **Heart-rate zones 4–5** | 10 min/week | 0 = +0.5 years; 60 min (1 h)/week = −2 years |
-| **Strength activity** | 45 min/week | 240 min (4 h)/week = −2 years; the previous positive-age side below break-even is retained |
-| **Lean body mass** | 78% | 90% = −0.5 years; the previous positive-age side below break-even is retained |
+| **Strength activity** | 45 min/week | 0 = +1.5 years; 240 min (4 h)/week = −2 years |
+| **Lean body mass** | 78% | 60% or lower = +5.5 years; 90% = −0.5 years |
 
 The break-even points are deliberately not moved to the midpoints of the endpoints. For example, the resting-heart-rate break-even remains 60 bpm, and the VO₂ max break-even remains the existing age-and-sex reference. This means the interpolation on either side of a break-even can have different slopes.
 
