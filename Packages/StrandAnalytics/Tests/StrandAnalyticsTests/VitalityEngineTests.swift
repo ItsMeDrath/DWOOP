@@ -34,6 +34,21 @@ final class VitalityEngineTests: XCTestCase {
         XCTAssertLessThan(r.deltaYears, 0)      // older than chrono age
     }
 
+    /// The combined age adjustment is symmetric and capped at 25 years in either direction.
+    func testCombinedAgeAdjustmentIsClampedToPlusOrMinus25Years() {
+        let older = VitalityEngine.compute(.init(
+            chronoAge: 40, restingHR: 80, vo2max: 15, expectedVO2max: 45,
+            sleepHours: 4, sleepConsistency: 0.4, steps: 0,
+            zonesLowMin: 0, zonesHighMin: 0, strengthMin: 0, leanMassPct: 60))!
+        XCTAssertEqual(older.bodyAge, 65, accuracy: 1e-9)
+
+        let younger = VitalityEngine.compute(.init(
+            chronoAge: 40, restingHR: 40, vo2max: 70, expectedVO2max: 45,
+            sleepHours: 9, sleepConsistency: 1.0, steps: 16000,
+            zonesLowMin: 180, zonesHighMin: 60, strengthMin: 240, leanMassPct: 90))!
+        XCTAssertEqual(younger.bodyAge, 15, accuracy: 1e-9)
+    }
+
     /// Below the minimum-factor honesty gate → nil (don't show a number on too little data).
     func testNilBelowMinFactors() {
         XCTAssertNil(VitalityEngine.compute(.init(chronoAge: 40, restingHR: 65, sleepHours: 7.5))) // 2 factors
@@ -115,7 +130,8 @@ final class VitalityEngineTests: XCTestCase {
         }
         XCTAssertEqual(years(78), 0, accuracy: 1e-9)
         XCTAssertEqual(years(85), -0.5 * 7.0 / 12.0, accuracy: 1e-9)
-        XCTAssertEqual(years(60.2), 5.6, accuracy: 0.05)
+        XCTAssertEqual(years(60), 5.5, accuracy: 1e-9)
+        XCTAssertEqual(years(60.2), 5.438, accuracy: 0.002)
         XCTAssertEqual(years(60), years(45), accuracy: 1e-9)
         XCTAssertLessThan(years(70), years(65))
     }
@@ -130,11 +146,12 @@ final class VitalityEngineTests: XCTestCase {
         XCTAssertEqual(years("rhr", .init(chronoAge: 40, restingHR: 60)), 0, accuracy: 1e-9)
         XCTAssertEqual(years("rhr", .init(chronoAge: 40, restingHR: 80)), 1.5, accuracy: 1e-9)
 
-        XCTAssertEqual(years("vo2max", .init(chronoAge: 40, vo2max: 15, expectedVO2max: 45)), 10, accuracy: 1e-9)
+        XCTAssertEqual(years("vo2max", .init(chronoAge: 40, vo2max: 15, expectedVO2max: 45)), 9, accuracy: 1e-9)
         XCTAssertEqual(years("vo2max", .init(chronoAge: 40, vo2max: 45, expectedVO2max: 45)), 0, accuracy: 1e-9)
-        XCTAssertEqual(years("vo2max", .init(chronoAge: 40, vo2max: 70, expectedVO2max: 45)), -4, accuracy: 1e-9)
+        XCTAssertEqual(years("vo2max", .init(chronoAge: 40, vo2max: 70, expectedVO2max: 45)), -9, accuracy: 1e-9)
 
         XCTAssertEqual(years("leanMass", .init(chronoAge: 40, leanMassPct: 90)), -0.5, accuracy: 1e-9)
+        XCTAssertEqual(years("strength", .init(chronoAge: 40, strengthMin: 0)), 1.5, accuracy: 1e-9)
         XCTAssertEqual(years("leanMass", .init(chronoAge: 40, leanMassPct: 78)), 0, accuracy: 1e-9)
         XCTAssertEqual(years("steps", .init(chronoAge: 40, steps: 0)), 2.5, accuracy: 1e-9)
         XCTAssertEqual(years("steps", .init(chronoAge: 40, steps: 7000)), 0, accuracy: 1e-9)
