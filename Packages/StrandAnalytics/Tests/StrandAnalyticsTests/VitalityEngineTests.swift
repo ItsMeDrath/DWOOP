@@ -89,7 +89,7 @@ final class VitalityEngineTests: XCTestCase {
         XCTAssertEqual(c.first { $0.key == "zonesHigh" }!.lnHazard, 0.012, accuracy: 1e-9)
         XCTAssertEqual(c.first { $0.key == "strength" }!.lnHazard, 0.09, accuracy: 1e-9)
         let r = VitalityEngine.compute(.init(chronoAge: 40, zonesLowMin: 0, zonesHighMin: 0, strengthMin: 0))!
-        let expectedYears = 1.0 + 0.5 + (0.09 * VitalityEngine.overlapShrink / VitalityEngine.lnHazardPerYear)
+        let expectedYears = 1.0 + 0.5 + 1.5
         XCTAssertEqual(r.bodyAge, 40 + expectedYears, accuracy: 0.01)
     }
 
