@@ -263,7 +263,7 @@ public enum VitalityEngine {
         case "zonesLow":
             return mappedYears(value, breakEven: neutral, low: 0, lowYears: 1, high: 180, highYears: -2)
         case "strength":
-            // Keep the existing no-strength positive-side score, while setting four hours/week to -2.
+            // Map no strength activity to +1.5 years; four hours/week remains -2 years.
             let zeroYears = 1.5
             if value <= neutral {
                 let t = neutral > 0 ? clamp(value / neutral, 0, 1) : 1
