@@ -288,10 +288,8 @@ public enum VitalityEngine {
 
     /// Log-hazard of a low lean body mass: zero from the break-even up, rising in a straight line to the floor (a body that is 40% fat or more).
     ///
-    /// UNLIKE THE OTHER CURVES THIS ONE IS NOT FROM A COHORT: it was read off the colour bar of WHOOP's Healthspan page for lean body mass (neutral grey from about 78%,
-    /// +5.6 years at 60.2% lean), so it carries one reading's worth of evidence. The slope is sized so a lean body mass of 60.2% reads +5.6 years after the
-    /// overlap shrink. It treats men and women alike, as that bar appears to; women carry less lean mass on average, so for them it reads older. Replace it
-    /// with a curve from body-composition and mortality studies when one is chosen.
+    /// UNLIKE THE OTHER CURVES THIS ONE IS NOT FROM A COHORT: the low-lean-mass side is a custom score mapping, not a validated mortality curve.
+    /// It reaches +5.5 years at the 60% lean-mass floor and remains capped below that point. It treats men and women alike, so interpret it cautiously.
     public static func leanMassEffect(_ percent: Double) -> Double {
         0.03529916197296018 * clamp(leanMassBreakEven - percent, 0, leanMassBreakEven - leanMassFloor)
     }
