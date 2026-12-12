@@ -374,8 +374,7 @@ public enum VitalityEngine {
         guard inputs.chronoAge > 0 else { return nil }
         let contribs = contributions(inputs)
         guard contribs.count >= minFactors else { return nil }
-        // Sum the nine displayed year contributions directly; each factor's displayed value therefore
-        // adds exactly to the resulting age.
+        // Sum the available factor year contributions, then apply the symmetric overall adjustment cap.
         let rawDeltaAge = contribs.reduce(0) { $0 + years(of: $1) } // +ve = ages you
         let deltaAge = clamp(rawDeltaAge, minAgeAdjustmentYears, maxAgeAdjustmentYears)
         let bodyAge = clamp(inputs.chronoAge + deltaAge, 0, maxBodyAge)
