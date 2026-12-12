@@ -14,6 +14,8 @@ public enum VitalityEngine {
     static let overlapShrink = 0.75
     /// Calculated age is floored at zero; Vitality maps Δage linearly around 50 (= "at your age").
     static let minBodyAge = 0.0, maxBodyAge = 90.0
+    /// The summed factor adjustment is limited symmetrically; chronological-age bounds still apply afterward.
+    public static let minAgeAdjustmentYears = -25.0, maxAgeAdjustmentYears = 25.0
     static let vitalityPerYear = 2.5   // each year younger than your age = +2.5 Vitality points
 
     /// The wearable inputs Vitality reads. All optional — the score uses whatever is present (≥ minFactors).
@@ -249,7 +251,7 @@ public enum VitalityEngine {
         case "rhr":
             return mappedYears(value, breakEven: neutral, low: 40, lowYears: -4, high: 80, highYears: 1.5)
         case "vo2max":
-            return mappedYears(value, breakEven: neutral, low: 15, lowYears: 10, high: 70, highYears: -4)
+            return mappedYears(value, breakEven: neutral, low: 15, lowYears: 9, high: 70, highYears: -9)
         case "sleep":
             return mappedYears(value, breakEven: neutral, low: 4, lowYears: 2.5, high: 9, highYears: -1.5)
         case "consistency":
@@ -262,7 +264,7 @@ public enum VitalityEngine {
             return mappedYears(value, breakEven: neutral, low: 0, lowYears: 1, high: 180, highYears: -2)
         case "strength":
             // Keep the existing no-strength positive-side score, while setting four hours/week to -2.
-            let zeroYears = 0.09 * overlapShrink / lnHazardPerYear
+            let zeroYears = 1.5
             if value <= neutral {
                 let t = neutral > 0 ? clamp(value / neutral, 0, 1) : 1
                 return zeroYears * (1 - t)
@@ -291,7 +293,7 @@ public enum VitalityEngine {
     /// overlap shrink. It treats men and women alike, as that bar appears to; women carry less lean mass on average, so for them it reads older. Replace it
     /// with a curve from body-composition and mortality studies when one is chosen.
     public static func leanMassEffect(_ percent: Double) -> Double {
-        0.0363 * clamp(leanMassBreakEven - percent, 0, leanMassBreakEven - leanMassFloor)
+        0.03529916197296018 * clamp(leanMassBreakEven - percent, 0, leanMassBreakEven - leanMassFloor)
     }
 
     /// The median VO₂ max (ml/kg/min) for an age and sex, the reference the cardio-fitness factor reads a wearer's figure against.
@@ -376,7 +378,8 @@ public enum VitalityEngine {
         guard contribs.count >= minFactors else { return nil }
         // Sum the nine displayed year contributions directly; each factor's displayed value therefore
         // adds exactly to the resulting age.
-        let deltaAge = contribs.reduce(0) { $0 + years(of: $1) } // +ve = ages you
+        let rawDeltaAge = contribs.reduce(0) { $0 + years(of: $1) } // +ve = ages you
+        let deltaAge = clamp(rawDeltaAge, minAgeAdjustmentYears, maxAgeAdjustmentYears)
         let bodyAge = clamp(inputs.chronoAge + deltaAge, 0, maxBodyAge)
         let delta = inputs.chronoAge - bodyAge              // +ve = younger than your age
         let vitality = clamp(50 + delta * vitalityPerYear, 0, 100)
