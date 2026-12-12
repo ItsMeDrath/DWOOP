@@ -21,7 +21,7 @@ Adjustment = clamp(raw adjustment, −25, +25)
 Body age = calendar age + adjustment
 ```
 
-The displayed contribution for each factor is the same value used in the raw sum; when the combined adjustment reaches the ±25-year cap, the displayed age uses the capped total. The new mappings do not use hazard-ratio conversion or overlap shrink; the previous positive-age mapping is retained below the lean-mass break-even and at zero strength activity. The result is allowed below 18 internally; every WHOOP Age display shows **<18** instead of the exact value.
+The displayed contribution for each factor is the same value used in the raw sum; when the combined adjustment reaches the ±25-year cap, the displayed age uses the capped total. The nine factor mappings use the endpoints in the table below. Strength now reaches +1.5 years at zero weekly strength activity, and low lean body mass reaches +5.5 years at or below 60%. The result is allowed below 18 internally; every WHOOP Age display shows **<18** instead of the exact value.
 
 ### The nine inputs
 
