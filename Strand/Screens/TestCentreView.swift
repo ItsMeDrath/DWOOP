@@ -32,7 +32,7 @@ struct TestCentreView: View {
     @State private var showInfo = false
 
     // #1853: skin-temp absolute backfill (on-demand, diagnostic-first). Runs the walker that fills
-    // `skinTempC` for nights outside the 21-night rescore window. In-progress flag + last result line.
+    // `skinTempC` for nights outside the 14-night rescore window. In-progress flag + last result line.
     @State private var skinTempBackfillRunning = false
     @State private var skinTempBackfillStatus: String?
 
@@ -357,14 +357,14 @@ struct TestCentreView: View {
                 Divider().overlay(StrandPalette.hairline)
 
                 // #1853: skin-temp absolute backfill (on-demand, diagnostic-first). Fills `skinTempC`
-                // for nights outside the 21-night rescore window that never got an absolute. Fill-only:
+                // for nights outside the 14-night rescore window that never got an absolute. Fill-only:
                 // it can only fill a NULL, never overwrite a measured value or touch the deviation.
                 NoopButton("Backfill skin-temp absolutes", systemImage: "thermometer.medium",
                            kind: .secondary) {
                     runSkinTempBackfill()
                 }
                 .disabled(skinTempBackfillRunning)
-                Text("Re-derives the absolute °C for nights the 21-night rescore window never reaches, using the same funnel as the scoring pass. Fill-only: it never overwrites a measured value. Watch the strap log for the result.")
+                Text("Re-derives the absolute °C for nights the 14-night rescore window never reaches, using the same funnel as the scoring pass. Fill-only: it never overwrites a measured value. Watch the strap log for the result.")
                     .font(StrandFont.caption).foregroundStyle(StrandPalette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
                 if let status = skinTempBackfillStatus {

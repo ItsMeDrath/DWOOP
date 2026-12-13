@@ -22,6 +22,12 @@ final class IntelligenceEngine: ObservableObject {
     /// is worth the few characters.
     static let minHrSamples = 200
 
+    /// How many days back `analyzeRecent` re-scores by default (was 21; 14 since the rescore-window change).
+    /// One constant on purpose: the WHOOP 4.0 skin-temperature anchor is learned over this same window, so the
+    /// Test Centre backfill walker must read it too, or its absolutes would sit on a different offset from the
+    /// scoring pass. `nonisolated` so the walker (an actor) can use it in a default argument.
+    nonisolated static let rescoreWindowDays = 14
+
     private let dayCycleCache = DayCycleIntelligenceIntegration.Cache()
     private let repo: Repository
     private let profile: ProfileStore
@@ -544,7 +550,7 @@ final class IntelligenceEngine: ObservableObject {
     /// (`fitnessAgeRows`) + date/window logic as the recompute pass, so it reads exactly what the readiness
     /// card shows. Light + works offline (stored data only). Returns true if a value was written. Mirrors
     /// the Android `recomputeFitnessAgeOnly`.
-    func recomputeFitnessAgeOnly(maxDays: Int = 21) async -> Bool {
+    func recomputeFitnessAgeOnly(maxDays: Int = IntelligenceEngine.rescoreWindowDays) async -> Bool {
         guard let store = await repo.storeHandle() else { return false }
         let computedId = deviceId + "-noop"
         let now = Int(Date().timeIntervalSince1970)
@@ -756,7 +762,7 @@ final class IntelligenceEngine: ObservableObject {
     /// Compute on-device scores for each of the last `maxDays` that actually has raw HR data.
     /// Personal baselines (HRV / resting HR) are folded from the imported history, so even the first
     /// live night can be scored against your norm.
-    func analyzeRecent(maxDays: Int = 21, force: Bool = true, skipIfUnchanged: Bool = false,
+    func analyzeRecent(maxDays: Int = IntelligenceEngine.rescoreWindowDays, force: Bool = true, skipIfUnchanged: Bool = false,
                        triggerLabel: String? = nil) async {
         // #899-A: a concurrent pass already holds the lock. A NON-forced idle tick is safe to drop (the
         // in-flight pass already covers the same window). But a FORCED call is a real update path (a
@@ -886,7 +892,7 @@ final class IntelligenceEngine: ObservableObject {
             if pendingForcedRescore {
                 pendingForcedRescore = false
                 // Carry THIS pass's window into the re-pass: a heal firing during a wide one-shot pass
-                // must re-score the same width, not the default 21 days (Kotlin re-passes with the same
+                // must re-score the same width, not the default window (14 days) (Kotlin re-passes with the same
                 // maxDays; keep the platforms in lockstep).
                 Task { await self.analyzeRecent(maxDays: maxDays, force: true) }
             }
@@ -1839,7 +1845,7 @@ final class IntelligenceEngine: ObservableObject {
                 }
                 out.append(scan)
             }
-            // #1005: prune the reuse cache to the current 21-day window (the oldest day ages out at
+            // #1005: prune the reuse cache to the current rescore window (the oldest day ages out at
             // midnight) and carry a one-line reuse diagnostic on the same channel as the skipped-day lines.
             let dayCacheWindow = Set((0..<maxDays).map {
                 AnalyticsEngine.dayString(nowLocalMidnight - $0 * 86_400, offsetSec: tzOffset) })

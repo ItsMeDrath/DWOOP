@@ -210,9 +210,9 @@ actor SkinTempBackfillWalker {
     /// until a page is empty or `maxPages` is reached. This is the single entry point the Test Centre
     /// action calls; it owns the anchor scan so the call site does not duplicate engine internals.
     ///
-    /// `maxDays` mirrors the scoring pass's window (default 21). `maxPages` caps the per-pass cost
+    /// `maxDays` mirrors the scoring pass's window (`IntelligenceEngine.rescoreWindowDays`, 14). `maxPages` caps the per-pass cost
     /// (default 10 pages × 50 nights = 500 nights, plenty for any install).
-    func runBackfill(maxDays: Int = 21, maxPages: Int = 10) async -> BackfillResult {
+    func runBackfill(maxDays: Int = IntelligenceEngine.rescoreWindowDays, maxPages: Int = 10) async -> BackfillResult {
         let tzOffset = TimeZone.current.secondsFromGMT()
         let now = Int(Date().timeIntervalSince1970)
         let nowLocalMidnight = Self.localMidnightUnix(
