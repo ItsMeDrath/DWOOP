@@ -147,3 +147,39 @@ extension WhoopStore {
         }
     }
 }
+
+// MARK: - Reclaiming space after a trim
+
+public struct StoreSpace: Sendable, Equatable {
+    public let path: String
+    public let fileBytes: Int
+    /// Bytes inside the file that deleted rows left behind and SQLite would reuse but not return to the OS.
+    public let freeBytes: Int
+}
+
+extension WhoopStore {
+    /// Size of the main database file and how much of it is reusable free pages.
+    public func storeSpace() async throws -> StoreSpace {
+        try syncRead { db -> StoreSpace in
+            let pageSize = try Int.fetchOne(db, sql: "PRAGMA page_size") ?? 4096
+            let pages = try Int.fetchOne(db, sql: "PRAGMA page_count") ?? 0
+            let free = try Int.fetchOne(db, sql: "PRAGMA freelist_count") ?? 0
+            let path = try String.fetchOne(db, sql: "SELECT file FROM pragma_database_list WHERE name = 'main'") ?? ""
+            return StoreSpace(path: path, fileBytes: pages * pageSize, freeBytes: free * pageSize)
+        }
+    }
+
+    /// Rebuild the file without its free pages (VACUUM), then fold the WAL back in. Needs roughly the file's size
+    /// in spare disk space while it runs, so the caller checks that first. Throws if another connection holds
+    /// the database; the caller just tries again later.
+    public func compact() async throws {
+        try compactImpl()
+    }
+
+    private func compactImpl() throws {
+        try dbWriter.writeWithoutTransaction { db in
+            try db.execute(sql: "VACUUM")
+            try db.execute(sql: "PRAGMA wal_checkpoint(TRUNCATE)")
+        }
+    }
+}

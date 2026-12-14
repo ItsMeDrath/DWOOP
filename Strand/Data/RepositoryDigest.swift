@@ -288,6 +288,28 @@ extension Repository {
         guard nowT - last > 3_600 else { return }
         defaults.set(nowT, forKey: Self.digestLastRunDefaultsKey)
         await sealDayDigests()
-        await trimSealedRawDays()
+        let trimmed = await trimSealedRawDays()
+        // Hand the freed pages back to the OS, but only when it is worth it and there is room to do it.
+        if Self.digestTrimEnabled { await compactIfWorthIt(afterTrim: trimmed > 0) }
+    }
+
+    /// VACUUM when at least 64 MB (and 15 %) of the file is reusable free space, and the disk has room for a
+    /// full copy. Runs at most once a day; a locked database or low disk just skips this round.
+    func compactIfWorthIt(afterTrim: Bool) async {
+        let defaults = UserDefaults.standard
+        let key = "digest.lastCompactAt"
+        let now = Date().timeIntervalSince1970
+        guard now - defaults.double(forKey: key) > 86_400,
+              let store = await ensureStore(),
+              let space = try? await store.storeSpace(), !space.path.isEmpty else { return }
+        let free = Double(space.freeBytes), size = Double(max(space.fileBytes, 1))
+        guard space.freeBytes >= 64 << 20, free / size >= 0.15 else { return }
+        let url = URL(fileURLWithPath: space.path)
+        let room = (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage ?? 0
+        guard room > Int64(space.fileBytes) * 12 / 10 + (200 << 20) else { return }
+        // Marked before the attempt so a failing VACUUM is not retried every hour.
+        defaults.set(now, forKey: key)
+        try? await store.compact()
     }
 }
