@@ -1175,6 +1175,22 @@ extension WhoopStore {
             try db.execute(sql: "UPDATE OR IGNORE workout SET sport = 'Running' WHERE lower(trim(sport)) IN ('treadmill run', 'treadmill')")
             try db.execute(sql: "UPDATE OR IGNORE workout SET sport = 'Walking' WHERE lower(trim(sport)) = 'treadmill walk'")
         }
+        // v50-day-digest: the compact permanent copy of one local day of the per-second streams (heart rate in
+        // 30 s slots with mean/min/max/count, and 1 to 5 minute curves for HRV, motion, skin temperature, sleep
+        // state and stress). Written when a day leaves the rescore window, read by the charts once the raw rows
+        // are gone. ADDITIVE: a new table only, no existing table or migration is touched, no score is derived
+        // from it, and a database without it behaves exactly as before. `payload` is a packed blob (see
+        // `DayDigestCodec`). `deviceId` makes `deleteAllData` clear it (DeviceRegistryStore.deviceScopedTables).
+        migrator.registerMigration("v50-day-digest") { db in
+            try db.create(table: "dayDigest") { t in
+                t.column("deviceId", .text).notNull()
+                t.column("day", .text).notNull()
+                t.column("kind", .text).notNull()
+                t.column("payload", .blob).notNull()
+                t.column("sealedAt", .integer).notNull()
+                t.primaryKey(["deviceId", "day", "kind"])
+            }
+        }
         return migrator
     }
 }

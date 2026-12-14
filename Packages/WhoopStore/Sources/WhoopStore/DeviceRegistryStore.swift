@@ -171,6 +171,9 @@ public struct DeviceRegistryStore: Sendable {
         // privacy defect this list exists to close, and one the deviceId-column guard test could not
         // catch for a child table keyed only by its parent.
         "liftExercise", "liftProgram", "liftProgramItem", "liftSession", "liftSet",
+        // v50-day-digest: the compact per-day copy of the raw streams is deviceId-keyed, so a "delete all of
+        // this device's data" must clear it too, or a day's heart-rate curve would outlive the delete.
+        "dayDigest",
     ]
 
     /// Permanently delete every recorded sample/derived row belonging to one device, across all
