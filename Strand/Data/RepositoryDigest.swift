@@ -10,7 +10,7 @@ import StrandAnalytics
 ///  - a day is SEALED (digest written) from offset 15 on, BEFORE anything is allowed to delete it;
 ///  - HR is kept as 30 s avg/min/max/count buckets, HRV as a 5 min curve, motion / skin temp / sleep state
 ///    as 1 min curves;
-///  - trimming raw rows is OFF unless `digest.trimEnabled` is set, and only touches days that are sealed.
+///  - trimming raw rows is ON by default (Data and integrations → Shrink old data) and only touches sealed days.
 /// Stored daily scores, sleep stages, steps totals and metricSeries are never touched here.
 extension Repository {
     nonisolated static let digestTrimDefaultsKey = "digest.trimEnabled"
@@ -254,7 +254,7 @@ extension Repository {
     // MARK: Trim (opt-in)
 
     nonisolated static var digestTrimEnabled: Bool {
-        UserDefaults.standard.bool(forKey: digestTrimDefaultsKey)   // absent = false
+        (UserDefaults.standard.object(forKey: digestTrimDefaultsKey) as? Bool) ?? true   // absent = on
     }
 
     /// Delete raw rows for SEALED days outside the 16-day window. No-op unless the owner turned it on.

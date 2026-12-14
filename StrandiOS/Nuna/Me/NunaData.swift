@@ -11,6 +11,7 @@ struct NunaDataHubView: View {
     @AppStorage(StravaExperiment.enabledKey) private var strava = false
     @AppStorage(HevyExperiment.enabledKey) private var hevy = false
     @AppStorage(EnvironmentExperiment.enabledKey) private var environment = false
+    @AppStorage(Repository.digestTrimDefaultsKey) private var trimOld = true
 
     /// An integration that can be connected, in the order it is listed within its group.
     private struct Integration: Identifiable {
@@ -51,6 +52,10 @@ struct NunaDataHubView: View {
                     NunaTileRow(icon: "square.and.arrow.up", title: "Backup and export",
                                 subtitle: FolderBackup.lastBackupMs > 0 ? LocalizedStringKey(String(localized: "Last backup \(Self.when(FolderBackup.lastBackupMs))")) : "Not backed up yet")
                 }.buttonStyle(.plain)
+            }
+            nunaRuledHeader("Storage")
+            NunaSettingsGroup("Old recordings") {
+                NunaSettingsSwitch("Shrink old data", subtitle: "Keeps the last 16 days of per-second recordings. Older days keep heart rate every 30 seconds plus their curves; scores, sleep and steps never change.", systemImage: "arrow.down.right.and.arrow.up.left", isOn: $trimOld)
             }
             nunaFootnote("Everything stays on this iPhone. Deleting an import never touches data recorded live from the strap.")
         }
