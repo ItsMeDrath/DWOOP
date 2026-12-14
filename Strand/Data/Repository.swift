@@ -1394,7 +1394,7 @@ final class Repository: ObservableObject {
 
     /// #856: the same dedup over an EXPLICIT id list, so a workout's zone minutes bin the rows its own
     /// recording strap banked rather than the day-level active ∪ canonical. Order is precedence.
-    func hrSamples(deviceIds: [String], from: Int, to: Int, limit: Int = 8000) async -> [HRSample] {
+    func hrSamplesRaw(deviceIds: [String], from: Int, to: Int, limit: Int = 8000) async -> [HRSample] {
         guard let store = await ensureStore(), !deviceIds.isEmpty else { return [] }
         guard deviceIds.count > 1 else {
             return (try? await store.hrSamples(deviceId: deviceIds[0], from: from, to: to,
@@ -1410,7 +1410,7 @@ final class Repository: ObservableObject {
         return byTs.values.sorted { $0.ts < $1.ts }
     }
 
-    func hrSamples(from: Int, to: Int, limit: Int = 8000) async -> [HRSample] {
+    func hrSamplesRaw(from: Int, to: Int, limit: Int = 8000) async -> [HRSample] {
         guard let store = await ensureStore() else { return [] }
         // UNION the active strap + canonical so the HR trend renders whether the landed day's raw sits under
         // the re-added strap (live) or the canonical history. Deduped by ts (active strap wins) so an overlap

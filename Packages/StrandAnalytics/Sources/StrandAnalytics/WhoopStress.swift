@@ -126,6 +126,11 @@ public enum WhoopStress {
         public let motion: Double
         /// Whether the HRV term went into the score.
         public let usedHRV: Bool
+
+        public init(ts: Int, level: Double?, meanHR: Double?, rmssd: Double?, kind: Kind, motion: Double, usedHRV: Bool) {
+            self.ts = ts; self.level = level; self.meanHR = meanHR; self.rmssd = rmssd
+            self.kind = kind; self.motion = motion; self.usedHRV = usedHRV
+        }
     }
 
     public struct Zones: Equatable, Sendable {
@@ -145,6 +150,11 @@ public enum WhoopStress {
         public let sleep: Zones
         /// The reading "right now": the mean of the last three scored epochs, or nil.
         public let current: Double?
+
+        public init(epochs: [Epoch], total: Zones, nonActivity: Zones, sleep: Zones, current: Double?) {
+            self.epochs = epochs; self.total = total; self.nonActivity = nonActivity
+            self.sleep = sleep; self.current = current
+        }
     }
 
     // MARK: - Analysis

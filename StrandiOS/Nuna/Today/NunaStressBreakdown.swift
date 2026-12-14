@@ -214,7 +214,7 @@ final class NunaStressHistory: ObservableObject {
                 if fingerprint.count == 0, entries[key] != nil { continue }
                 if let stored = entries[key], stored.samples == fingerprint.count { continue }
             var entry = Entry(empty: fingerprint.count)
-            if fingerprint.count > 0, let r = await StressEngine.shared.day(repo: repo, from: Int(day.timeIntervalSince1970), to: Int(end.timeIntervalSince1970)) {
+            if let r = await StressEngine.shared.day(repo: repo, from: Int(day.timeIntervalSince1970), to: Int(end.timeIntervalSince1970)) {
                 entry = Entry(r, samples: fingerprint.count)
             }
             entries[key] = entry

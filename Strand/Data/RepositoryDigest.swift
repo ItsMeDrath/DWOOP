@@ -1,5 +1,7 @@
 import Foundation
 import WhoopStore
+import WhoopProtocol
+import StrandAnalytics
 
 /// Day digests: a compact stand-in for per-second raw rows once a day is older than the rescore window.
 ///
@@ -127,6 +129,55 @@ extension Repository {
                               bucketSeconds: max(raw.isRaw ? 1 : raw.bucketSeconds, usedStep))
     }
 
+    /// Digest-aware raw HR. Raw wins; a window with NO raw rows that reaches before the raw cutoff gets one
+    /// synthetic sample per stored 30 s slot (bpm = the slot's mean). Zone-time code measures a sample's
+    /// duration as its gap to the next one, so a 30 s spacing reads as 30 s per slot, which keeps
+    /// zone minutes right for days whose per-second rows were trimmed.
+    func hrSamples(deviceIds: [String], from: Int, to: Int, limit: Int = 8000) async -> [HRSample] {
+        let raw = await hrSamplesRaw(deviceIds: deviceIds, from: from, to: to, limit: limit)
+        guard raw.isEmpty else { return raw }
+        return await digestHRSamples(deviceIds: deviceIds, from: from, to: to)
+    }
+
+    func hrSamples(from: Int, to: Int, limit: Int = 8000) async -> [HRSample] {
+        let raw = await hrSamplesRaw(from: from, to: to, limit: limit)
+        guard raw.isEmpty, from < Self.digestCutoff(), let store = await ensureStore() else { return raw }
+        return await digestHRSamples(deviceIds: rawPhysiologyReadIds(store: store), from: from, to: to)
+    }
+
+    private func digestHRSamples(deviceIds: [String], from: Int, to: Int) async -> [HRSample] {
+        let cutoff = Self.digestCutoff()
+        guard from < cutoff, to > from, !deviceIds.isEmpty, let store = await ensureStore() else { return [] }
+        var out: [HRSample] = []
+        let cal = Calendar.current
+        var day = cal.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(from)))
+        let last = min(to, cutoff + 86_400)
+        while Int(day.timeIntervalSince1970) < last {
+            if let data = try? await store.dayDigestPayload(deviceIds: deviceIds, day: Self.localDayKey(day),
+                                                            kind: DayDigestKind.hr),
+               let slots = DayDigestCodec.decodeHR(data) {
+                out += slots.filter { $0.ts >= from && $0.ts <= to }
+                    .map { HRSample(ts: $0.ts, bpm: Int($0.avg.rounded())) }
+            }
+            guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return out
+    }
+
+    /// A sealed day's stored stress reading, for a day whose raw HR is gone. Nil when none was stored.
+    func storedStressDay(from: Int, to: Int) async -> WhoopStress.Result? {
+        guard from < Self.digestCutoff(), let store = await ensureStore() else { return nil }
+        let ids = rawPhysiologyReadIds(store: store)
+        let key = Self.localDayKey(Date(timeIntervalSince1970: TimeInterval(from)))
+        guard let data = try? await store.dayDigestPayload(deviceIds: ids, day: key, kind: DayDigestKind.stress),
+              let r = StressDigestCodec.decode(data) else { return nil }
+        let eps = r.epochs.filter { $0.ts >= from && $0.ts <= to }
+        guard !eps.isEmpty else { return nil }
+        return WhoopStress.Result(epochs: eps, total: r.total, nonActivity: r.nonActivity,
+                                  sleep: r.sleep, current: r.current)
+    }
+
     // MARK: Sealing
 
     /// Write digests for days that have left the raw window and have none yet. Never deletes anything.
@@ -172,6 +223,14 @@ extension Repository {
                                                          step: s.bucketSeconds, points: pts),
                   DayDigestCodec.decodeSeries(data) != nil else { continue }
             do { try await store.upsertDayDigest(deviceId: owner, day: key, kind: kind, payload: data, sealedAt: now) }
+            catch { return false }
+        }
+        // Stress: its curve and zone totals cannot be rebuilt once the raw rows are gone, so a day is only
+        // sealed (and so trimmable) when this reading was stored, or the engine is ready and found nothing.
+        guard await StressEngine.shared.status(repo: self).isReady else { return false }
+        if let r = await StressEngine.shared.day(repo: self, from: start, to: end - 1) {
+            guard let data = StressDigestCodec.encode(r), StressDigestCodec.decode(data) != nil else { return false }
+            do { try await store.upsertDayDigest(deviceId: owner, day: key, kind: DayDigestKind.stress, payload: data, sealedAt: now) }
             catch { return false }
         }
         // HR, ids in precedence order (active strap first), per-slot first-wins.

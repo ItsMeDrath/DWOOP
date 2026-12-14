@@ -181,6 +181,8 @@ final class StressEngine {
     func day(repo: Repository, from: Int, to: Int) async -> WhoopStress.Result? {
         guard let cal = await calibration(repo: repo) else { return nil }
         guard let fp = await repo.hrFingerprint(from: from, to: to) else { return nil }
+        // Raw HR for an old day may be trimmed after sealing: serve the stored reading instead of nothing.
+        if fp.count == 0, let stored = await repo.storedStressDay(from: from, to: to) { return stored }
         // `to` is rounded to a 5-minute epoch: for today it is "now", and the data's own fingerprint already says whether anything arrived.
         let key = "\(from)-\(to / 300)-\(fp.count)-\(fp.maxTs)-\(cal.newestNight)"
         if let hit = dayMemo[key] { return hit }
