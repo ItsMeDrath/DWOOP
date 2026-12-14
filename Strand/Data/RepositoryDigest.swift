@@ -1,0 +1,234 @@
+import Foundation
+import WhoopStore
+
+/// Day digests: a compact stand-in for per-second raw rows once a day is older than the rescore window.
+///
+/// Policy (agreed with the owner):
+///  - raw rows are kept for 16 calendar days (today + the 15 before it);
+///  - a day is SEALED (digest written) from offset 15 on, BEFORE anything is allowed to delete it;
+///  - HR is kept as 30 s avg/min/max/count buckets, HRV as a 5 min curve, motion / skin temp / sleep state
+///    as 1 min curves;
+///  - trimming raw rows is OFF unless `digest.trimEnabled` is set, and only touches days that are sealed.
+/// Stored daily scores, sleep stages, steps totals and metricSeries are never touched here.
+extension Repository {
+    nonisolated static let digestTrimDefaultsKey = "digest.trimEnabled"
+    nonisolated static let digestLastRunDefaultsKey = "digest.lastRunAt"
+    /// Days older than today−15 are outside the raw window (16 days kept: offsets 0…15).
+    nonisolated static let digestRawOffsetDays = 15
+    nonisolated static let digestScanDays = 400
+    nonisolated static let digestMaxSealPerRun = 10
+    nonisolated static let digestMaxTrimPerRun = 5
+
+    // MARK: Geometry
+
+    /// Start of the oldest day whose raw rows are still guaranteed kept.
+    nonisolated static func digestCutoff(now: Date = Date()) -> Int {
+        let cal = Calendar.current
+        let d = cal.date(byAdding: .day, value: -digestRawOffsetDays, to: cal.startOfDay(for: now)) ?? now
+        return Int(d.timeIntervalSince1970)
+    }
+
+    nonisolated private static func dayBounds(offset: Int, now: Date = Date()) -> (key: String, start: Int, end: Int) {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        let s = cal.date(byAdding: .day, value: -offset, to: today) ?? today
+        let e = cal.date(byAdding: .day, value: 1, to: s) ?? s.addingTimeInterval(86_400)
+        return (localDayKey(s), Int(s.timeIntervalSince1970), Int(e.timeIntervalSince1970))
+    }
+
+    nonisolated private static func digestKind(for metric: TimelineMetric) -> String? {
+        switch metric {
+        case .hr: return DayDigestKind.hr
+        case .hrv: return DayDigestKind.hrv
+        case .motion: return DayDigestKind.motion
+        case .skinTemp: return DayDigestKind.skinTemp
+        case .bandSleepState: return DayDigestKind.sleepState
+        default: return nil
+        }
+    }
+
+    // MARK: Read fallbacks
+
+    /// Digest-aware HR buckets. Raw rows win per bucket; a window reaching before the raw cutoff is topped up
+    /// from the stored 30 s digest (regrouped to the requested width, never finer than 30 s).
+    func hrBuckets(deviceIds: [String], from: Int, to: Int, bucketSeconds: Int = 300) async -> [HRBucket] {
+        let raw = await hrBucketsRaw(deviceIds: deviceIds, from: from, to: to, bucketSeconds: bucketSeconds)
+        let cutoff = Self.digestCutoff()
+        guard from < cutoff, to > from, !deviceIds.isEmpty, let store = await ensureStore() else { return raw }
+        let step = WhoopStore.digestHRStepSeconds
+        let width = max(step, ((bucketSeconds + step - 1) / step) * step)
+        var byTs: [Int: HRBucket] = [:]
+        for b in raw { byTs[b.ts] = b }
+        let cal = Calendar.current
+        var day = cal.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(from)))
+        let last = min(to, cutoff + 86_400)
+        while Int(day.timeIntervalSince1970) < last {
+            let key = Self.localDayKey(day)
+            if let data = try? await store.dayDigestPayload(deviceIds: deviceIds, day: key, kind: DayDigestKind.hr),
+               let slots = DayDigestCodec.decodeHR(data) {
+                let inRange = slots.filter { $0.ts >= from && $0.ts <= to }
+                let grouped = width == step ? inRange : DayDigestCodec.regroupHR(inRange, width: width)
+                for s in grouped where byTs[s.ts] == nil {
+                    byTs[s.ts] = HRBucket(ts: s.ts, bpm: s.avg, minBpm: Double(s.minBpm), maxBpm: Double(s.maxBpm))
+                }
+            }
+            guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return byTs.values.sorted { $0.ts < $1.ts }
+    }
+
+    /// Digest-aware timeline. Raw points win; days before the cutoff that no longer have raw rows are filled
+    /// from the stored curve. Only the default source (the user's own straps) has digests.
+    func timelineSeries(metric: TimelineMetric, from: Int, to: Int,
+                        targetPoints: Int = 600, source: String? = nil) async -> TimelineSeries {
+        let raw = await timelineSeriesRaw(metric: metric, from: from, to: to,
+                                          targetPoints: targetPoints, source: source)
+        let cutoff = Self.digestCutoff()
+        guard source == nil, from < cutoff, to > from,
+              let kind = Self.digestKind(for: metric),
+              let store = await ensureStore() else { return raw }
+        let ids = rawPhysiologyReadIds(store: store)
+        guard !ids.isEmpty else { return raw }
+
+        let wanted = Self.timelineBucketSeconds(spanSeconds: to - from, targetPoints: targetPoints)
+        let firstRaw = raw.points.first.map { Int($0.date.timeIntervalSince1970) }
+        let limit = min(to, firstRaw ?? Int.max, cutoff + 86_400)
+
+        var pts: [TrendPoint] = []
+        var usedStep = 0
+        let cal = Calendar.current
+        var day = cal.startOfDay(for: Date(timeIntervalSince1970: TimeInterval(from)))
+        while Int(day.timeIntervalSince1970) < limit {
+            let key = Self.localDayKey(day)
+            if let data = try? await store.dayDigestPayload(deviceIds: ids, day: key, kind: kind) {
+                if kind == DayDigestKind.hr, let slots = DayDigestCodec.decodeHR(data) {
+                    let step = WhoopStore.digestHRStepSeconds
+                    let width = max(step, ((wanted + step - 1) / step) * step)
+                    let sel = slots.filter { $0.ts >= from && $0.ts < limit }
+                    let g = width == step ? sel : DayDigestCodec.regroupHR(sel, width: width)
+                    pts += g.map { TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.avg) }
+                    usedStep = max(usedStep, width)
+                } else if let (step, series) = DayDigestCodec.decodeSeries(data) {
+                    let width = max(step, ((wanted + step - 1) / step) * step)
+                    let sel = series.filter { $0.ts >= from && $0.ts < limit }
+                    let g = width == step ? sel
+                        : DayDigestCodec.regroupSeries(sel, width: width, keepLast: metric == .bandSleepState)
+                    pts += g.map { TrendPoint(date: Date(timeIntervalSince1970: TimeInterval($0.ts)), value: $0.value) }
+                    usedStep = max(usedStep, width)
+                }
+            }
+            guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        guard !pts.isEmpty else { return raw }
+        let merged = (pts + raw.points).sorted { $0.date < $1.date }
+        return TimelineSeries(points: merged, isRaw: false,
+                              bucketSeconds: max(raw.isRaw ? 1 : raw.bucketSeconds, usedStep))
+    }
+
+    // MARK: Sealing
+
+    /// Write digests for days that have left the raw window and have none yet. Never deletes anything.
+    /// The `hr30` row is written LAST: its presence is what marks a day sealed (and trimmable).
+    @discardableResult
+    func sealDayDigests(maxDays: Int = Repository.digestMaxSealPerRun) async -> Int {
+        guard let store = await ensureStore() else { return 0 }
+        let ids = rawPhysiologyReadIds(store: store)
+        guard !ids.isEmpty else { return 0 }
+        let oldest = Self.dayBounds(offset: Self.digestScanDays)
+        let newest = Self.dayBounds(offset: Self.digestRawOffsetDays)
+        let sealed = (try? await store.sealedDigestDays(deviceIds: ids, kind: DayDigestKind.hr,
+                                                        from: oldest.key, to: newest.key)) ?? []
+        var done = 0
+        // Newest first: recent days are the ones the user actually opens.
+        for offset in Self.digestRawOffsetDays...Self.digestScanDays {
+            if done >= maxDays || Task.isCancelled { break }
+            let d = Self.dayBounds(offset: offset)
+            if sealed.contains(d.key) { continue }
+            guard let fp = await hrFingerprint(from: d.start, to: d.end - 1), fp.count > 0 else { continue }
+            if await sealOne(store: store, ids: ids, key: d.key, start: d.start, end: d.end) { done += 1 }
+        }
+        return done
+    }
+
+    private func sealOne(store: WhoopStore, ids: [String], key: String, start: Int, end: Int) async -> Bool {
+        let now = Int(Date().timeIntervalSince1970)
+        let owner = deviceId
+        // Curves first. Skipped when empty; a failed write aborts the day so hr30 is never written.
+        let curves: [(TimelineMetric, String, Int)] = [
+            (.hrv, DayDigestKind.hrv, 288),                 // 86 400 / 288 = 300 s
+            (.motion, DayDigestKind.motion, 1_440),         // 60 s
+            (.skinTemp, DayDigestKind.skinTemp, 1_440),
+            (.bandSleepState, DayDigestKind.sleepState, 1_440),
+        ]
+        for (metric, kind, target) in curves {
+            let s = await timelineSeriesRaw(metric: metric, from: start, to: end, targetPoints: target)
+            guard !s.points.isEmpty, s.bucketSeconds > 1 else { continue }
+            let pts = s.points.map {
+                DayDigestCodec.SeriesPoint(ts: Int($0.date.timeIntervalSince1970), value: $0.value)
+            }
+            guard let data = DayDigestCodec.encodeSeries(dayStart: start, dayEnd: end,
+                                                         step: s.bucketSeconds, points: pts),
+                  DayDigestCodec.decodeSeries(data) != nil else { continue }
+            do { try await store.upsertDayDigest(deviceId: owner, day: key, kind: kind, payload: data, sealedAt: now) }
+            catch { return false }
+        }
+        // HR, ids in precedence order (active strap first), per-slot first-wins.
+        var byTs: [Int: DayDigestCodec.HRSlot] = [:]
+        for id in ids {
+            let slots = (try? await store.hrSlots(deviceId: id, from: start, to: end - 1,
+                                                  bucketSeconds: WhoopStore.digestHRStepSeconds)) ?? []
+            for s in slots where byTs[s.ts] == nil { byTs[s.ts] = s }
+        }
+        let slots = byTs.values.sorted { $0.ts < $1.ts }
+        guard !slots.isEmpty,
+              let data = DayDigestCodec.encodeHR(dayStart: start, dayEnd: end,
+                                                 step: WhoopStore.digestHRStepSeconds, slots: slots),
+              let back = DayDigestCodec.decodeHR(data), back.count == slots.count else { return false }
+        do { try await store.upsertDayDigest(deviceId: owner, day: key, kind: DayDigestKind.hr,
+                                             payload: data, sealedAt: now) }
+        catch { return false }
+        return true
+    }
+
+    // MARK: Trim (opt-in)
+
+    nonisolated static var digestTrimEnabled: Bool {
+        UserDefaults.standard.bool(forKey: digestTrimDefaultsKey)   // absent = false
+    }
+
+    /// Delete raw rows for SEALED days outside the 16-day window. No-op unless the owner turned it on.
+    @discardableResult
+    func trimSealedRawDays(maxDays: Int = Repository.digestMaxTrimPerRun) async -> Int {
+        guard Self.digestTrimEnabled, let store = await ensureStore() else { return 0 }
+        let ids = rawPhysiologyReadIds(store: store)
+        guard !ids.isEmpty else { return 0 }
+        let firstTrim = Self.digestRawOffsetDays + 1                 // offset ≥ 16
+        let oldest = Self.dayBounds(offset: Self.digestScanDays)
+        let newest = Self.dayBounds(offset: firstTrim)
+        let sealed = (try? await store.sealedDigestDays(deviceIds: ids, kind: DayDigestKind.hr,
+                                                        from: oldest.key, to: newest.key)) ?? []
+        var trimmed = 0
+        for offset in firstTrim...Self.digestScanDays {
+            if trimmed >= maxDays || Task.isCancelled { break }
+            let d = Self.dayBounds(offset: offset)
+            guard sealed.contains(d.key) else { continue }
+            if let n = try? await store.trimSealedDay(deviceIds: ids, day: d.key, from: d.start, to: d.end - 1), n > 0 {
+                trimmed += 1
+            }
+        }
+        return trimmed
+    }
+
+    /// Seal, then (if enabled) trim. Throttled to once an hour; safe to call from the idle tick.
+    func runDigestMaintenance() async {
+        let defaults = UserDefaults.standard
+        let last = defaults.double(forKey: Self.digestLastRunDefaultsKey)
+        let nowT = Date().timeIntervalSince1970
+        guard nowT - last > 3_600 else { return }
+        defaults.set(nowT, forKey: Self.digestLastRunDefaultsKey)
+        await sealDayDigests()
+        await trimSealedRawDays()
+    }
+}

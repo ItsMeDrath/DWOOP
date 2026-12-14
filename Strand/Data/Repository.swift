@@ -457,7 +457,7 @@ final class Repository: ObservableObject {
     /// the final fallback. Archived devices intentionally remain: archive means "stop connecting, keep
     /// data", and historical timelines must not orphan their retained samples. The active id remains first
     /// even for a non-WHOOP provider, preserving the pre-multi-strap cross-provider path.
-    private func rawPhysiologyReadIds(store: WhoopStore) -> [String] {
+    func rawPhysiologyReadIds(store: WhoopStore) -> [String] {
         let paired = (try? DeviceRegistryStore(dbQueue: store.registryWriter).all()) ?? []
         let registeredWhoops = paired.filter {
             $0.brand.caseInsensitiveCompare("WHOOP") == .orderedSame
@@ -967,7 +967,7 @@ final class Repository: ObservableObject {
     /// In-flight open, so concurrent first-callers share ONE open instead of each opening their own.
     private var storeOpenTask: Task<WhoopStore?, Never>?
 
-    private func ensureStore() async -> WhoopStore? {
+    func ensureStore() async -> WhoopStore? {
         if let store { return store }
         // SINGLE-FLIGHT (measured 2026-07-01 on a 5M-row DB): several screens ask for the store at once
         // on launch (RootView refresh, AppModel init, exploreSeries). ensureStore is async and `store`
@@ -1479,7 +1479,7 @@ final class Repository: ObservableObject {
     /// Aggregated in SQL so a full day never loads the raw ~1 Hz rows.
     /// #856: the same union, over an EXPLICIT id list. Lets a workout read its own recording strap
     /// instead of the day-level active ∪ canonical. Order is precedence: earlier ids win per bucket.
-    func hrBuckets(deviceIds: [String], from: Int, to: Int, bucketSeconds: Int = 300) async -> [HRBucket] {
+    func hrBucketsRaw(deviceIds: [String], from: Int, to: Int, bucketSeconds: Int = 300) async -> [HRBucket] {
         guard let store = await ensureStore(), !deviceIds.isEmpty else { return [] }
         guard deviceIds.count > 1 else {
             return (try? await store.hrBuckets(deviceId: deviceIds[0], from: from, to: to,
@@ -2238,8 +2238,8 @@ final class Repository: ObservableObject {
     /// , at day scale `hrBuckets` averages PPG into its buckets, and zoomed-in `hrSamples` returns the raw
     /// PPG-derived seconds; neither is empty for a PPG-only night. Other metrics read their raw sample
     /// tables (low frequency, no 86k risk) and bin to the same bucket grid when zoomed out.
-    func timelineSeries(metric: TimelineMetric, from: Int, to: Int,
-                        targetPoints: Int = 600, source: String? = nil) async -> TimelineSeries {
+    func timelineSeriesRaw(metric: TimelineMetric, from: Int, to: Int,
+                           targetPoints: Int = 600, source: String? = nil) async -> TimelineSeries {
         guard to > from, let store = await ensureStore() else { return .empty }
         // Default (no explicit source) → the complete worn WHOOP timeline: active, every registered prior
         // strap, then canonical history. An explicit per-source page still reads that source verbatim.

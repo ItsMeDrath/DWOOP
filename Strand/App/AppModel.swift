@@ -546,6 +546,9 @@ final class AppModel: ObservableObject {
                 // v5: recompute the skin-temp suite snapshots (cycle phase + body clock) from the
                 // freshly-scored history so the Health hub cards read a ready result.
                 await self.refreshV5Signals()
+                // Day digests: seal days that left the 16-day raw window (never deletes); trimming sealed
+                // days only runs when `digest.trimEnabled` is on (default OFF). Throttled to hourly inside.
+                await self.repo.runDigestMaintenance()
                 // #836 battery: 30-min BACKSTOP cadence (twin of Android ANALYZE_INTERVAL_MS). The
                 // `force: false` gate above can't skip while the strap streams live HR — the fingerprint
                 // advances every second — so this re-scored the whole 21-day window every 15 min even though
