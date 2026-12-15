@@ -2,6 +2,7 @@ import Foundation
 import WhoopStore
 import WhoopProtocol
 import StrandAnalytics
+import StrandDesign
 
 /// Day digests: a compact stand-in for per-second raw rows once a day is older than the rescore window.
 ///
