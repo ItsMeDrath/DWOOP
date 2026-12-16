@@ -578,7 +578,7 @@ struct NunaLiveCameraButton: View {
             ZStack {
                 Circle().trim(from: 0, to: 0.82).stroke(NunaPalette.textPrimary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                Image("LiveCameraIcon").resizable().scaledToFit().frame(width: 19, height: 19)
+                Image("LiveCameraIcon").resizable().scaledToFit().frame(width: 22, height: 32)
             }
             .frame(width: 40, height: 40)
             .foregroundStyle(NunaPalette.textPrimary)
