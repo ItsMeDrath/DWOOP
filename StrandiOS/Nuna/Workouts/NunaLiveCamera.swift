@@ -70,6 +70,9 @@ private struct NunaLiveCameraOverlay: View {
     var body: some View {
         ZStack {
             VStack(spacing: 8) {
+                WhoopWordmark()
+                    .frame(width: 78, height: 14)
+                    .padding(.bottom, 2)
                 tile(label: "Activity strain") {
                     ZStack {
                         Circle().stroke(.white.opacity(0.25), lineWidth: 4)
@@ -572,15 +575,12 @@ struct NunaLiveCameraButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 4) {
-                ZStack {
-                    Circle().trim(from: 0, to: 0.82).stroke(NunaPalette.textPrimary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                    Image(systemName: "camera.fill").font(.system(size: 15, weight: .semibold))
-                }
-                .frame(width: 40, height: 40)
-                Text("LIVE").font(.nuna(size: 11, weight: .heavy)).tracking(nunaTrackingLabel)
+            ZStack {
+                Circle().trim(from: 0, to: 0.82).stroke(NunaPalette.textPrimary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: "camera.fill").font(.system(size: 15, weight: .semibold))
             }
+            .frame(width: 40, height: 40)
             .foregroundStyle(NunaPalette.textPrimary)
             .frame(minWidth: NoopButtonMetrics.minHitTarget)
         }
