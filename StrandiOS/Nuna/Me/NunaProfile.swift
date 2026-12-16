@@ -496,8 +496,11 @@ struct NunaProfileView: View {
     }
 
     private var achievements: some View {
+        // The exact same Sleep Score source NunaAchievementsView builds its list from (never the imported WHOOP sleep_performance):
+        // a badge count must agree wherever it is shown.
+        let sleepScores = sleepModel.loaded ? sleepModel.scoresByDay() : NunaSleepModel.cachedSleepScores()
         let list = NunaAchievementCatalog.build(days: allDays, workouts: workouts, consistency: repo.importedSleep.compactMapValues(\.consistencyPct),
-                                                  performance: repo.importedSleep.compactMapValues(\.performancePct),
+                                                  performance: sleepScores,
                                                   healthspanAgeOffset: NunaAchievementCatalog.healthspanAgeOffset(age: profile.age, bodyAge: whoopAge))
         // The earned ones first, then the nearest to a first level, so the row opens on what is going on.
         let shown = list.sorted { ($0.level > 0 ? 1000 + $0.count : $0.count) > ($1.level > 0 ? 1000 + $1.count : $1.count) }.prefix(6)
@@ -517,7 +520,7 @@ struct NunaProfileView: View {
                 HStack(alignment: .top, spacing: 14) {
                     ForEach(Array(shown)) { a in
                         VStack(spacing: 8) {
-                            NunaAchievementBadge(shape: a.shape, icon: a.icon, level: a.level, picture: a.picture, tier: a.tier)
+                            NunaAchievementBadge(shape: a.shape, icon: a.icon, level: a.level, picture: a.picture, tier: a.tier, levelText: a.levelText)
                             Text(a.title).font(.nuna(size: 13.5, weight: .regular)).foregroundStyle(NunaPalette.textPrimary).textCase(nil).lineLimit(1)
                         }.frame(width: 104)
                     }

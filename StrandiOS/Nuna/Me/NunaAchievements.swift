@@ -70,9 +70,12 @@ enum NunaAchievementCatalog {
         let sleepDays = Array(Set(sorted.map(\.day)).union(performance.keys)).sorted()
         func perfOpt(_ day: String) -> Double? { performance[day] }
         let strainAllOut = 20.0 / 21 * 100
+        // A day counts as green the way its own ring reads: by the Recovery percentage rounded to a whole number, same as everywhere else it is
+        // shown. A raw 66.6% reads "67%" on screen and must count here too, so the comparison is never on the unrounded value.
+        func isGreen(_ r: Double?) -> Bool { r.map { Int($0.rounded()) >= 67 } ?? false }
         // Seven green days in a row, counted once each: every time a run of green days reaches another seven.
         var greenWeeks = 0, run = 0
-        for d in sorted { if (d.recovery ?? 0) >= 67 { run += 1; if run % 7 == 0 { greenWeeks += 1 } } else { run = 0 } }
+        for d in sorted { if isGreen(d.recovery) { run += 1; if run % 7 == 0 { greenWeeks += 1 } } else { run = 0 } }
         // Zombie Sleeper: sleep performance under 30% three days in a row, counted each time a run reaches another three.
         var zombies = 0; var zRun = 0
         // Hibernation Hero: a night of 12 hours or more.
@@ -102,8 +105,8 @@ enum NunaAchievementCatalog {
         // Green At Last: a green Recovery (67%+) after 14 or more days out of the green; days with no Recovery are skipped.
         var backInGreen = 0, outOfGreen = 0
         for d in sorted {
-            guard let r = d.recovery else { continue }
-            if r >= 67 { if outOfGreen >= 14 { backInGreen += 1 }; outOfGreen = 0 } else { outOfGreen += 1 }
+            guard d.recovery != nil else { continue }
+            if isGreen(d.recovery) { if outOfGreen >= 14 { backInGreen += 1 }; outOfGreen = 0 } else { outOfGreen += 1 }
         }
         // Monster Mash: one single workout of 10+ Strain on Halloween (October 31), counted once per year.
         let halloweens = Set(workouts.compactMap { w -> Int? in
@@ -124,11 +127,11 @@ enum NunaAchievementCatalog {
             .init(id: "strainSeeker", title: "Strain Seeker", group: .strain, shape: .diamond, icon: "dumbbell.fill", count: sorted.filter { ($0.strain ?? 0) >= 15.0 / 21 * 100 }.count, picture: "ach-strain-seeker", perLevel: 1),
             .init(id: "sleepSpecialist", title: "Sleep Specialist", group: .sleep, shape: .hexagon, icon: "moon.fill", count: sleepDays.filter { (perfOpt($0) ?? 0) >= 85 }.count, picture: "ach-sleep-specialist", perLevel: 1),
             .init(id: "pillowPerfect", title: "Pillow Perfect", group: .sleep, shape: .hexagon, icon: "bed.double.fill", count: pillows, picture: "ach-pillow-perfect", perLevel: 1),
-            .init(id: "greenMonster", title: "Green Monster", group: .recovery, shape: .shield, icon: "leaf.fill", count: sorted.filter { ($0.recovery ?? 0) >= 67 }.count, picture: "ach-green-monster", perLevel: 1),
+            .init(id: "greenMonster", title: "Green Monster", group: .recovery, shape: .shield, icon: "leaf.fill", count: sorted.filter { isGreen($0.recovery) }.count, picture: "ach-green-monster", perLevel: 1),
             .init(id: "ninetyNineClub", title: "99% Club", group: .recovery, shape: .shield, icon: "percent", count: sorted.filter { ($0.recovery ?? 0) >= 98.5 }.count, picture: "ach-ninety-nine-club", perLevel: 1),
             .init(id: "greenAtLast", title: "Green At Last", group: .recovery, shape: .shield, icon: "leaf.fill", count: backInGreen, picture: "ach-green-at-last", perLevel: 1),
             .init(id: "greenWeek", title: "Green Week", group: .recovery, shape: .shield, icon: "calendar", count: greenWeeks, picture: "ach-green-week", perLevel: 1),
-            .init(id: "peakDay", title: "Peak Day", group: .recovery, shape: .shield, icon: "bolt.fill", count: sorted.filter { ($0.recovery ?? 0) >= 90 && (perfOpt($0.day) ?? 0) >= 99.5 }.count, picture: "ach-peak-day", perLevel: 1),
+            .init(id: "peakDay", title: "Peak Day", group: .recovery, shape: .shield, icon: "bolt.fill", count: sorted.filter { $0.recovery.map { Int($0.rounded()) >= 90 } == true && (perfOpt($0.day) ?? 0) >= 99.5 }.count, picture: "ach-peak-day", perLevel: 1),
             .init(id: "steadyStepper", title: "Steady Stepper", group: .strain, shape: .diamond, icon: "shoeprints.fill", count: sorted.filter { ($0.steps ?? 0) >= 10_000 }.count, picture: "ach-steady-stepper"),
             .init(id: "allOut", title: "All Out Day", group: .strain, shape: .diamond, icon: "flame.fill", count: sorted.filter { ($0.strain ?? 0) >= strainAllOut }.count, picture: "ach-all-out-day", perLevel: 1),
             .init(id: "jack", title: "Jack of All Trades", group: .other, shape: .diamond, icon: "square.grid.2x2.fill", count: kinds, picture: "ach-jack-of-all-trades"),
