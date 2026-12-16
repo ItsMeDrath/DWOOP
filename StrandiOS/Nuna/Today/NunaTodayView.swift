@@ -270,11 +270,7 @@ struct NunaTodayView: View {
         if showQuick, let anchor {
             GeometryReader { geo in
                 let r = geo[anchor]
-                let rows = max(quickActions.count, 1)
-                // Between the top of the wordmark and the plus, the rows are as tall as they can be (not past their full height, not under 40 pt).
-                let fitting = (r.minY - 12 - Self.quickTopLimit - 2 * NunaQuickMenu.verticalPadding) / CGFloat(rows)
-                let rowH = min(NunaQuickMenu.fullRowHeight, max(fitting, NunaQuickMenu.minRowHeight))
-                let h = NunaQuickMenu.height(rows, rowHeight: rowH)
+                let h = NunaQuickMenu.height(max(quickActions.count, 1))
                 // The menu never rises past the top of the WHOOP wordmark: with no room for it between there and the plus, it opens downward.
                 let above = r.minY - 12 - h >= Self.quickTopLimit
                 let cx = min(r.maxX, geo.size.width - 12) - NunaQuickMenu.width / 2
@@ -284,7 +280,7 @@ struct NunaTodayView: View {
                     NunaQuickMenu(actions: quickActions, onPick: { a in
                         setQuick(false)
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { pendingQuick = a }
-                    }, rowHeight: rowH)
+                    })
                     .position(x: cx, y: cy)
                     .transition(.scale(scale: 0.92, anchor: above ? .bottomTrailing : .topTrailing).combined(with: .opacity))
                     NunaQuickPlus(open: true) { setQuick(false) }.position(x: r.midX, y: r.midY)
@@ -330,7 +326,7 @@ struct NunaTodayView: View {
         }
         .overlayPreferenceValue(NunaQuickAnchorKey.self) { anchor in quickOverlay(anchor) }
         .background(NunaBackdrop())
-        .background(NunaQuickRunner(action: $pendingQuick, onAddActivity: { showManual = true }))
+        .background(NunaQuickRunner(action: $pendingQuick))
         .nunaTodayDestinations()
         .nunaWorkoutDestinations()
         .sheet(isPresented: $showBreath) {

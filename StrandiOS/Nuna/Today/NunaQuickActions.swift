@@ -6,7 +6,6 @@ import StrandDesign
 /// comma-separated list of ids in `nuna.quickActions`.
 struct NunaQuickAction: Identifiable, Hashable {
     enum Kind: Hashable {
-        case addActivity
         case route(NavRouter.Destination)
         case breathing
         case today(NunaTodayRoute)
@@ -27,11 +26,10 @@ enum NunaQuickActions {
     static let storageKey = "nuna.quickActions"
     /// Five shortcuts at most: the menu behind the "+" is a short list, not a screen.
     static let maxCount = 5
-    static let defaultIDs = ["journal", "gym", "add", "start", "breathing"]
+    static let defaultIDs = ["journal", "gym", "start", "breathing"]
 
     static let all: [NunaQuickAction] = [
         // Log
-        .init(id: "add", title: "Add activity", icon: "plus", group: "Log", kind: .addActivity),
         .init(id: "journal", title: "Journal", icon: NunaIcons.journal, group: "Log", kind: .route(.journal)),
         .init(id: "mood", title: "Mood", icon: "face.smiling", group: "Log", kind: .today(.mood)),
         .init(id: "weight", title: "Weight", icon: NunaIcons.weight, group: "Log", kind: .today(.weight)),

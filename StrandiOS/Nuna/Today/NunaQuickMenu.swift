@@ -32,14 +32,12 @@ struct NunaQuickAnchorKey: PreferenceKey {
 struct NunaQuickMenu: View {
     let actions: [NunaQuickAction]
     let onPick: (NunaQuickAction) -> Void
-    /// How tall each row is: the full height when there is room, less when the menu has to fit under the top of the PHMN wordmark.
-    var rowHeight: CGFloat = NunaQuickMenu.fullRowHeight
 
     static let width: CGFloat = 260
-    static let fullRowHeight: CGFloat = 54
-    static let minRowHeight: CGFloat = 40
+    /// One height whichever way the menu opens: it is never squeezed to fit above the plus.
+    static let rowHeight: CGFloat = 54
     static let verticalPadding: CGFloat = 8
-    static func height(_ rows: Int, rowHeight: CGFloat = fullRowHeight) -> CGFloat { CGFloat(rows) * rowHeight + 2 * verticalPadding }
+    static func height(_ rows: Int) -> CGFloat { CGFloat(rows) * rowHeight + 2 * verticalPadding }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -52,7 +50,7 @@ struct NunaQuickMenu: View {
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(NunaPalette.textPrimary)
-                    .padding(.horizontal, 22).frame(height: rowHeight).contentShape(Rectangle())
+                    .padding(.horizontal, 22).frame(height: Self.rowHeight).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -70,7 +68,6 @@ struct NunaQuickMenu: View {
 /// with the menu that offered it.
 struct NunaQuickRunner: View {
     @Binding var action: NunaQuickAction?
-    let onAddActivity: () -> Void
 
     @EnvironmentObject private var router: NavRouter
     @Environment(\.nunaPushToday) private var pushToday
@@ -113,7 +110,6 @@ struct NunaQuickRunner: View {
 
     private func run(_ a: NunaQuickAction) {
         switch a.kind {
-        case .addActivity: onAddActivity()
         case .route(let d):
             switch d {
             case .journal: pushToday(.journal)
