@@ -35,7 +35,7 @@ struct NunaQuickMenu: View {
 
     static let width: CGFloat = 260
     /// One height whichever way the menu opens: it is never squeezed to fit above the plus.
-    static let rowHeight: CGFloat = 54
+    static let rowHeight: CGFloat = 40
     static let verticalPadding: CGFloat = 8
     static func height(_ rows: Int) -> CGFloat { CGFloat(rows) * rowHeight + 2 * verticalPadding }
 
