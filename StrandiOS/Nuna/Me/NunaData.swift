@@ -52,10 +52,8 @@ struct NunaDataHubView: View {
                     NunaTileRow(icon: "square.and.arrow.up", title: "Backup and export",
                                 subtitle: FolderBackup.lastBackupMs > 0 ? LocalizedStringKey(String(localized: "Last backup \(Self.when(FolderBackup.lastBackupMs))")) : "Not backed up yet")
                 }.buttonStyle(.plain)
-            }
-            nunaRuledHeader("Storage")
-            NunaSettingsGroup("Old recordings") {
-                NunaSettingsSwitch("Shrink old data", subtitle: "Keeps the last 16 days of per-second recordings. Older days keep heart rate every 30 seconds plus their curves; scores, sleep and steps never change.", systemImage: "arrow.down.right.and.arrow.up.left", isOn: $trimOld)
+                NunaTileRow(icon: "arrow.down.right.and.arrow.up.left", title: "Shrink old data",
+                            subtitle: "Keeps 16 days in full detail", isOn: $trimOld)
             }
             nunaFootnote("Everything stays on this iPhone. Deleting an import never touches data recorded live from the strap.")
         }
@@ -110,12 +108,13 @@ struct NunaDataHubView: View {
     }
 }
 
-/// A full-width tile for one place to go: a quiet icon, the name in capitals and, when it is connected, a green tick.
+/// A full-width tile for one place to go or one switch: a quiet icon, the name in capitals and, when it is connected, a green tick.
 struct NunaTileRow: View {
     let icon: String
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
     var connected = false
+    var isOn: Binding<Bool>?
 
     var body: some View {
         HStack(spacing: 14) {
@@ -127,7 +126,9 @@ struct NunaTileRow: View {
                 }
             }
             Spacer(minLength: 8)
-            if connected {
+            if let isOn {
+                Toggle(title, isOn: isOn).labelsHidden().tint(NunaPalette.charge)
+            } else if connected {
                 Image(systemName: "checkmark").font(.nuna(size: 11, weight: .heavy)).foregroundStyle(NunaPalette.charge)
                     .frame(width: 24, height: 24).background(NunaPalette.charge.opacity(0.18), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
             } else if subtitle != nil {
