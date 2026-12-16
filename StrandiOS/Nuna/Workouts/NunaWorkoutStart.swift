@@ -1526,6 +1526,7 @@ struct NunaLiveWorkoutView: View {
                 .frame(maxWidth: .infinity, minHeight: max(height - NunaSpacing.section * 2, 0), alignment: .center)
             }
         }
+        .overlay(alignment: .topLeading) { NunaLiveCameraButton { showCamera = true } }
         .overlay(alignment: .topTrailing) {
             Button { hideBpm.toggle() } label: {
                 Image(systemName: hideBpm ? "eye" : "eye.slash")

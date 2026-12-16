@@ -18,6 +18,43 @@ private enum LiveCameraCanvas {
     static let scale: CGFloat = 3
 }
 
+/// The dark ring behind the dial: it swells out of the disc and fades, once per heartbeat. The preview and the saved frames read the same clock.
+final class NunaLiveCameraBeat {
+    struct Ring { let radius: CGFloat; let opacity: Double }
+
+    /// The dial's centre on the overlay canvas, and the disc the ring grows from.
+    static let centre = CGPoint(x: 180, y: 514)
+    private static let discRadius: CGFloat = 59
+    private static let growth: CGFloat = 48
+
+    private let lock = NSLock()
+    private var bpm: Int?
+    private var phase = 0.0
+    private var at = CACurrentMediaTime()
+
+    /// A new rate carries on from where the current beat is, so the ring never jumps.
+    func set(bpm new: Int?) {
+        lock.lock(); defer { lock.unlock() }
+        advance()
+        bpm = new
+    }
+
+    /// nil when there is no heart rate to beat to.
+    func ring() -> Ring? {
+        lock.lock(); defer { lock.unlock() }
+        advance()
+        guard let bpm, bpm > 0 else { return nil }
+        let eased = 1 - (1 - phase) * (1 - phase)
+        return Ring(radius: Self.discRadius + Self.growth * CGFloat(eased), opacity: 0.55 * (1 - phase))
+    }
+
+    private func advance() {
+        let now = CACurrentMediaTime()
+        if let bpm { phase = (phase + (now - at) * Double(bpm) / 60).truncatingRemainder(dividingBy: 1) }
+        at = now
+    }
+}
+
 /// What the overlay shows at one moment.
 struct NunaLiveCameraReading: Equatable {
     var bpm: Int?
@@ -55,13 +92,14 @@ private struct NunaLiveCameraOverlay: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
 
             trace
-                .frame(height: 44)
+                .frame(height: 56)
                 .padding(.bottom, 26)
                 .frame(maxHeight: .infinity, alignment: .bottom)
 
             ZStack {
-                Circle().fill(.black.opacity(0.22)).frame(width: 184, height: 184)
-                Circle().fill(.black.opacity(0.72)).frame(width: 118, height: 118)
+                // Holds the dial's place; the beating ring is drawn underneath (see `NunaLiveCameraBeat`).
+                Color.clear.frame(width: 184, height: 184)
+                Circle().fill(.black.opacity(0.82)).frame(width: 118, height: 118)
                 VStack(spacing: 0) {
                     Image(systemName: "heart.fill").font(.system(size: 15)).foregroundStyle(.white)
                     number(reading.hideBpm ? "•••" : (reading.bpm.map(String.init) ?? "–"), size: 46)
@@ -87,7 +125,7 @@ private struct NunaLiveCameraOverlay: View {
     private func tile<Content: View>(label: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(spacing: 8) { content(); cap(label) }
             .frame(width: 88, height: 108)
-            .background(.black.opacity(0.5), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     /// The last few minutes of heart rate, scaled to its own range. Hidden together with the number.
@@ -102,7 +140,7 @@ private struct NunaLiveCameraOverlay: View {
                                     y: size.height - 2 - (size.height - 4) * CGFloat(v - low) / span)
                 if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
             }
-            context.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            context.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
         }
     }
 }
@@ -118,6 +156,7 @@ final class NunaLiveCameraEngine: NSObject, ObservableObject, AVCaptureVideoData
     @Published var message: String?
 
     let session = AVCaptureSession()
+    let beat = NunaLiveCameraBeat()
     private let queue = DispatchQueue(label: "nuna.live.camera")
     private let videoOutput = AVCaptureVideoDataOutput()
     private let audioOutput = AVCaptureAudioDataOutput()
@@ -247,6 +286,7 @@ final class NunaLiveCameraEngine: NSObject, ObservableObject, AVCaptureVideoData
         }
         guard wantsPhoto || recording, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         var frame = CIImage(cvPixelBuffer: pixels)
+        if let ring = beat.ring() { frame = draw(ring, over: frame) }
         if let overlay {
             let fit = CGAffineTransform(scaleX: frame.extent.width / overlay.extent.width, y: frame.extent.height / overlay.extent.height)
             frame = overlay.transformed(by: fit).composited(over: frame)
@@ -265,6 +305,21 @@ final class NunaLiveCameraEngine: NSObject, ObservableObject, AVCaptureVideoData
         guard let out else { return }
         context.render(frame, to: out)
         adaptor?.append(out, withPresentationTime: time)
+    }
+
+    private func draw(_ ring: NunaLiveCameraBeat.Ring, over frame: CIImage) -> CIImage {
+        let scale = frame.extent.width / LiveCameraCanvas.size.width
+        // Core Image counts from the bottom left.
+        let centre = CIVector(x: NunaLiveCameraBeat.centre.x * scale,
+                              y: (LiveCameraCanvas.size.height - NunaLiveCameraBeat.centre.y) * scale)
+        guard let circle = CIFilter(name: "CIRadialGradient", parameters: [
+            "inputCenter": centre,
+            "inputRadius0": ring.radius * scale - 1.5,
+            "inputRadius1": ring.radius * scale,
+            "inputColor0": CIColor(red: 0, green: 0, blue: 0, alpha: ring.opacity),
+            "inputColor1": CIColor(red: 0, green: 0, blue: 0, alpha: 0)
+        ])?.outputImage else { return frame }
+        return circle.composited(over: frame).cropped(to: frame.extent)
     }
 
     private func beginWriting(size: CGSize, at time: CMTime) {
@@ -377,6 +432,7 @@ struct NunaLiveCameraView: View {
                     let width = min(geo.size.width, geo.size.height * 9 / 16)
                     ZStack {
                         if camera.status == .ready { NunaCameraPreview(session: camera.session) }
+                        beatingRing.scaleEffect(width / LiveCameraCanvas.size.width)
                         NunaLiveCameraOverlay(reading: reading).scaleEffect(width / LiveCameraCanvas.size.width)
                         if camera.status == .denied || camera.status == .unavailable { unavailableNote }
                     }
@@ -410,12 +466,24 @@ struct NunaLiveCameraView: View {
         }
     }
 
+    private var beatingRing: some View {
+        TimelineView(.animation) { _ in
+            let ring = camera.beat.ring()
+            Circle().fill(.black.opacity(ring?.opacity ?? 0))
+                .frame(width: (ring?.radius ?? 0) * 2, height: (ring?.radius ?? 0) * 2)
+                .position(NunaLiveCameraBeat.centre)
+        }
+        .frame(width: LiveCameraCanvas.size.width, height: LiveCameraCanvas.size.height)
+        .allowsHitTesting(false)
+    }
+
     /// Reads the running session. After it ends the last reading stays on screen.
     private func refresh() {
         guard let w = model.activeWorkout else { return }
         reading = NunaLiveCameraReading(bpm: model.bpm, hideBpm: hideBpm, strain: w.liveStrain,
                                         calories: NunaLiveMetrics.kcal(w, model: model),
                                         trace: w.samples.suffix(180).map { Int($0.bpm) })
+        camera.beat.set(bpm: hideBpm ? nil : model.bpm)
     }
 
     @MainActor private func render() {
