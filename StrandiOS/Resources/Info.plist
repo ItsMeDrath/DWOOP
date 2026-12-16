@@ -50,7 +50,7 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>WHOOP connects directly to your WHOOP strap over Bluetooth to read heart rate, R-R intervals, battery, and sensor data locally on your iPhone. Nothing leaves your device.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>WHOOP uses the camera to photograph a meal so WHOOP can estimate its calories. The photo is used only for that and is sent only to the AI provider you chose when you ask WHOOP to estimate the meal.</string>
+	<string>WHOOP uses the camera for the live workout camera, and to photograph a meal so WHOOP can estimate its calories. The photo is used only for that and is sent only to the AI provider you chose when you ask WHOOP to estimate the meal.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>WHOOP reads your own Apple Health data on-device to compute recovery, strain, and sleep. Nothing leaves your device.</string>
 	<key>NSHealthUpdateUsageDescription</key>
@@ -58,9 +58,11 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>WHOOP records your route during an outdoor workout to show distance, pace, and a map, and keeps recording while the screen is off. The route stays on your device. Only if you turn on Weather and air, your place rounded to about a kilometre is sent to OpenWeather and IQAir to get the weather and air quality. Nothing else leaves it.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>WHOOP uses the microphone to let you ask the coach a question by voice. The audio is transcribed on-device and never leaves your iPhone.</string>
+	<string>WHOOP uses the microphone to record sound in live workout videos, and to let you ask the coach a question by voice. Voice questions are transcribed on-device and the audio never leaves your iPhone.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>WHOOP reads your iPhone's step count for a walking or running workout to show steps in the activity summary. It stays on your device. Nothing leaves it.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>WHOOP saves the photos and videos you take with the live workout camera to your library.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>WHOOP transcribes your question on-device so you can ask the coach out loud instead of typing. Audio never leaves your iPhone.</string>
 	<key>NSSupportsLiveActivities</key>

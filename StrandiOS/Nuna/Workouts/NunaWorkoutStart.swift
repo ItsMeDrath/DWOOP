@@ -1246,6 +1246,7 @@ struct NunaLiveWorkoutView: View {
     @State private var distanceHit = false
     @State private var lastBuzz = Date.distantPast
     @State private var selectedTab = LiveTab.effort
+    @State private var showCamera = false
     /// Whether iOS lets this app run Live Activities; read once and on change, not on every redraw of the live screen.
     @State private var liveActivitiesOn = true
     @State private var sessionSteps: Int?
@@ -1478,6 +1479,7 @@ struct NunaLiveWorkoutView: View {
             .background(NunaPalette.canvas)
             .overlay(alignment: .top) { NunaDivider() }
         }
+        .fullScreenCover(isPresented: $showCamera) { NunaLiveCameraView(hideBpm: hideBpm).environmentObject(model) }
         .onChange(of: Int(elapsed)) { _, _ in checkGoal(elapsed: elapsed, zone: zone, distance: gps.distanceM) }
         .task(id: stepWindow(w, now: now)) {
             let window = stepWindow(w, now: now)
@@ -1619,6 +1621,8 @@ struct NunaLiveWorkoutView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(hideBpm ? "Show bpm" : "Hide bpm"))
+            } else {
+                NunaLiveCameraButton { showCamera = true }
             }
         }
         .animation(reduceMotion ? nil : StrandMotion.gentle, value: fraction)
