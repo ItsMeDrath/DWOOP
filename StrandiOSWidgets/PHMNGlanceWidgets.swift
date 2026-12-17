@@ -220,7 +220,7 @@ private struct DualRing: View {
             // The outer ring is Strain, the inner ring Recovery, the same order as the app's day rings.
             GlanceRing(fraction: d.strainFraction, color: d.strainColor, gradient: d.strainGradient, target: d.strainTarget, width: line) { Color.clear }.frame(width: size - line, height: size - line)
             GlanceRing(fraction: d.recoveryFraction, color: d.recoveryColor, width: line) { Color.clear }.frame(width: size * 0.77 - line, height: size * 0.77 - line)
-            PHMNButterflyShape().fill(Glance.ink).frame(width: size * 0.18, height: size * 0.18)
+            Image("WhoopWMark").resizable().scaledToFit().frame(width: size * 0.2, height: size * 0.2)
         }
         .frame(width: size, height: size)
     }
