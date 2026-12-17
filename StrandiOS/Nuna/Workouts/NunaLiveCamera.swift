@@ -23,7 +23,7 @@ final class NunaLiveCameraBeat {
     struct Ring { let radius: CGFloat; let opacity: Double }
 
     /// The dial's centre on the overlay canvas, and the disc the ring grows from.
-    static let centre = CGPoint(x: 180, y: 514)
+    static let centre = CGPoint(x: 180, y: 482)
     private static let discRadius: CGFloat = 59
     private static let growth: CGFloat = 48
 
@@ -109,7 +109,7 @@ private struct NunaLiveCameraOverlay: View {
                     cap("bpm")
                 }
             }
-            .padding(.bottom, 34)
+            .padding(.bottom, 66)
             .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .frame(width: LiveCameraCanvas.size.width, height: LiveCameraCanvas.size.height)
