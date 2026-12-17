@@ -576,9 +576,10 @@ struct NunaLiveCameraButton: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle().trim(from: 0, to: 0.82).stroke(NunaPalette.textPrimary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Image("LiveCameraIcon").resizable().scaledToFit().frame(width: 40, height: 40)
+                // The artwork carries its own broken ring; this size puts it at 42.5 pt across, centred in the button.
+                Image("LiveCameraIcon").resizable()
+                    .frame(width: 66.5, height: 96.4)
+                    .offset(x: -1.4, y: 8.3)
             }
             .frame(width: 40, height: 40)
             .foregroundStyle(NunaPalette.textPrimary)
