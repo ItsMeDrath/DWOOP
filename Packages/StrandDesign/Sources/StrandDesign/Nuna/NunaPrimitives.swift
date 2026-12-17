@@ -516,7 +516,7 @@ public struct NunaTabBar: View {
                 .buttonStyle(.plain).accessibilityLabel(Text(verbatim: trailing.title))
             }
         }
-        .padding(.horizontal, 14).padding(.bottom, 6)
+        .padding(.horizontal, 14).padding(.bottom, -2)
         .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
@@ -547,7 +547,8 @@ public struct NunaTabBar: View {
             }
         }
         .padding(.horizontal, 14)
-        .padding(.bottom, 0)
+        // Sits 8 pt into the home-indicator area.
+        .padding(.bottom, -8)
     }
 
     /// The round AI button's face: the bar's own surface with a navy-to-blue glow centred on the mark, brightest right behind it and fading
