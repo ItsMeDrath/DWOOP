@@ -148,6 +148,8 @@ struct NunaWorkoutHRArea: View {
     /// The distance between the grid lines and the colour of the curve; the heart rate's own by default (a session's HRV uses a finer step).
     var step: Double = 25
     var tint: Color = NunaWorkoutLogZones.hrBlue
+    /// Written after the figure when a finger reads the curve.
+    var unit = "bpm"
     /// The room either side of the dashed marks: the scale at the left, the minutes around the session at both.
     private static let inset: CGFloat = 28
 
@@ -254,6 +256,15 @@ struct NunaWorkoutHRArea: View {
                 }
             }
             .frame(height: plotHeight)
+            .overlay {
+                NunaHoldReadout { size in
+                    let width = size.width - 2 * Self.inset
+                    return pts.map { b in
+                        (CGPoint(x: Self.inset + width * CGFloat(Double(b.ts - start) / span), y: size.height * CGFloat(1 - (b.bpm - lo) / (hi - lo))),
+                         "\(Int(b.bpm.rounded())) \(unit) · \(NunaWorkoutFormat.clock(b.ts))")
+                    }
+                }
+            }
             // The two times, each centred under its mark.
             GeometryReader { geo in
                 let left = Self.inset, right = geo.size.width - Self.inset
@@ -267,6 +278,39 @@ struct NunaWorkoutHRArea: View {
         .padding(.horizontal, -NunaSpacing.screenH)
         .accessibilityHidden(true)
         .animation(.easeInOut(duration: 0.2), value: highlightZone)
+    }
+}
+
+// MARK: - Reading a chart with a finger
+
+/// Hold one finger on a chart and slide to read it: a rule and a dot on the nearest reading, its figure and time above. The short hold
+/// leaves an ordinary swipe to scroll the page.
+struct NunaHoldReadout: View {
+    /// Every reading as a point in a plot of the given size, with what to write for it.
+    let marks: (CGSize) -> [(at: CGPoint, label: String)]
+    @GestureState private var touchX: CGFloat? = nil
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                Color.clear.contentShape(Rectangle())
+                    .gesture(LongPressGesture(minimumDuration: 0.2).sequenced(before: DragGesture(minimumDistance: 0))
+                        .updating($touchX) { value, x, _ in if case .second(true, let drag?) = value { x = drag.location.x } })
+                if let touchX, let mark = marks(geo.size).min(by: { abs($0.at.x - touchX) < abs($1.at.x - touchX) }) {
+                    Group {
+                        Rectangle().fill(NunaPalette.textPrimary.opacity(0.6)).frame(width: 1, height: geo.size.height)
+                            .position(x: mark.at.x, y: geo.size.height / 2)
+                        Circle().fill(NunaPalette.textPrimary).frame(width: 9, height: 9).position(mark.at)
+                        Text(verbatim: mark.label).font(.nuna(size: 13, weight: .heavy, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
+                            .fixedSize().padding(.horizontal, 10).frame(height: 26)
+                            .background(NunaPalette.card.opacity(0.95), in: Capsule())
+                            .overlay(Capsule().strokeBorder(NunaPalette.hairline, lineWidth: 1))
+                            .position(x: min(max(mark.at.x, 64), geo.size.width - 64), y: -8)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+        }
     }
 }
 

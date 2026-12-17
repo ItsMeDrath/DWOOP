@@ -140,17 +140,17 @@ struct NunaBreathReportView: View {
     /// readings is left out, and when both are, one line says so.
     @ViewBuilder private var charts: some View {
         let both = hr.count >= 3 && hrv.count >= 3
-        if hr.count >= 3 { chart(nil, points: hr, tint: NunaWorkoutLogZones.hrBlue, step: 25) }
-        if hrv.count >= 3 { chart(both ? "HRV (RMSSD)" : nil, points: hrv, tint: NunaPalette.restLight, step: 20) }
+        if hr.count >= 3 { chart(nil, points: hr, tint: NunaWorkoutLogZones.hrBlue, step: 25, unit: "bpm") }
+        if hrv.count >= 3 { chart(both ? "HRV (RMSSD)" : nil, points: hrv, tint: NunaPalette.restLight, step: 20, unit: "ms") }
         if !hasCurves {
             Text("Not enough readings from the strap in this session.").font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
         }
     }
 
-    private func chart(_ title: LocalizedStringKey?, points: [HRBucket], tint: Color, step: Double) -> some View {
+    private func chart(_ title: LocalizedStringKey?, points: [HRBucket], tint: Color, step: Double, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if let title { NunaLogSectionTitle(title: title) }
-            NunaWorkoutHRArea(buckets: points, start: record.startTs, end: max(end, record.startTs + 1), step: step, tint: tint)
+            NunaWorkoutHRArea(buckets: points, start: record.startTs, end: max(end, record.startTs + 1), step: step, tint: tint, unit: unit)
         }
     }
 

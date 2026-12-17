@@ -31,6 +31,8 @@ struct NunaNightLineChart: View {
     var washes: [(from: Date, to: Date)] = []
     var washColor: Color = NunaPalette.rest
     var average: Double?
+    /// Written after the figure when a finger reads the line.
+    var unit = ""
 
     private var segments: [[(date: Date, value: Double)]] {
         var out: [[(date: Date, value: Double)]] = []
@@ -104,6 +106,17 @@ struct NunaNightLineChart: View {
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .frame(height: height)
+        .overlay {
+            // The axes are hidden, so the plot fills the frame and the two domains map straight onto it.
+            NunaHoldReadout { size in
+                let time = max(end.timeIntervalSince(start), 1), values = domain, range = max(values.upperBound - values.lowerBound, 0.0001)
+                return points.filter { $0.date >= start && $0.date <= end }.map { p in
+                    (CGPoint(x: size.width * CGFloat(p.date.timeIntervalSince(start) / time), y: size.height * CGFloat(1 - (p.value - values.lowerBound) / range)),
+                     String(format: "%.\(decimals)f", locale: AppLanguage.activeLocale, p.value) + (unit.isEmpty ? "" : " " + unit)
+                        + " · " + NunaWorkoutFormat.clock(Int(p.date.timeIntervalSince1970)))
+                }
+            }
+        }
         .accessibilityHidden(true)
     }
 }
@@ -502,7 +515,8 @@ struct NunaSleepStageSection: View {
                     NunaNightLineChart(start: windowStart, end: windowEnd, points: pts,
                                        color: selected == nil ? (isNight ? Self.calmBlue : m.color) : NunaPalette.textMuted.opacity(0.7), decimals: m.decimals,
                                        height: 124, gap: m.id == "hr" ? 600 : 1800, lineWidth: m.id == "hr" ? (isNight ? 1.2 : 1.6) : 2,
-                                       washes: washes, washColor: selected.map { isNight ? cardColor($0) : $0.nunaColor } ?? (isNight ? Self.calmBlue : m.color))
+                                       washes: washes, washColor: selected.map { isNight ? cardColor($0) : $0.nunaColor } ?? (isNight ? Self.calmBlue : m.color),
+                                       unit: m.id == "hr" ? "bpm" : "")
                         .padding(.horizontal, 10)
                     NunaHourAxis(start: windowStart, end: windowEnd).padding(.horizontal, 10)
                 }
