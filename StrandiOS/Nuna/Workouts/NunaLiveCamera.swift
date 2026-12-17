@@ -326,14 +326,14 @@ final class NunaLiveCameraEngine: NSObject, ObservableObject, AVCaptureVideoData
     }
 
     private func beginWriting(size: CGSize, at time: CMTime) {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("live-\\(UUID().uuidString).mov")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("live-\(UUID().uuidString).mov")
         guard let new = try? AVAssetWriter(outputURL: url, fileType: .mov) else { return }
         let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height)
         ])
         video.expectsMediaDataInRealTime = true
         adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelBufferPixelFormatType_32BGRA,
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: Int(size.width), kCVPixelBufferHeightKey as String: Int(size.height)
         ])
         new.add(video)
@@ -415,9 +415,9 @@ private struct NunaCameraPreview: UIViewRepresentable {
 
 struct NunaLiveCameraView: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\\.dismiss) private var dismiss
-    @Environment(\\.scenePhase) private var scenePhase
-    @Environment(\\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @StateObject private var camera = NunaLiveCameraEngine()
     @State private var reading = NunaLiveCameraReading()
     @State private var videoMode = false
@@ -490,7 +490,7 @@ struct NunaLiveCameraView: View {
     }
 
     @MainActor private func render() {
-        let renderer = ImageRenderer(content: NunaLiveCameraOverlay(reading: reading).environment(\\.colorScheme, .dark))
+        let renderer = ImageRenderer(content: NunaLiveCameraOverlay(reading: reading).environment(\.colorScheme, .dark))
         renderer.scale = LiveCameraCanvas.scale
         renderer.isOpaque = false
         if let image = renderer.cgImage { camera.setOverlay(image) }
@@ -578,7 +578,6 @@ struct NunaLiveCameraButton: View {
             ZStack {
                 Circle().trim(from: 0, to: 0.82).stroke(NunaPalette.textPrimary, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                // Match the asset's ring diameter to the surrounding broken ring.
                 Image("LiveCameraIcon").resizable().scaledToFit().frame(width: 40, height: 40)
             }
             .frame(width: 40, height: 40)
