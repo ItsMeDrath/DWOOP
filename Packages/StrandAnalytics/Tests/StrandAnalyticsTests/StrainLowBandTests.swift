@@ -115,10 +115,10 @@ final class StrainLowBandTests: XCTestCase {
     }
 
     func testOnlyLiftingSportsQualify() {
-        XCTAssertEqual(StrainScorer.strengthWorkoutMultiplier(for: "Strength Training"), 1.30)
-        XCTAssertEqual(StrainScorer.strengthWorkoutMultiplier(for: "powerlifting"), 1.30)
-        XCTAssertEqual(StrainScorer.strengthWorkoutMultiplier(for: "Weightlifting"), 1.30)
-        XCTAssertEqual(StrainScorer.strengthWorkoutMultiplier(for: " Bodybuilding "), 1.30)
+        XCTAssertEqual(StrainScorer.strengthWorkoutMultiplier(for: "Strength Training"), 1.50)
+        XCTAssertEqual(StrainScorer.strengthWorkoutMultiplier(for: "powerlifting"), 1.50)
+        XCTAssertEqual(StrainScorer.strengthWorkoutMultiplier(for: "Weightlifting"), 1.50)
+        XCTAssertEqual(StrainScorer.strengthWorkoutMultiplier(for: " Bodybuilding "), 1.50)
         XCTAssertEqual(StrainScorer.strengthWorkoutMultiplier(for: "Running"), 1.0)
         XCTAssertEqual(StrainScorer.strengthWorkoutMultiplier(for: "Yoga"), 1.0)
     }

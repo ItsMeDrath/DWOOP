@@ -142,7 +142,7 @@ public enum StrainScorer {
     /// TRIMP accumulation method.
     public enum Method: Sendable, Hashable { case edwards, banister }
 
-    public static let strengthWorkoutTRIMPMultiplier: Double = 1.30
+    public static let strengthWorkoutTRIMPMultiplier: Double = 1.50
 
     /// Lowercased sport names that get `strengthWorkoutTRIMPMultiplier`.
     static let strengthWorkoutSports: Set<String> = [

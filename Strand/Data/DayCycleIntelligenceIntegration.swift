@@ -206,7 +206,9 @@ import WhoopStore
             let effectiveMaxHR = maxHROverride ?? (profile.age > 0 ? StrainScorer.tanakaHRmax(age: profile.age) : nil)
             if let strain = StrainScorer.strain(cycleHR, maxHR: effectiveMaxHR,
                                                 restingHR: restingHR, method: effortMethod,
-                                                sex: profile.sex) { strains[day] = strain }
+                                                sex: profile.sex,
+                                                strengthWorkoutIntervals: StrainScorer.strengthIntervals(in: workouts)
+                                                ) { strains[day] = strain }
             if !cycleHR.isEmpty {
                 calories[day] = Calories.estimateDayCalories(
                     cycleHR, profile: profile, hrmax: effectiveMaxHR, restingHR: restingHR)
@@ -331,5 +333,16 @@ import WhoopStore
             steps: steps, activeKcalEst: calories, spo2Red: daily.spo2Red,
             spo2Ir: daily.spo2Ir, avgSdnn: daily.avgSdnn,
             skinTempC: daily.skinTempC, sleepHrOnly: daily.sleepHrOnly)
+    }
+}
+
+extension StrainScorer {
+    /// The time spans of manually logged strength sessions, so every Day Strain calculation weights them the same way.
+    static func strengthIntervals(in workouts: [WorkoutRow]) -> [WorkoutInterval] {
+        workouts.compactMap { row in
+            guard row.source == "manual",
+                  strengthWorkoutMultiplier(for: WorkoutSource.canonicalSport(row.sport)) > 1.0 else { return nil }
+            return WorkoutInterval(startTs: row.startTs, endTs: row.endTs + 1)
+        }
     }
 }

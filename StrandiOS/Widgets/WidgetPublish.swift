@@ -355,12 +355,18 @@ extension WidgetSnapshot {
         let maxHR = model.profile.age > 0
             ? StrainScorer.tanakaHRmax(age: Double(model.profile.age)) : nil
         let restingHR = model.repo.today?.restingHr.map(Double.init) ?? StrainScorer.defaultRestingHR
+        var strength = StrainScorer.strengthIntervals(in: await model.repo.workoutRows(days: 3))
+        // The session still running is not saved yet, so add its span here.
+        if let w = model.activeWorkout, StrainScorer.strengthWorkoutMultiplier(for: w.sport) > 1.0 {
+            strength.append(.init(startTs: Int(w.start.timeIntervalSince1970), endTs: end + 1))
+        }
         return StrainScorer.strain(
             samples,
             maxHR: maxHR,
             restingHR: restingHR,
             method: PuffinExperiment.effortMethod,
-            sex: model.profile.sex
+            sex: model.profile.sex,
+            strengthWorkoutIntervals: strength
         )
     }
 

@@ -5172,8 +5172,10 @@ struct TodayView: View {
                                                limit: 200_000)
             let maxHR = profile.age > 0 ? StrainScorer.tanakaHRmax(age: Double(profile.age)) : nil
             let restHR = displayDay?.restingHr.map(Double.init) ?? StrainScorer.defaultRestingHR
+            let strength = StrainScorer.strengthIntervals(in: await repo.workoutRows(days: 3))
             liveStrainLocal = StrainScorer.strain(todayHr, maxHR: maxHR, restingHR: restHR,
-                                        method: PuffinExperiment.effortMethod, sex: profile.sex)
+                                        method: PuffinExperiment.effortMethod, sex: profile.sex,
+                                        strengthWorkoutIntervals: strength)
         } else {
             liveStrainLocal = nil
         }

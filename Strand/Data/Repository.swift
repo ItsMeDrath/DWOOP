@@ -3144,7 +3144,8 @@ final class Repository: ObservableObject {
                     // only the resulting Sendable String crosses into the task.
                     let hrIds = Self.workoutHrDeviceIds(source: rows[idx].source, activeStrapId: deviceId,
                                                         importedIds: importedReadIds)
-                    group.addTask { [hrIds] in
+                    let strength = StrainScorer.strengthIntervals(in: [rows[idx]])
+                    group.addTask { [hrIds, strength] in
                         // #836: aggregate in SQLite over the WHOLE window instead of reducing up to 8000
                         // materialised rows. The old read capped at 8000, so a workout longer than ~2h13m
                         // at 1 Hz reported the mean of its FIRST 8000 samples as the session average — wrong
@@ -3169,7 +3170,8 @@ final class Repository: ObservableObject {
                                                                       from: startTs, to: endTs,
                                                                       limit: 8000)) ?? []
                             strain = StrainScorer.strain(samples, maxHR: p.hrMax, restingHR: fillRestingHR,
-                                                method: PuffinExperiment.effortMethod, sex: p.sex)
+                                                method: PuffinExperiment.effortMethod, sex: p.sex,
+                                                strengthWorkoutIntervals: strength)
                         } else {
                             strain = nil
                         }

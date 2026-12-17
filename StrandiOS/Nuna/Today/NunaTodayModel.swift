@@ -557,7 +557,8 @@ final class NunaTodayModel: ObservableObject {
             let hr = await hrTask.value
             let maxHR = profile.age > 0 ? StrainScorer.tanakaHRmax(age: Double(profile.age)) : nil
             let restHR = row?.restingHr.map(Double.init) ?? StrainScorer.defaultRestingHR
-            live = StrainScorer.strain(hr, maxHR: maxHR, restingHR: restHR, method: PuffinExperiment.effortMethod, sex: profile.sex)
+            live = StrainScorer.strain(hr, maxHR: maxHR, restingHR: restHR, method: PuffinExperiment.effortMethod, sex: profile.sex,
+                                       strengthWorkoutIntervals: StrainScorer.strengthIntervals(in: await workoutsTask.value))
         } else {
             live = nil
         }

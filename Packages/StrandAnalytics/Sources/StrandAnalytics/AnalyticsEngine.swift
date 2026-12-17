@@ -339,7 +339,7 @@ public enum AnalyticsEngine {
                                   // pre-midnight night span the calendar day omits.
                                   dayHr: [HRSample]? = nil,
                                   // Manually logged Strength Training / Powerlifting / Weightlifting / Bodybuilding spans. Only their
-                                  // overlapping samples receive the Banister 1.30 TRIMP multiplier.
+                                  // overlapping samples receive the Banister 1.50 TRIMP multiplier.
                                   strengthWorkoutIntervals: [StrainScorer.WorkoutInterval] = [],
                                   daySteps: [StepSample]? = nil,
                                   dayGravity: [GravitySample]? = nil,

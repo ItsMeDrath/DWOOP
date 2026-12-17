@@ -272,7 +272,7 @@ struct WorkoutsView: View {
                     let previousWasStrength = replacing.map {
                         StrainScorer.strengthWorkoutMultiplier(for: WorkoutSource.canonicalSport($0.sport)) > 1.0
                     } ?? false
-                    // Re-score both directions: adding/changing TO strength applies 1.30×, while
+                    // Re-score both directions: adding/changing TO strength applies 1.50×, while
                     // changing a previously weighted strength workout to another sport removes it.
                     if PuffinExperiment.effortMethod == .banister && (currentIsStrength || previousWasStrength) {
                         let samples = await repo.hrSamples(from: row.startTs, to: row.endTs, limit: 20_000)
