@@ -231,6 +231,7 @@ private struct PHMNRingsWidgetView: View {
                      color: strainColor, gradient: strainGradient, lineWidth: 9, diameter: 96)
             PHMNRing(progress: snapshot.recovery.map { Double($0) / 100 } ?? 0,
                      color: recoveryColor, lineWidth: 8, diameter: 72)
+            Image("WhoopWMark").resizable().scaledToFit().frame(width: 20, height: 20)
         }
         .accessibilityHidden(true)
     }
