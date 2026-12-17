@@ -10,7 +10,8 @@ import WhoopStore
 /// From the top: close, the day with its arrows and when the data last arrived; the night (a moon and how long it lasted) and each workout
 /// (its glyph and how long) above a bar and a shaded band over their hours; the Charge that morning at the line where the night ends and
 /// Effort so far at the line where the data ends; then the heart rate, steel blue through the night and the workout and grey the rest of the
-/// day. The magnifier on the right narrows the day to its last six hours and back.
+/// day. The magnifier on the right narrows the day to six hours in 30-second steps and back;
+/// a two-finger slide moves those six hours anywhere across the day.
 struct NunaHRFullScreen: View {
     @EnvironmentObject private var repo: Repository
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.whoop.rawValue
@@ -28,11 +29,26 @@ struct NunaHRFullScreen: View {
     @State private var loading = true
     @State private var didLand = false
     @State private var scrubX: CGFloat?
+    /// Where the zoomed hours end after a two-finger slide; nil follows the latest data.
+    @State private var panEnd: Double?
 
     /// How much of the day the magnifier keeps.
     private static let zoomSeconds = 6 * 3_600
     private var isLatest: Bool { dayStart >= Repository.logicalDayStart(Date()) }
-    private var shown: ClosedRange<Int> { zoomed ? max(window.lowerBound, window.upperBound - Self.zoomSeconds)...window.upperBound : window }
+    private var shown: ClosedRange<Int> {
+        guard zoomed else { return window }
+        let end = min(window.upperBound, panEnd.map { Int($0) } ?? window.upperBound)
+        return max(window.lowerBound, end - Self.zoomSeconds)...end
+    }
+
+    /// `fraction` is how far two fingers moved, as a share of the plot width. Sliding right brings earlier hours into view.
+    private func slide(_ fraction: CGFloat) {
+        guard zoomed else { return }
+        let latest = Double(window.upperBound)
+        let earliest = min(Double(window.lowerBound + Self.zoomSeconds), latest)
+        let end = min(max((panEnd ?? latest) - Double(fraction) * Double(Self.zoomSeconds), earliest), latest)
+        panEnd = end >= latest ? nil : end
+    }
 
     var body: some View {
         GeometryReader { geo in
@@ -134,7 +150,7 @@ struct NunaHRFullScreen: View {
     private func stepDay(_ d: Int) {
         let next = dayStart.addingTimeInterval(Double(d) * 86_400)
         if d > 0 && next > Repository.logicalDayStart(Date()) { return }
-        dayStart = next; zoomed = false; scrubX = nil
+        dayStart = next; zoomed = false; scrubX = nil; panEnd = nil
     }
 
     private var dayLabel: String {
@@ -289,7 +305,7 @@ struct NunaHRFullScreen: View {
             marks.append(Mark(id: marks.count, kind: .workout(wo), want: (x(span.lowerBound) + x(span.upperBound)) / 2, width: Self.figureWidth(Self.duration(wo.endTs - wo.startTs))))
         }
         var strainX: CGFloat?
-        if isLatest, let effort, window.upperBound >= t1 {
+        if isLatest, let effort, t1 >= window.upperBound {
             strainX = x(t1)
             let text = UnitFormatter.effortDisplay(effort, scale: scale)
             marks.append(Mark(id: marks.count, kind: .strain(effort), want: x(t1), width: max(Self.figureWidth(text), 52)))
@@ -331,7 +347,7 @@ struct NunaHRFullScreen: View {
         Text(verbatim: text).font(.nuna(size: 17, weight: .bold, design: NunaType.design)).foregroundStyle(color).fixedSize()
     }
 
-    /// Hold and drag to read the heart rate at a time.
+    /// Hold and drag with one finger to read the heart rate at a time; slide with two to move the zoomed hours.
     private func scrub(plot: CGRect, t0: Int, t1: Int, x: @escaping (Int) -> CGFloat, y: @escaping (Double) -> CGFloat) -> some View {
         ZStack {
             if let sx = scrubX, let p = nearest(to: sx, plot: plot, t0: t0, t1: t1) {
@@ -342,10 +358,8 @@ struct NunaHRFullScreen: View {
                     .padding(.horizontal, 10).padding(.vertical, 5).background(NunaPalette.glassStrong, in: Capsule())
                     .position(x: min(max(px, plot.minX + 60), plot.maxX - 60), y: plot.minY + 18)
             }
-            Color.clear.contentShape(Rectangle()).frame(width: plot.width, height: plot.height).position(x: plot.midX, y: plot.midY)
-                .gesture(DragGesture(minimumDistance: 0)
-                    .onChanged { scrubX = $0.location.x + plot.minX }
-                    .onEnded { _ in scrubX = nil })
+            NunaHRTouches(onScrub: { sx in scrubX = sx.map { $0 + plot.minX } }, onSlide: slide)
+                .frame(width: plot.width, height: plot.height).position(x: plot.midX, y: plot.midY)
         }
     }
 
@@ -355,7 +369,7 @@ struct NunaHRFullScreen: View {
     }
 
     private var zoomButton: some View {
-        Button { withAnimation(.easeInOut(duration: 0.2)) { zoomed.toggle() } } label: {
+        Button { panEnd = nil; withAnimation(.easeInOut(duration: 0.2)) { zoomed.toggle() } } label: {
             Image(systemName: zoomed ? "minus.magnifyingglass" : "plus.magnifyingglass").font(.nuna(size: 24, weight: .regular))
                 .foregroundStyle(NunaPalette.textPrimary).frame(width: 52, height: 52).contentShape(Rectangle())
         }
@@ -386,9 +400,8 @@ struct NunaHRFullScreen: View {
             return isLatest ? max(min(now, last ?? now), start + 3_600) : min(dayTo, max(last ?? dayTo, start + 3_600))
         }()
         let whole = start...end
-        let w = zoomed ? max(start, end - Self.zoomSeconds)...end : whole
-
-        let series = await repo.timelineSeries(metric: .hr, from: w.lowerBound, to: w.upperBound, targetPoints: 700)
+        // Zoomed, the whole day is read in 30-second steps, so sliding needs no new read.
+        let series = await repo.timelineSeries(metric: .hr, from: start, to: end, targetPoints: zoomed ? max(700, (end - start) / 30) : 700)
         let works = await repo.workoutRows(days: daysBack).filter { $0.endTs > $0.startTs && $0.startTs < whole.upperBound && $0.endTs > whole.lowerBound }
         let row = repo.days.first { $0.day == Repository.localDayKey(dayStart) }
         guard !Task.isCancelled else { return }
@@ -411,6 +424,57 @@ struct NunaHRFullScreen: View {
     private static func duration(_ seconds: Int) -> String {
         let m = max(0, seconds) / 60
         return String(format: "%d:%02d", m / 60, m % 60)
+    }
+}
+
+/// Touches on the plot. SwiftUI has no two-finger drag, so the raw touches are read here: one finger reports where it is, two or more report
+/// how far they moved. Once a second finger has been down, nothing is read as a one-finger touch until all are lifted.
+private struct NunaHRTouches: UIViewRepresentable {
+    let onScrub: (CGFloat?) -> Void
+    let onSlide: (CGFloat) -> Void
+
+    func makeUIView(context: Context) -> TouchView {
+        let view = TouchView()
+        view.isMultipleTouchEnabled = true
+        view.backgroundColor = .clear
+        return view
+    }
+
+    func updateUIView(_ view: TouchView, context: Context) {
+        view.onScrub = onScrub
+        view.onSlide = onSlide
+    }
+
+    final class TouchView: UIView {
+        var onScrub: (CGFloat?) -> Void = { _ in }
+        var onSlide: (CGFloat) -> Void = { _ in }
+        private var active: Set<UITouch> = []
+        private var sliding = false
+
+        private func meanX() -> CGFloat { active.reduce(0) { $0 + $1.location(in: self).x } / CGFloat(max(active.count, 1)) }
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            active.formUnion(touches)
+            if active.count > 1 { sliding = true; onScrub(nil) }
+            else if !sliding { onScrub(meanX()) }
+        }
+
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+            if active.count > 1 {
+                let before = active.reduce(0) { $0 + $1.previousLocation(in: self).x } / CGFloat(active.count)
+                if bounds.width > 0 { onSlide((meanX() - before) / bounds.width) }
+            } else if !sliding {
+                onScrub(meanX())
+            }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) }
+
+        private func lift(_ touches: Set<UITouch>) {
+            active.subtract(touches)
+            if active.isEmpty { sliding = false; onScrub(nil) }
+        }
     }
 }
 #endif
