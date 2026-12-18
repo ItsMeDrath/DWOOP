@@ -48,7 +48,7 @@ enum NunaMeRoute: Hashable {
     /// `language` has no page: it opens the app's language in iOS Settings.
     case units, language, features, notifications, privacy
     case automations, doubleTap, presence, sessionCues, sedentary, shortcuts, alarm
-    case data, backup, imports, appleHealth, strava, hevy, environment
+    case data, dataManagement, backup, imports, appleHealth, strava, hevy, environment
     case advanced, experiments, testCentre, about
     /// Under About: the licences of what PHMN is built on, one licence, and the project documents (`NunaLegalDoc` raw values).
     case licenses, license(String), legal(String)
@@ -89,6 +89,7 @@ extension View {
             case .alarm: NunaSmartAlarmView()
             case .data: NunaDataHubView()
             case .backup: NunaBackupView()
+            case .dataManagement: NunaDataManagementView()
             case .imports: NunaImportView()
             case .appleHealth: NunaAppleHealthView()
             case .strava: NunaStravaView()

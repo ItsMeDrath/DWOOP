@@ -805,6 +805,27 @@ enum DataBackup {
         snapshotCompleted = true
     }
 
+    /// The rollback copies a restore leaves next to the live database (`whoop-replaced-*.sqlite`): how many, and their size.
+    static func rollbackCopyInfo() -> (count: Int, bytes: Int) {
+        guard let dbPath = try? StorePaths.defaultDatabasePath() else { return (0, 0) }
+        let dir = URL(fileURLWithPath: dbPath).deletingLastPathComponent()
+        let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        var n = 0, bytes = 0
+        for f in files where f.lastPathComponent.hasPrefix("whoop-replaced-") {
+            n += 1
+            bytes += (try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        }
+        return (n, bytes)
+    }
+
+    /// Delete every rollback copy (including any `-wal`/`-shm` leftovers). The live database is never touched.
+    static func deleteRollbackCopies() {
+        guard let dbPath = try? StorePaths.defaultDatabasePath() else { return }
+        let dir = URL(fileURLWithPath: dbPath).deletingLastPathComponent()
+        guard let files = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
+        for f in files where f.lastPathComponent.hasPrefix("whoop-replaced-") { removeIfPresent(f) }
+    }
+
     /// Remove only timestamped rollback snapshots created by this restore flow.
     /// Normal .noopbak backups and unrelated Application Support files are never touched.
     private static func removePreviousRestoreSnapshots(in directory: URL) {

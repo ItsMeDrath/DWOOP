@@ -8,12 +8,9 @@ struct NunaDataHubView: View {
     @EnvironmentObject private var health: HealthKitBridge
     @EnvironmentObject private var repo: Repository
     @State private var showReport = false
-    @State private var shrinking = false
-    @State private var shrinkStatus: String?
     @AppStorage(StravaExperiment.enabledKey) private var strava = false
     @AppStorage(HevyExperiment.enabledKey) private var hevy = false
     @AppStorage(EnvironmentExperiment.enabledKey) private var environment = false
-    @AppStorage(Repository.digestTrimDefaultsKey) private var trimOld = true
 
     /// An integration that can be connected, in the order it is listed within its group.
     private struct Integration: Identifiable {
@@ -54,30 +51,14 @@ struct NunaDataHubView: View {
                     NunaTileRow(icon: "square.and.arrow.up", title: "Backup and export",
                                 subtitle: FolderBackup.lastBackupMs > 0 ? LocalizedStringKey(String(localized: "Last backup \(Self.when(FolderBackup.lastBackupMs))")) : "Not backed up yet")
                 }.buttonStyle(.plain)
-                NunaTileRow(icon: "arrow.down.right.and.arrow.up.left", title: "Shrink old data",
-                            subtitle: "Keeps 16 days in full detail", isOn: $trimOld)
-                Button { shrinkNow() } label: {
-                    NunaTileRow(icon: "bolt.fill", title: "Shrink now",
-                                subtitle: shrinkStatus.map { LocalizedStringKey($0) } ?? "Does it all at once instead of a few days an hour")
-                }.buttonStyle(.plain).disabled(shrinking).opacity(shrinking ? 0.6 : 1)
+                NavigationLink(value: NunaMeRoute.dataManagement) {
+                    NunaTileRow(icon: "internaldrive", title: "Data management",
+                                subtitle: "Shrink old data, shrink now, rollback copies")
+                }.buttonStyle(.plain)
             }
             nunaFootnote("Everything stays on this iPhone. Deleting an import never touches data recorded live from the strap.")
         }
         .sheet(isPresented: $showReport) { NunaTrendsReportSheet(days: repo.days).environmentObject(repo) }
-    }
-
-    private func shrinkNow() {
-        shrinking = true
-        UserDefaults.standard.set(true, forKey: Repository.digestTrimDefaultsKey)
-        trimOld = true
-        Task {
-            let result = await repo.shrinkNow { shrinkStatus = $0 }
-            if let result {
-                let mb = { (b: Int) in String(format: "%.0f MB", Double(b) / 1_048_576) }
-                shrinkStatus = String(localized: "Done: \(mb(result.before)) to \(mb(result.after)). Largest:\n\(result.tables)")
-            } else { shrinkStatus = String(localized: "No data to shrink") }
-            shrinking = false
-        }
     }
 
     /// Apple Health, large at the top: the iPhone's own health data is the main source after the strap.
@@ -158,6 +139,60 @@ struct NunaTileRow: View {
         .padding(.horizontal, 16).padding(.vertical, 15).frame(minHeight: 60)
         .background(NunaPalette.tile, in: RoundedRectangle(cornerRadius: NunaRadius.cardSmall, style: .continuous))
         .contentShape(Rectangle())
+    }
+}
+
+// MARK: - Data management
+
+struct NunaDataManagementView: View {
+    @EnvironmentObject private var repo: Repository
+    @State private var shrinking = false
+    @State private var shrinkStatus: String?
+    @State private var rollback = DataBackup.rollbackCopyInfo()
+    @State private var confirmDelete = false
+    @AppStorage(Repository.digestTrimDefaultsKey) private var trimOld = true
+
+    private static func mb(_ b: Int) -> String { String(format: "%.0f MB", Double(b) / 1_048_576) }
+
+    var body: some View {
+        NunaDetailScreen("Data management") {
+            VStack(spacing: 10) {
+                NunaTileRow(icon: "arrow.down.right.and.arrow.up.left", title: "Shrink old data",
+                            subtitle: "Keeps 16 days in full detail", isOn: $trimOld)
+                Button { shrinkNow() } label: {
+                    NunaTileRow(icon: "bolt.fill", title: "Shrink now",
+                                subtitle: shrinkStatus.map { LocalizedStringKey($0) } ?? "Does it all at once instead of a few days an hour")
+                }.buttonStyle(.plain).disabled(shrinking).opacity(shrinking ? 0.6 : 1)
+                Button { confirmDelete = true } label: {
+                    NunaTileRow(icon: "trash", title: "Delete rollback copy",
+                                subtitle: rollback.count > 0
+                                    ? LocalizedStringKey(String(localized: "Left by the last restore, \(Self.mb(rollback.bytes))"))
+                                    : "None on this iPhone")
+                }.buttonStyle(.plain).disabled(rollback.count == 0).opacity(rollback.count == 0 ? 0.5 : 1)
+            }
+            nunaFootnote("A restore keeps a copy of the data it replaced, so you can go back. Deleting it frees the space but removes that way back. Your current data is not touched.")
+        }
+        .onAppear { rollback = DataBackup.rollbackCopyInfo() }
+        .alert("Delete the rollback copy?", isPresented: $confirmDelete) {
+            Button("Delete", role: .destructive) {
+                DataBackup.deleteRollbackCopies()
+                rollback = DataBackup.rollbackCopyInfo()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("You will not be able to go back to the data before the last restore.") }
+    }
+
+    private func shrinkNow() {
+        shrinking = true
+        UserDefaults.standard.set(true, forKey: Repository.digestTrimDefaultsKey)
+        trimOld = true
+        Task {
+            let result = await repo.shrinkNow { shrinkStatus = $0 }
+            if let result {
+                shrinkStatus = String(localized: "Done: \(Self.mb(result.before)) to \(Self.mb(result.after)). Largest:\n\(result.tables)")
+            } else { shrinkStatus = String(localized: "No data to shrink") }
+            shrinking = false
+        }
     }
 }
 
