@@ -297,7 +297,7 @@ extension Repository {
     /// Everything at once, for the "Shrink now" button: seal every old day, delete all their raw rows, then rebuild the file so
     /// the space is really given back. Returns the file size before and after, or nil when there is no store. `progress` gets a
     /// short status line.
-    func shrinkNow(progress: @escaping @MainActor (String) -> Void) async -> (before: Int, after: Int)? {
+    func shrinkNow(progress: @escaping @MainActor (String) -> Void) async -> (before: Int, after: Int, tables: String)? {
         guard let store = await ensureStore() else { return nil }
         let before = (try? await store.storeSpace())?.fileBytes ?? 0
         await progress(String(localized: "Summarising old days…"))
@@ -315,7 +315,10 @@ extension Repository {
             }
         }
         let after = (try? await store.storeSpace())?.fileBytes ?? before
-        return (before, after)
+        let big = ((try? await store.largestTables()) ?? []).map { t in
+            t.bytes >= 0 ? "\(t.name) \(t.bytes >> 20) MB" : "\(t.name) \(-t.bytes) rows"
+        }.joined(separator: "\n")
+        return (before, after, big)
     }
 
     /// VACUUM when at least 64 MB (and 15 %) of the file is reusable free space, and the disk has room for a

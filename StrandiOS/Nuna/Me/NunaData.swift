@@ -74,7 +74,7 @@ struct NunaDataHubView: View {
             let result = await repo.shrinkNow { shrinkStatus = $0 }
             if let result {
                 let mb = { (b: Int) in String(format: "%.0f MB", Double(b) / 1_048_576) }
-                shrinkStatus = String(localized: "Done: \(mb(result.before)) to \(mb(result.after))")
+                shrinkStatus = String(localized: "Done: \(mb(result.before)) to \(mb(result.after)). Largest:\n\(result.tables)")
             } else { shrinkStatus = String(localized: "No data to shrink") }
             shrinking = false
         }

@@ -169,6 +169,24 @@ extension WhoopStore {
         }
     }
 
+    /// The largest tables, as (name, bytes). Uses SQLite's page statistics when the build has them; otherwise the row count
+    /// stands in (bytes is then -rows).
+    public func largestTables(limit: Int = 6) async throws -> [(name: String, bytes: Int)] {
+        try syncRead { db -> [(name: String, bytes: Int)] in
+            if let rows = try? Row.fetchAll(db, sql: "SELECT name, SUM(pgsize) AS b FROM dbstat GROUP BY name ORDER BY b DESC LIMIT \(limit * 3)") {
+                // An index counts toward its table, so name them back to the table they belong to.
+                var byTable: [String: Int] = [:]
+                let owner = Dictionary(uniqueKeysWithValues: (try Row.fetchAll(db, sql: "SELECT name, tbl_name FROM sqlite_master")).map { (($0["name"] as String), ($0["tbl_name"] as String)) })
+                for r in rows { let n: String = r["name"]; byTable[owner[n] ?? n, default: 0] += (r["b"] as Int) }
+                return byTable.sorted { $0.value > $1.value }.prefix(limit).map { ($0.key, $0.value) }
+            }
+            let names = try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+            var out: [(name: String, bytes: Int)] = []
+            for n in names { out.append((n, -(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM \"\(n)\"") ?? 0))) }
+            return out.sorted { $0.bytes < $1.bytes }.prefix(limit).map { $0 }
+        }
+    }
+
     /// Rebuild the file without its free pages (VACUUM), then fold the WAL back in. Needs roughly the file's size
     /// in spare disk space while it runs, so the caller checks that first. Throws if another connection holds
     /// the database; the caller just tries again later.
