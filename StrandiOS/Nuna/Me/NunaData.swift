@@ -175,7 +175,7 @@ struct NunaDataManagementView: View {
                                     ? LocalizedStringKey(String(localized: "Restore copy and backup files in the app, \(Self.mb(extraBytes))"))
                                     : "None on this iPhone")
                 }.buttonStyle(.plain).disabled(extraCount == 0).opacity(extraCount == 0 ? 0.5 : 1)
-                Button { scanStorage() } label: {
+                Button { if storage != nil { storage = nil } else { scanStorage() } } label: {
                     NunaTileRow(icon: "chart.pie", title: "Where the space goes",
                                 subtitle: storage.map { LocalizedStringKey($0) } ?? "Shows the folders and biggest files this app holds")
                 }.buttonStyle(.plain).disabled(scanning).opacity(scanning ? 0.6 : 1)
