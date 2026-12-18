@@ -313,10 +313,18 @@ enum FolderBackup {
 
         let nowMs = Int(Date().timeIntervalSince1970 * 1000.0)
         let dest = folder.appendingPathComponent(BackupSync.snapshotName(nowMs))
+        // Written under a name the restore list never shows, and only renamed into place once complete. A backup that runs in
+        // the background can be cut off when iOS suspends the app, and a half-written file with a real snapshot name is the
+        // newest one in the restore list and fails to restore.
+        let partial = folder.appendingPathComponent("." + BackupSync.snapshotName(nowMs) + ".partial")
+        #if os(iOS)
+        let bgTask = await MainActor.run { UIApplication.shared.beginBackgroundTask(withName: "folder-backup") }
+        defer { if bgTask != .invalid { Task { @MainActor in UIApplication.shared.endBackgroundTask(bgTask) } } }
+        #endif
         // #1807: an oversize write still WROTE the file, so it is a success here. The folder sync has
         // nowhere to surface a warning and must not report failure for a backup that exists — the
         // interactive export is where the user is told, because that is where they can act on it.
-        switch await DataBackup.writeBackup(checkpoint: checkpoint, to: dest) {
+        switch await DataBackup.writeBackup(checkpoint: checkpoint, to: partial) {
         case .exported, .exportedOversize: break
         default:
             // Remove whatever this run left behind, and note that this is the OPPOSITE of what the
@@ -327,7 +335,14 @@ enum FolderBackup {
             // snapshot that was never read back is not one to offer the restore picker first; the next
             // run writes another. (A torn file already deleted itself; this covers the rest.)
             // Twin of the Android FolderBackup delete.
+            try? FileManager.default.removeItem(at: partial)
+            return false
+        }
+        do {
             try? FileManager.default.removeItem(at: dest)
+            try FileManager.default.moveItem(at: partial, to: dest)
+        } catch {
+            try? FileManager.default.removeItem(at: partial)
             return false
         }
 
@@ -340,6 +355,10 @@ enum FolderBackup {
     /// non-snapshot files in the folder are never touched (only files matching the backup scheme).
     private static func prune(in folder: URL) {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        // Leftovers of a backup that was cut off.
+        for name in names where name.hasPrefix(".") && name.hasSuffix(".partial") {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
         let toDelete = Set(BackupSync.snapshotsToPrune(names, keep: keepCount))
         for name in names where toDelete.contains(name) {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
