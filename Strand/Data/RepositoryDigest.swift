@@ -305,20 +305,28 @@ extension Repository {
         await progress(String(localized: "Removing old detail…"))
         while await trimSealedRawDays(maxDays: 20) > 0, !Task.isCancelled {}
         await progress(String(localized: "Freeing the space…"))
+        var vacuum = "VACUUM not run"
         if let space = try? await store.storeSpace(), !space.path.isEmpty {
             let url = URL(fileURLWithPath: space.path)
             let room = (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
                 .volumeAvailableCapacityForImportantUsage ?? 0
-            if room > Int64(space.fileBytes) * 12 / 10 + (200 << 20) {
+            let need = Int64(space.fileBytes) * 12 / 10 + (200 << 20)
+            let freeMB = space.freeBytes >> 20
+            if room > need {
                 UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "digest.lastCompactAt")
-                try? await store.compact()
+                do {
+                    try await store.compact()
+                    vacuum = "VACUUM ran (\(freeMB) MB was reusable)"
+                } catch { vacuum = "VACUUM failed: \(error.localizedDescription)" }
+            } else {
+                vacuum = "VACUUM skipped: needs \(need >> 20) MB free, iPhone has \(room >> 20) MB"
             }
         }
         let after = (try? await store.storeSpace())?.fileBytes ?? before
         let big = ((try? await store.largestTables()) ?? []).map { t in
             t.bytes >= 0 ? "\(t.name) \(t.bytes >> 20) MB" : "\(t.name) \(-t.bytes) rows"
         }.joined(separator: "\n")
-        return (before, after, big)
+        return (before, after, vacuum + "\n" + big)
     }
 
     /// VACUUM when at least 64 MB (and 15 %) of the file is reusable free space, and the disk has room for a

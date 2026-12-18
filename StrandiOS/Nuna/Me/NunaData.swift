@@ -204,7 +204,7 @@ struct NunaDataManagementView: View {
         Task {
             let result = await repo.shrinkNow { shrinkStatus = $0 }
             if let result {
-                shrinkStatus = String(localized: "Done: \(Self.mb(result.before)) to \(Self.mb(result.after)). Largest:\n\(result.tables)")
+                shrinkStatus = String(localized: "Done: \(Self.mb(result.before)) to \(Self.mb(result.after)).\n\(result.tables)")
             } else { shrinkStatus = String(localized: "No data to shrink") }
             shrinking = false
         }
