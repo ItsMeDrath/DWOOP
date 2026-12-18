@@ -150,6 +150,8 @@ struct NunaDataManagementView: View {
     @State private var shrinkStatus: String?
     @State private var rollback = DataBackup.rollbackCopyInfo()
     @State private var confirmDelete = false
+    @State private var storage: String?
+    @State private var scanning = false
     @AppStorage(Repository.digestTrimDefaultsKey) private var trimOld = true
 
     private static func mb(_ b: Int) -> String { String(format: "%.0f MB", Double(b) / 1_048_576) }
@@ -169,6 +171,10 @@ struct NunaDataManagementView: View {
                                     ? LocalizedStringKey(String(localized: "Left by the last restore, \(Self.mb(rollback.bytes))"))
                                     : "None on this iPhone")
                 }.buttonStyle(.plain).disabled(rollback.count == 0).opacity(rollback.count == 0 ? 0.5 : 1)
+                Button { scanStorage() } label: {
+                    NunaTileRow(icon: "chart.pie", title: "Where the space goes",
+                                subtitle: storage.map { LocalizedStringKey($0) } ?? "Shows the folders and biggest files this app holds")
+                }.buttonStyle(.plain).disabled(scanning).opacity(scanning ? 0.6 : 1)
             }
             nunaFootnote("A restore keeps a copy of the data it replaced, so you can go back. Deleting it frees the space but removes that way back. Your current data is not touched.")
         }
@@ -180,6 +186,15 @@ struct NunaDataManagementView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { Text("You will not be able to go back to the data before the last restore.") }
+    }
+
+    private func scanStorage() {
+        scanning = true
+        Task {
+            let r = await Task.detached(priority: .userInitiated) { StorageReport.build() }.value
+            storage = StorageReport.text(r)
+            scanning = false
+        }
     }
 
     private func shrinkNow() {
