@@ -294,6 +294,30 @@ extension Repository {
         if Self.digestTrimEnabled { await compactIfWorthIt(afterTrim: trimmed > 0) }
     }
 
+    /// Everything at once, for the "Shrink now" button: seal every old day, delete all their raw rows, then rebuild the file so
+    /// the space is really given back. Returns the file size before and after, or nil when there is no store. `progress` gets a
+    /// short status line.
+    func shrinkNow(progress: @escaping @MainActor (String) -> Void) async -> (before: Int, after: Int)? {
+        guard let store = await ensureStore() else { return nil }
+        let before = (try? await store.storeSpace())?.fileBytes ?? 0
+        await progress(String(localized: "Summarising old days…"))
+        while await sealDayDigests(maxDays: 20) > 0, !Task.isCancelled {}
+        await progress(String(localized: "Removing old detail…"))
+        while await trimSealedRawDays(maxDays: 20) > 0, !Task.isCancelled {}
+        await progress(String(localized: "Freeing the space…"))
+        if let space = try? await store.storeSpace(), !space.path.isEmpty {
+            let url = URL(fileURLWithPath: space.path)
+            let room = (try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+                .volumeAvailableCapacityForImportantUsage ?? 0
+            if room > Int64(space.fileBytes) * 12 / 10 + (200 << 20) {
+                UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "digest.lastCompactAt")
+                try? await store.compact()
+            }
+        }
+        let after = (try? await store.storeSpace())?.fileBytes ?? before
+        return (before, after)
+    }
+
     /// VACUUM when at least 64 MB (and 15 %) of the file is reusable free space, and the disk has room for a
     /// full copy. Runs at most once a day; a locked database or low disk just skips this round.
     func compactIfWorthIt(afterTrim: Bool) async {

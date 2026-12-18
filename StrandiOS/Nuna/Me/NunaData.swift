@@ -8,6 +8,8 @@ struct NunaDataHubView: View {
     @EnvironmentObject private var health: HealthKitBridge
     @EnvironmentObject private var repo: Repository
     @State private var showReport = false
+    @State private var shrinking = false
+    @State private var shrinkStatus: String?
     @AppStorage(StravaExperiment.enabledKey) private var strava = false
     @AppStorage(HevyExperiment.enabledKey) private var hevy = false
     @AppStorage(EnvironmentExperiment.enabledKey) private var environment = false
@@ -54,10 +56,28 @@ struct NunaDataHubView: View {
                 }.buttonStyle(.plain)
                 NunaTileRow(icon: "arrow.down.right.and.arrow.up.left", title: "Shrink old data",
                             subtitle: "Keeps 16 days in full detail", isOn: $trimOld)
+                Button { shrinkNow() } label: {
+                    NunaTileRow(icon: "bolt.fill", title: "Shrink now",
+                                subtitle: shrinkStatus.map { LocalizedStringKey($0) } ?? "Does it all at once instead of a few days an hour")
+                }.buttonStyle(.plain).disabled(shrinking).opacity(shrinking ? 0.6 : 1)
             }
             nunaFootnote("Everything stays on this iPhone. Deleting an import never touches data recorded live from the strap.")
         }
         .sheet(isPresented: $showReport) { NunaTrendsReportSheet(days: repo.days).environmentObject(repo) }
+    }
+
+    private func shrinkNow() {
+        shrinking = true
+        UserDefaults.standard.set(true, forKey: Repository.digestTrimDefaultsKey)
+        trimOld = true
+        Task {
+            let result = await repo.shrinkNow { shrinkStatus = $0 }
+            if let result {
+                let mb = { (b: Int) in String(format: "%.0f MB", Double(b) / 1_048_576) }
+                shrinkStatus = String(localized: "Done: \(mb(result.before)) to \(mb(result.after))")
+            } else { shrinkStatus = String(localized: "No data to shrink") }
+            shrinking = false
+        }
     }
 
     /// Apple Health, large at the top: the iPhone's own health data is the main source after the strap.
