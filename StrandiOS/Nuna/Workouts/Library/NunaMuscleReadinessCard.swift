@@ -8,6 +8,8 @@ import WhoopStore
 /// every muscle listed under it, the least recovered first, with the time left until it is back.
 struct NunaMuscleReadinessCard: View {
     let recovery: [LiftMuscle: NunaMuscleReadiness.Recovery]
+    @State private var showAll = false
+    private static let collapsedCount = 4
 
     private func reading(_ m: LiftMuscle) -> NunaMuscleReadiness.Recovery { recovery[m] ?? .init() }
 
@@ -45,7 +47,18 @@ struct NunaMuscleReadinessCard: View {
                     }
                     .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(ordered, id: \.self) { row($0) }
+                        ForEach(showAll ? ordered : Array(ordered.prefix(Self.collapsedCount)), id: \.self) { row($0) }
+                        if ordered.count > Self.collapsedCount {
+                            Button { withAnimation(.easeInOut(duration: 0.2)) { showAll.toggle() } } label: {
+                                HStack(spacing: 6) {
+                                    Text(showAll ? "Show less" : "Show all")
+                                    Image(systemName: showAll ? "chevron.up" : "chevron.down").font(.system(size: 12, weight: .bold))
+                                }
+                                .font(.nuna(size: 13, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                                .frame(maxWidth: .infinity, minHeight: 36)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                     Text("An estimate from the sets you logged: more sets take longer to recover, up to four days. Not a measurement.")
                         .font(.nuna(size: 12, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).textCase(nil)
