@@ -4,20 +4,33 @@ import MuscleMap
 import StrandDesign
 import WhoopStore
 
-/// The body with each muscle coloured by how loaded it still is from the last days of training (see `NunaMuscleReadiness`), and
-/// the most loaded ones named under it.
+/// The body with each muscle coloured by how far it has recovered (see `NunaMuscleReadiness`), in the Recovery score's colours, and
+/// every muscle listed under it, the least recovered first, with the time left until it is back.
 struct NunaMuscleReadinessCard: View {
-    let readings: [LiftMuscle: Double]
+    let recovery: [LiftMuscle: NunaMuscleReadiness.Recovery]
 
-    private var ordered: [(muscle: LiftMuscle, load: Double)] {
-        readings.map { ($0.key, $0.value) }.sorted { $0.load > $1.load }
+    private func reading(_ m: LiftMuscle) -> NunaMuscleReadiness.Recovery { recovery[m] ?? .init() }
+
+    private var ordered: [LiftMuscle] {
+        LiftMuscle.allCases.enumerated().sorted { a, b in
+            let x = reading(a.element), y = reading(b.element)
+            if x.percent != y.percent { return x.percent < y.percent }
+            if x.hoursLeft != y.hoursLeft { return x.hoursLeft > y.hoursLeft }
+            return a.offset < b.offset
+        }.map(\.element)
     }
 
-    /// A body part can hold several of the app's muscles (the three shoulder heads); it takes the highest reading.
-    private var intensities: [MuscleIntensity] {
-        var byMap: [Muscle: Double] = [:]
-        for (m, v) in readings { byMap[m.bodyMap] = max(byMap[m.bodyMap] ?? 0, v) }
-        return byMap.map { MuscleIntensity(muscle: $0.key, intensity: $0.value) }
+    /// A body part can hold several of the app's muscles; it takes the least recovered of them.
+    private var bodyParts: [(muscle: Muscle, percent: Int)] {
+        var byMap: [Muscle: Int] = [:]
+        for m in LiftMuscle.allCases { byMap[m.bodyMap] = min(byMap[m.bodyMap] ?? 100, reading(m).percent) }
+        return byMap.map { ($0.key, $0.value) }
+    }
+
+    private func figure(_ side: BodySide) -> BodyView {
+        bodyParts.reduce(BodyView(gender: .male, side: side)) { body, part in
+            body.highlight(part.muscle, color: NunaScoreStyle.chargeColor(Double(part.percent)))
+        }
     }
 
     var body: some View {
@@ -25,43 +38,50 @@ struct NunaMuscleReadinessCard: View {
             NunaTitleRow(title: "Muscle map") { EmptyView() }
             NunaCard {
                 VStack(alignment: .leading, spacing: 14) {
-                    if readings.isEmpty {
-                        Text("Once you log a session, this shows which muscles are still loaded and which are ready.")
-                            .font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
-                    } else {
-                        HStack(spacing: 6) {
-                            ForEach(BodySide.allCases, id: \.self) { side in
-                                BodyView(gender: .male, side: side)
-                                    .heatmap(intensities, colorScale: .workout)
-                                    .heatmapThreshold(0.05)
-                                    .frame(maxWidth: .infinity).frame(height: 250)
-                            }
+                    HStack(spacing: 6) {
+                        ForEach(BodySide.allCases, id: \.self) { side in
+                            figure(side).frame(maxWidth: .infinity).frame(height: 250)
                         }
-                        .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(Array(ordered.prefix(4).enumerated()), id: \.offset) { _, r in row(r.muscle, r.load) }
-                        }
-                        Text("A reading of the sets you logged, fading over about two days. Not a measurement.")
-                            .font(.nuna(size: 12, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).textCase(nil)
                     }
+                    .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(ordered, id: \.self) { row($0) }
+                    }
+                    Text("An estimate from the sets you logged: more sets take longer to recover, up to four days. Not a measurement.")
+                        .font(.nuna(size: 12, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).textCase(nil)
                 }
             }
         }
     }
 
-    private func row(_ m: LiftMuscle, _ load: Double) -> some View {
-        let state = NunaMuscleReadiness.state(load)
-        let (label, color): (LocalizedStringKey, Color) = switch state {
-        case .ready: ("Ready", NunaPalette.charge)
-        case .recovering: ("Recovering", NunaPalette.warning)
-        case .fatigued: ("Fatigued", NunaPalette.alertText)
-        }
-        return HStack {
-            Text(verbatim: m.displayName).font(.nuna(size: 14.5, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+    private func row(_ m: LiftMuscle) -> some View {
+        let r = reading(m)
+        let color = NunaScoreStyle.chargeColor(Double(r.percent))
+        return HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: m.displayName).font(.nuna(size: 14.5, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                Text(verbatim: Self.timeLeft(r.hoursLeft)).font(.nuna(size: 12, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
+            }
             Spacer()
-            Text(label).font(.nuna(size: 13, weight: .bold)).foregroundStyle(color)
-            Text(verbatim: "\(Int((load * 100).rounded()))%").font(.nuna(size: 13, weight: .semibold, design: NunaType.design)).foregroundStyle(NunaPalette.textSecondary).frame(width: 42, alignment: .trailing)
+            Text(label(r.state)).font(.nuna(size: 13, weight: .bold)).foregroundStyle(color)
+            Text(verbatim: "\(r.percent)%").font(.nuna(size: 13, weight: .semibold, design: NunaType.design)).foregroundStyle(color).frame(width: 42, alignment: .trailing)
         }
+    }
+
+    private func label(_ state: NunaMuscleReadiness.State) -> LocalizedStringKey {
+        switch state {
+        case .ready: "Ready to train"
+        case .recovering: "Recovering"
+        case .fatigued: "Fatigued"
+        }
+    }
+
+    private static func timeLeft(_ hours: Double) -> String {
+        if hours <= 0 { return String(localized: "Fully recovered") }
+        let h = Int(hours.rounded(.up))
+        if h < 24 { return String(localized: "\(h) h to full recovery") }
+        let d = String(format: "%.1f", locale: AppLanguage.activeLocale, hours / 24)
+        return String(localized: "\(d) days to full recovery")
     }
 }
 #endif

@@ -38,6 +38,7 @@ extension View {
 struct NunaWorkoutsView: View {
     var autoOpenStart = false
     @State private var didAutoOpen = false
+    @State private var muscles: [LiftMuscle: NunaMuscleReadiness.Recovery] = [:]
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var intelligence: IntelligenceEngine
     @EnvironmentObject private var router: NavRouter
@@ -77,6 +78,7 @@ struct NunaWorkoutsView: View {
                     weekCard
                     anyaCard
                     loadCard
+                    NunaMuscleReadinessCard(recovery: muscles)
                     calendarCard
                 }
             }
@@ -89,6 +91,7 @@ struct NunaWorkoutsView: View {
         .onAppear { if autoOpenStart, !didAutoOpen { didAutoOpen = true; openStartActivity() } }
         .task(id: repo.refreshSeq) {
             await m.load(repo: repo)
+            muscles = NunaMuscleReadiness.recovery(sets: await NunaMuscleReadiness.recentSets(repo: repo), now: Int(Date().timeIntervalSince1970))
             suggestion = autoDetect ? await repo.autoDetectSuggestion() : nil
         }
         .sheet(isPresented: $showCoach) { NunaAnyaSheet(context: "workouts") }

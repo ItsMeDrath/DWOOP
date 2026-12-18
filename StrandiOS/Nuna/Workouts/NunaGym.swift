@@ -246,7 +246,7 @@ struct NunaGymView: View {
     @State private var lastUsed: [String: Int] = [:]
     @State private var history: [LiftSessionRow] = []
     @State private var weekCounts: [LiftMuscle: Double] = [:]
-    @State private var readiness: [LiftMuscle: Double] = [:]
+    @State private var readiness: [LiftMuscle: NunaMuscleReadiness.Recovery] = [:]
     @State private var volumes: [String: Double] = [:]
     /// Volume load (kg) of each day that had a session, by the start of the day, for the Progress chart.
     @State private var dayVolumes: [Date: Double] = [:]
@@ -282,7 +282,7 @@ struct NunaGymView: View {
         switch tab {
         case 0:
             volumeSection
-            NunaMuscleReadinessCard(readings: readiness)
+            NunaMuscleReadinessCard(recovery: readiness)
             weekSection
             recordsSection
         case 1:
@@ -842,7 +842,7 @@ struct NunaGymView: View {
         for s in all where s.startTs >= now - NunaMuscleReadiness.horizonDays * 86_400 {
             for set in (try? await store.liftSets(sessionId: s.id)) ?? [] { dated.append((set, set.endTs ?? set.startTs ?? (s.endTs ?? s.startTs))) }
         }
-        readiness = NunaMuscleReadiness.readings(sets: dated, now: now)
+        readiness = NunaMuscleReadiness.recovery(sets: dated, now: now)
         groupsModel.prune(existing: Set(ps.map(\.id)))
         groupsModel.adoptDefaultGroup(for: ps)
         programs = ps; itemCounts = counts; previews = names; lastUsed = last; history = all; volumes = vols; loaded = true
