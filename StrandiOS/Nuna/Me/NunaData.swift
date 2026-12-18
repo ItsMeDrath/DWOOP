@@ -151,10 +151,12 @@ struct NunaDataManagementView: View {
     @State private var rollback = DataBackup.rollbackCopyInfo()
     @State private var confirmDelete = false
     @State private var stored = DataBackup.storedBackupInfo()
-    @State private var confirmStored = false
     @State private var storage: String?
     @State private var scanning = false
     @AppStorage(Repository.digestTrimDefaultsKey) private var trimOld = true
+
+    private var extraCount: Int { rollback.count + stored.count }
+    private var extraBytes: Int { rollback.bytes + stored.bytes }
 
     private static func mb(_ b: Int) -> String { String(format: "%.0f MB", Double(b) / 1_048_576) }
 
@@ -169,16 +171,10 @@ struct NunaDataManagementView: View {
                 }.buttonStyle(.plain).disabled(shrinking).opacity(shrinking ? 0.6 : 1)
                 Button { confirmDelete = true } label: {
                     NunaTileRow(icon: "trash", title: "Delete rollback copy",
-                                subtitle: rollback.count > 0
-                                    ? LocalizedStringKey(String(localized: "Left by the last restore, \(Self.mb(rollback.bytes))"))
+                                subtitle: extraCount > 0
+                                    ? LocalizedStringKey(String(localized: "Restore copy and backup files in the app, \(Self.mb(extraBytes))"))
                                     : "None on this iPhone")
-                }.buttonStyle(.plain).disabled(rollback.count == 0).opacity(rollback.count == 0 ? 0.5 : 1)
-                Button { confirmStored = true } label: {
-                    NunaTileRow(icon: "archivebox", title: "Delete backups stored in the app",
-                                subtitle: stored.count > 0
-                                    ? LocalizedStringKey(String(localized: "\(stored.count) backup files, \(Self.mb(stored.bytes))"))
-                                    : "None in the app's own folder")
-                }.buttonStyle(.plain).disabled(stored.count == 0).opacity(stored.count == 0 ? 0.5 : 1)
+                }.buttonStyle(.plain).disabled(extraCount == 0).opacity(extraCount == 0 ? 0.5 : 1)
                 Button { scanStorage() } label: {
                     NunaTileRow(icon: "chart.pie", title: "Where the space goes",
                                 subtitle: storage.map { LocalizedStringKey($0) } ?? "Shows the folders and biggest files this app holds")
@@ -187,20 +183,15 @@ struct NunaDataManagementView: View {
             nunaFootnote("A restore keeps a copy of the data it replaced, so you can go back. Deleting it frees the space but removes that way back. Your current data is not touched.")
         }
         .onAppear { rollback = DataBackup.rollbackCopyInfo(); stored = DataBackup.storedBackupInfo() }
-        .alert("Delete the stored backups?", isPresented: $confirmStored) {
+        .alert("Delete rollback copy and stored backups?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) {
+                DataBackup.deleteRollbackCopies()
                 DataBackup.deleteStoredBackups()
+                rollback = DataBackup.rollbackCopyInfo()
                 stored = DataBackup.storedBackupInfo()
             }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("Only backup files inside this app are removed. Take a new backup first if you want one.") }
-        .alert("Delete the rollback copy?", isPresented: $confirmDelete) {
-            Button("Delete", role: .destructive) {
-                DataBackup.deleteRollbackCopies()
-                rollback = DataBackup.rollbackCopyInfo()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("You will not be able to go back to the data before the last restore.") }
+        } message: { Text("This removes the copy of your data from before the last restore and any backup files inside this app. Backups saved in iCloud or other folders are kept. Your current data is not touched.") }
     }
 
     private func scanStorage() {
