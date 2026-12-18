@@ -395,10 +395,14 @@ struct NunaHRFullScreen: View {
             .max { $0.endTs - $0.effectiveStartTs < $1.endTs - $1.effectiveStartTs }
         let start = min(main?.effectiveStartTs ?? dayFrom, dayFrom)
         let fp = await repo.hrFingerprint(from: start, to: dayTo)
-        let end: Int = {
-            let last = fp?.maxTs
-            return isLatest ? max(min(now, last ?? now), start + 3_600) : min(dayTo, max(last ?? dayTo, start + 3_600))
-        }()
+        // `hrFingerprint` only sees raw rows, and a day older than the raw window has none (they are sealed
+        // into the digest), so the window used to collapse to one hour. Read the day through the digest-aware
+        // series first and take the last real point from it as well.
+        let probeEnd = isLatest ? max(now, start + 3_600) : dayTo
+        let probe = await repo.timelineSeries(metric: .hr, from: start, to: probeEnd, targetPoints: 700)
+        let lastPoint = probe.points.last.map { Int($0.date.timeIntervalSince1970) }
+        let last = [fp?.maxTs, lastPoint].compactMap { $0 }.filter { $0 > 0 }.max()
+        let end: Int = isLatest ? max(min(now, last ?? now), start + 3_600) : min(dayTo, max(last ?? dayTo, start + 3_600))
         let whole = start...end
         // Zoomed, the whole day is read in 30-second steps, so sliding needs no new read.
         let series = await repo.timelineSeries(metric: .hr, from: start, to: end, targetPoints: zoomed ? max(700, (end - start) / 30) : 700)
@@ -409,7 +413,7 @@ struct NunaHRFullScreen: View {
         sleep = main.map { $0.effectiveStartTs...$0.endTs }
         workouts = works
         points = series.points.map { (Int($0.date.timeIntervalSince1970), $0.value) }
-        lastData = fp?.maxTs
+        lastData = last
         charge = row?.recovery
         effort = row?.strain
         loading = false
