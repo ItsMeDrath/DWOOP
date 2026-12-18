@@ -150,6 +150,8 @@ struct NunaDataManagementView: View {
     @State private var shrinkStatus: String?
     @State private var rollback = DataBackup.rollbackCopyInfo()
     @State private var confirmDelete = false
+    @State private var stored = DataBackup.storedBackupInfo()
+    @State private var confirmStored = false
     @State private var storage: String?
     @State private var scanning = false
     @AppStorage(Repository.digestTrimDefaultsKey) private var trimOld = true
@@ -171,6 +173,12 @@ struct NunaDataManagementView: View {
                                     ? LocalizedStringKey(String(localized: "Left by the last restore, \(Self.mb(rollback.bytes))"))
                                     : "None on this iPhone")
                 }.buttonStyle(.plain).disabled(rollback.count == 0).opacity(rollback.count == 0 ? 0.5 : 1)
+                Button { confirmStored = true } label: {
+                    NunaTileRow(icon: "archivebox", title: "Delete backups stored in the app",
+                                subtitle: stored.count > 0
+                                    ? LocalizedStringKey(String(localized: "\(stored.count) backup files, \(Self.mb(stored.bytes))"))
+                                    : "None in the app's own folder")
+                }.buttonStyle(.plain).disabled(stored.count == 0).opacity(stored.count == 0 ? 0.5 : 1)
                 Button { scanStorage() } label: {
                     NunaTileRow(icon: "chart.pie", title: "Where the space goes",
                                 subtitle: storage.map { LocalizedStringKey($0) } ?? "Shows the folders and biggest files this app holds")
@@ -178,7 +186,14 @@ struct NunaDataManagementView: View {
             }
             nunaFootnote("A restore keeps a copy of the data it replaced, so you can go back. Deleting it frees the space but removes that way back. Your current data is not touched.")
         }
-        .onAppear { rollback = DataBackup.rollbackCopyInfo() }
+        .onAppear { rollback = DataBackup.rollbackCopyInfo(); stored = DataBackup.storedBackupInfo() }
+        .alert("Delete the stored backups?", isPresented: $confirmStored) {
+            Button("Delete", role: .destructive) {
+                DataBackup.deleteStoredBackups()
+                stored = DataBackup.storedBackupInfo()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Only backup files inside this app are removed. Take a new backup first if you want one.") }
         .alert("Delete the rollback copy?", isPresented: $confirmDelete) {
             Button("Delete", role: .destructive) {
                 DataBackup.deleteRollbackCopies()

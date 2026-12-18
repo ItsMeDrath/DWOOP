@@ -826,6 +826,27 @@ enum DataBackup {
         for f in files where f.lastPathComponent.hasPrefix("whoop-replaced-") { removeIfPresent(f) }
     }
 
+    /// `.noopbak` files sitting inside the app's own Documents folder (any depth): count and size.
+    static func storedBackupInfo() -> (count: Int, bytes: Int) {
+        var n = 0, bytes = 0
+        for f in storedBackupFiles() {
+            n += 1
+            bytes += (try? f.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        }
+        return (n, bytes)
+    }
+
+    /// Delete every `.noopbak` inside the app's own Documents folder. Backups saved in other folders (iCloud, Files) are not touched.
+    static func deleteStoredBackups() {
+        for f in storedBackupFiles() { removeIfPresent(f) }
+    }
+
+    private static func storedBackupFiles() -> [URL] {
+        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
+              let en = FileManager.default.enumerator(at: docs, includingPropertiesForKeys: [.fileSizeKey]) else { return [] }
+        return en.compactMap { $0 as? URL }.filter { $0.pathExtension == "noopbak" }
+    }
+
     /// Remove only timestamped rollback snapshots created by this restore flow.
     /// Normal .noopbak backups and unrelated Application Support files are never touched.
     private static func removePreviousRestoreSnapshots(in directory: URL) {
