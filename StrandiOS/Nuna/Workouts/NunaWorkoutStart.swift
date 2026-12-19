@@ -135,7 +135,7 @@ struct NunaWorkoutStartView: View {
         let ledger = SleepDebt.ledger(series: repo.days.map { (day: $0.day, totalSleepMin: $0.totalSleepMin) }, needHours: need / 60)
         return ledger.nightCount > 0 ? ledger.magnitudeMin : nil
     }
-    private var hasSupportingDetails: Bool { repo.today?.recovery != nil || planned != nil }
+    private var hasSupportingDetails: Bool { planned != nil }
     private var zoneSet: HRZoneSet { profile.hrZoneSet }
     private var distanceSystem: UnitSystem {
         UnitPrefs.resolveDistance(system: UnitSystem(rawValue: unitSystemRaw) ?? .metric, override: distanceSystemRaw)
@@ -620,21 +620,6 @@ struct NunaWorkoutStartView: View {
     }
 
     // MARK: Parts
-
-    private var readiness: some View {
-        let charge = repo.today?.recovery
-        return Group {
-            if let c = charge {
-                HStack(spacing: 10) {
-                    Image(systemName: "bolt").foregroundStyle(NunaPalette.textPrimary)
-                    Text(verbatim: String(localized: "Recovery \(Int(c.rounded()))%. \(c >= 67 ? String(localized: "Ready for a hard session.") : (c >= 34 ? String(localized: "A steady session suits today.") : String(localized: "Keep it easy today.")))"))
-                        .font(.nuna(size: 14, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 16).padding(.vertical, 12).background(NunaPalette.tint(NunaPalette.charge), in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
-            }
-        }
-    }
 
     @Environment(\.nunaPushWorkout) private var pushWorkout
 
