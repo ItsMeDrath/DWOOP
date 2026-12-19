@@ -263,22 +263,8 @@ struct NunaWorkoutStartView: View {
     private var mapHero: some View {
         VStack(spacing: 8) {
             if liveState.worn {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "heart.fill")
-                        .font(.nuna(size: 22, weight: .bold))
-                        .foregroundStyle(Self.accentBlue)
-                    Text(verbatim: model.bpm.map(String.init) ?? "–")
-                        .font(.nuna(size: 48, weight: .bold, design: NunaType.design))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.white)
-                        .contentTransition(.numericText())
-                    Text("BPM")
-                        .font(.nuna(size: 15, weight: .heavy))
-                        .tracking(3)
-                        .foregroundStyle(Color.white.opacity(0.6))
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(model.bpm.map { "Heart rate \($0) bpm" } ?? String(localized: "Heart rate unavailable")))
+                // The same translucent heart-rate disc as the plain start screen, without its grid and trace, over the map.
+                NunaStartPulseDisc(bpm: model.bpm, live: model.live, showsTrace: false)
             } else {
                 Image(systemName: "applewatch.slash")
                     .font(.nuna(size: 44, weight: .regular))
@@ -881,6 +867,8 @@ private struct NunaLiveHRTrace: Shape {
 private struct NunaStartPulseDisc: View {
     let bpm: Int?
     let live: LiveState
+    /// The faint grid and the rolling trace behind the disc; off when the disc sits over the GPS map.
+    var showsTrace = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
     @State private var hrSamples: [Int] = []
@@ -888,27 +876,29 @@ private struct NunaStartPulseDisc: View {
 
     var body: some View {
         ZStack {
-            // The grid fades out downwards and sideways.
-            Canvas { ctx, size in
-                let step: CGFloat = 22
-                var path = Path()
-                var x: CGFloat = 0
-                while x <= size.width { path.move(to: CGPoint(x: x, y: 0)); path.addLine(to: CGPoint(x: x, y: size.height)); x += step }
-                var y: CGFloat = 0
-                while y <= size.height { path.move(to: CGPoint(x: 0, y: y)); path.addLine(to: CGPoint(x: size.width, y: y)); y += step }
-                ctx.stroke(path, with: .color(Color(hex: "#2C7BC4").opacity(0.22)), lineWidth: 1)
+            if showsTrace {
+                // The grid fades out downwards and sideways.
+                Canvas { ctx, size in
+                    let step: CGFloat = 22
+                    var path = Path()
+                    var x: CGFloat = 0
+                    while x <= size.width { path.move(to: CGPoint(x: x, y: 0)); path.addLine(to: CGPoint(x: x, y: size.height)); x += step }
+                    var y: CGFloat = 0
+                    while y <= size.height { path.move(to: CGPoint(x: 0, y: y)); path.addLine(to: CGPoint(x: size.width, y: y)); y += step }
+                    ctx.stroke(path, with: .color(Color(hex: "#2C7BC4").opacity(0.22)), lineWidth: 1)
+                }
+                .mask(RadialGradient(colors: [.white, .clear], center: .center, startRadius: 40, endRadius: 230))
+                // Live BPM history scrolls from right to left behind the translucent disc.
+                NunaLiveHRTrace(samples: hrSamples)
+                    .stroke(blue, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                    .blur(radius: 4)
+                    .opacity(0.72)
+                    .frame(height: 60)
+                NunaLiveHRTrace(samples: hrSamples)
+                    .stroke(blue, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    .frame(height: 60)
+                    .animation(.linear(duration: 0.25), value: hrSamples.count)
             }
-            .mask(RadialGradient(colors: [.white, .clear], center: .center, startRadius: 40, endRadius: 230))
-            // Live BPM history scrolls from right to left behind the translucent disc.
-            NunaLiveHRTrace(samples: hrSamples)
-                .stroke(blue, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-                .blur(radius: 4)
-                .opacity(0.72)
-                .frame(height: 60)
-            NunaLiveHRTrace(samples: hrSamples)
-                .stroke(blue, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                .frame(height: 60)
-                .animation(.linear(duration: 0.25), value: hrSamples.count)
             Circle()
                 // Translucent like WHOOP: the live ECG remains visible through the HR disc.
                 .fill(Color(hex: "#071522").opacity(0.48))
@@ -933,7 +923,7 @@ private struct NunaStartPulseDisc: View {
                     .foregroundStyle(Color.white.opacity(0.6))
             }
         }
-        .frame(height: 270)
+        .frame(height: showsTrace ? 270 : 180)
         .frame(maxWidth: .infinity)
         .onAppear {
             if !reduceMotion { pulse = true }
