@@ -3790,10 +3790,11 @@ final class Repository: ObservableObject {
     /// the curve and the Avg HR on the same card could describe different straps entirely.
     /// `source` defaults to "" (⇒ the imported/manual branch, the union) so callers without a row keep
     /// today's behaviour.
-    func workoutHrBuckets(from: Int, to: Int, source: String = "") async -> [HRBucket] {
+    /// `bucketSeconds` fixes the averaging window; nil keeps the automatic one (the span over 120, between 15 s and 5 min).
+    func workoutHrBuckets(from: Int, to: Int, source: String = "", bucketSeconds: Int? = nil) async -> [HRBucket] {
         guard to > from else { return [] }
         let span = to - from
-        let bucket = max(15, min(300, span / 120))
+        let bucket = bucketSeconds ?? max(15, min(300, span / 120))
         let ids = Self.workoutHrDeviceIds(source: source, activeStrapId: deviceId,
                                           importedIds: importedReadIds)
         return await hrBuckets(deviceIds: ids, from: from, to: to, bucketSeconds: bucket)

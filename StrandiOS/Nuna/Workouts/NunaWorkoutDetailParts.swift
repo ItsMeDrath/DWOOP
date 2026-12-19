@@ -29,9 +29,11 @@ final class NunaWorkoutDetailData: ObservableObject {
         else if NunaWorkoutSportKind.of(sport) == .onFoot || StravaActivityType.isTreadmill(sport) {
             steps = await NunaLiveMetrics.steps(sport: sport, from: startTs, to: endTs, repo: repo, ticksPerStep: ticksPerStep, requestPhonePermission: true)
         } else { steps = nil }
-        hr = await repo.workoutHrBuckets(from: startTs, to: endTs, source: source)
+        // The graph averages 30 seconds for a session up to 2 hours and 1 minute for a longer one (the padded curve uses the same).
+        let window = endTs - startTs > 2 * 3600 ? 60 : 30
+        hr = await repo.workoutHrBuckets(from: startTs, to: endTs, source: source, bucketSeconds: window)
         let pad = Int(Double(max(endTs - startTs, 60)) * 0.09)
-        hrAround = await repo.workoutHrBuckets(from: startTs - pad, to: endTs + pad, source: source)
+        hrAround = await repo.workoutHrBuckets(from: startTs - pad, to: endTs + pad, source: source, bucketSeconds: window)
         zoneMin = await repo.workoutZoneMinutes(from: startTs, to: endTs, zoneSet: zoneSet, source: source)
         if let rt = RouteStore.load(startTs: startTs, sport: sport) {
             let pts = RouteMath.decode(rt.polyline); route = pts.count >= 2 ? pts : []
