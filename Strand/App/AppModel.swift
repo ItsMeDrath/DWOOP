@@ -100,6 +100,8 @@ final class AppModel: ObservableObject {
         var seconds: Int?
         var meters: Double?
         var zone: Int?
+        /// Strain to reach, on the stored 0-100 axis.
+        var strain: Double?
     }
     /// The just-ended workout, for a brief inline confirmation on Live (cleared on the next start).
     @Published var lastWorkout: WorkoutRow?
@@ -928,6 +930,7 @@ final class AppModel: ObservableObject {
                 targetSeconds: workoutTarget?.seconds,
                 targetMeters: workoutTarget?.meters,
                 targetZone: workoutTarget?.zone,
+                targetStrain: workoutTarget?.strain,
                 trackRoute: activeWorkoutRouteChoice))
     }
 
@@ -947,8 +950,8 @@ final class AppModel: ObservableObject {
         w.pausedDuration = TimeInterval(snap.pausedDurationSec ?? 0)
         activeWorkout = w
         // The targets chosen at the start come back with the session, so the strap buzz and the spoken cues survive an OS kill.
-        if snap.targetSeconds != nil || snap.targetMeters != nil || snap.targetZone != nil {
-            workoutTarget = WorkoutTarget(seconds: snap.targetSeconds, meters: snap.targetMeters, zone: snap.targetZone)
+        if snap.targetSeconds != nil || snap.targetMeters != nil || snap.targetZone != nil || snap.targetStrain != nil {
+            workoutTarget = WorkoutTarget(seconds: snap.targetSeconds, meters: snap.targetMeters, zone: snap.targetZone, strain: snap.targetStrain)
         }
 
         // Rebuild the transient GPS lifecycle flag as well as the durable workout value. Without this,

@@ -33,6 +33,8 @@ enum ActiveWorkoutPersistence {
         var targetSeconds: Int? = nil
         var targetMeters: Double? = nil
         var targetZone: Int? = nil
+        /// The Strain the wearer aimed for, on the stored 0-100 axis. nil without one and on snapshots written before this field.
+        var targetStrain: Double? = nil
         /// The start screen's "Track route" switch. nil on a session started before it existed, which then takes the sport's default.
         var trackRoute: Bool? = nil
     }
@@ -67,7 +69,8 @@ enum ActiveWorkoutPersistence {
             pausedDurationSec: raw.pausedDurationSec.map { max(0, $0) },
             targetSeconds: raw.targetSeconds.flatMap { $0 > 0 ? $0 : nil },
             targetMeters: raw.targetMeters.flatMap { $0.isFinite && $0 > 0 ? $0 : nil },
-            targetZone: raw.targetZone.flatMap { (1...5).contains($0) ? $0 : nil }
+            targetZone: raw.targetZone.flatMap { (1...5).contains($0) ? $0 : nil },
+            targetStrain: raw.targetStrain.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         )
     }
 

@@ -18,8 +18,11 @@ struct NunaWorkoutGoal: Equatable {
     var km = 5.0
     var zoneOn = false
     var zone = 2
+    /// A Strain to reach, on the scale the wearer reads (0-21 or 0-100).
+    var strainOn = false
+    var strain = 10.0
 
-    var isFree: Bool { !timeOn && !distanceOn && !zoneOn }
+    var isFree: Bool { !timeOn && !distanceOn && !zoneOn && !strainOn }
 
     init() {}
 
@@ -29,6 +32,7 @@ struct NunaWorkoutGoal: Equatable {
         if let s = target.seconds { timeOn = true; minutes = max(1, s / 60) }
         if let m = target.meters { distanceOn = true; km = m / 1000 }
         if let z = target.zone { zoneOn = true; zone = z }
+        if let e = target.strain { strainOn = true; strain = e * UnitFormatter.effortScaleFactor }
     }
 
     /// Anya's session as a target: its length and the zone most of it is spent in. A session under 30 minutes is shown as 30, the shortest
@@ -319,29 +323,29 @@ struct NunaWorkoutStartView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Four activity shortcuts (the chosen one, then the recent ones) and a search tile that opens the full list: dark squares, the chosen
+    /// Five activity shortcuts (the chosen one, then the recent ones) and a search tile that opens the full list: dark squares, the chosen
     /// one with a blue outline.
     private var quickPicks: some View {
-        let defaults = ["Walking", "Running", "Strength Training", "Yoga"]
+        let defaults = ["Running", "Cycling", "Weightlifting", "Soccer", "Hiking"]
         let recents = RecentSportsPrefs.decode(recentSportsRaw)
         var names = recents.isEmpty ? defaults : recents
         let canonical = WorkoutSource.canonicalSport(chosen)
         names.removeAll { WorkoutSource.canonicalSport($0) == canonical }
         names.insert(chosen, at: 0)
-        let shown = Array(names.prefix(4))
-        return HStack(spacing: 14) {
+        let shown = Array(names.prefix(5))
+        return HStack(spacing: 9) {
             ForEach(shown, id: \.self) { name in
                 let selected = WorkoutSource.canonicalSport(name) == canonical
                 Button { chosen = name } label: {
-                    NunaActivityGlyph(name: name, size: 30)
+                    NunaActivityGlyph(name: name, size: 26)
                         .foregroundStyle(Color.white)
                         .frame(maxWidth: .infinity)
                         .aspectRatio(1, contentMode: .fit)
                         .background(selected ? Color(hex: "#0F2A45") : Color.white.opacity(0.11),
-                                    in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                         .overlay {
                             if selected {
-                                RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Self.accentBlue, lineWidth: 2.5)
+                                RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Self.accentBlue, lineWidth: 2.5)
                             }
                         }
                 }
@@ -351,12 +355,12 @@ struct NunaWorkoutStartView: View {
             }
             Button { showPicker = true } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(.nuna(size: 26, weight: .regular))
+                    .font(.nuna(size: 22, weight: .regular))
                     .foregroundStyle(Color.white)
                     .frame(maxWidth: .infinity)
                     .aspectRatio(1, contentMode: .fit)
-                    .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.white.opacity(0.28), lineWidth: 2))
+                    .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.28), lineWidth: 2))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Search activities"))
@@ -365,61 +369,145 @@ struct NunaWorkoutStartView: View {
 
     // MARK: Inline target
 
-    /// "<Activity> Target" with a green switch, then Duration (hrs), Distance (GPS only) and Zone, each ticked and filled in on the spot.
+    private static let zonePlanColors = ["#8FBBC9", "#4C9AB8", "#F2B33D", "#F26A2E", "#D8392B"]
+
+    /// The Strain that suits today, on the scale the wearer reads: the middle of today's optimal band, else 10.
+    private var recommendedStrain: Double {
+        let sex = UserDefaults.standard.string(forKey: "profile.sex") ?? ""
+        let denominator = StrainScorer.logMapDenominator(method: PuffinExperiment.effortMethod, sex: sex)
+        if let mid = optimalActivityEffortTarget(dayEffort: repo.today?.strain, recovery: repo.today?.recovery, denominator: denominator)?.midpoint {
+            return min(max((mid * UnitFormatter.effortScaleFactor * 2).rounded() / 2, 1), 20)
+        }
+        return 10
+    }
+
+    /// Planned minutes in each zone for the "Time in HR Zones" bar: today's plan when the zone is the one it aims at (its steps, scaled to the
+    /// duration), otherwise the whole duration in the chosen zone.
+    private var zonePlan: [(zone: Int, minutes: Int?)] {
+        guard goal.zoneOn else { return [] }
+        guard goal.timeOn else { return [(goal.zone, nil)] }
+        if let plan = dayPlan?.plan, plan.mainZone == goal.zone, plan.totalMinutes > 0 {
+            var byZone: [Int: Double] = [:]
+            for step in plan.steps { byZone[step.zone, default: 0] += Double(step.minutes) }
+            let scale = Double(goal.minutes) / Double(plan.totalMinutes)
+            let rows = byZone.keys.sorted().map { (zone: $0, minutes: Int((byZone[$0]! * scale).rounded())) }.filter { $0.minutes > 0 }
+            if !rows.isEmpty { return rows.map { ($0.zone, Optional($0.minutes)) } }
+        }
+        return [(goal.zone, goal.minutes)]
+    }
+
+    /// "<Activity> Target" with a green switch, then Duration (hrs), Distance (GPS only), Strain and Time in HR Zones, each ticked and filled
+    /// in on the spot; the zones row has an EDIT button and a bar of the planned minutes in each zone.
     private var targetCard: some View {
         let hours = Binding<Double>(get: { Double(goal.minutes) / 60 }, set: { goal.minutes = max(1, Int(($0 * 60).rounded())) })
         let perKm = UnitFormatter.milesPerKilometer
         let distance = Binding<Double>(
             get: { distanceSystem == .imperial ? goal.km * perKm : goal.km },
             set: { goal.km = distanceSystem == .imperial ? $0 / perKm : $0 })
-        let zone = Binding<Double>(get: { Double(goal.zone) }, set: { goal.zone = Int($0.rounded()) })
+        let strainMax = UnitFormatter.effortScaleFactor * 100
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 16) {
                 Toggle("", isOn: targetEnabledBinding)
                     .labelsHidden()
                     .tint(Self.accentGreen)
                 Text(verbatim: "\(String(localized: String.LocalizationValue(chosen))) \(String(localized: "Target"))")
-                    .font(.nuna(size: 22, weight: .semibold))
+                    .font(.nuna(size: 21, weight: .semibold))
                     .foregroundStyle(Color.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
             }
-            .padding(.bottom, 14)
+            .padding(.bottom, 12)
 
-            targetRow(title: "Duration", unit: "hrs", on: $goal.timeOn, value: hours, decimals: 1, range: 0.1...5)
+            rowDivider
+            targetRow(title: "Duration", unit: "hrs", on: $goal.timeOn) {
+                NunaTargetField(value: hours, enabled: goal.timeOn, range: 0.1...5, fill: Self.fieldFill,
+                                format: { String(format: "%d:%02d", Int(($0 * 60).rounded()) / 60, Int(($0 * 60).rounded()) % 60) },
+                                parse: Self.parseHours)
+            }
             if showsRoute {
                 rowDivider
-                targetRow(title: "Distance", unit: UnitFormatter.distanceUnit(distanceSystem), on: $goal.distanceOn,
-                          value: distance, decimals: 1, range: 0.1...100)
+                targetRow(title: "Distance", unit: UnitFormatter.distanceUnit(distanceSystem), on: $goal.distanceOn) {
+                    NunaTargetField(value: distance, enabled: goal.distanceOn, range: 0.1...100, fill: Self.fieldFill)
+                }
             }
             rowDivider
-            targetRow(title: "Zone", unit: "", on: $goal.zoneOn, value: zone, decimals: 0, range: 1...5)
-            if !goal.isFree {
+            targetRow(title: "Strain", unit: "", on: Binding(get: { goal.strainOn }, set: { on in
+                goal.strainOn = on
+                if on { goal.strain = min(max(goal.strain, 1), strainMax) }
+            })) {
+                NunaTargetField(value: $goal.strain, enabled: goal.strainOn, range: 0.5...strainMax, fill: Self.fieldFill)
+            }
+            rowDivider
+            targetRow(title: "Time in HR Zones", unit: "mins", on: $goal.zoneOn) {
                 Button { showTargetSetup = true } label: {
-                    HStack(spacing: 4) {
-                        Text("Plan and effort estimate")
-                        Image(systemName: "chevron.right")
+                    HStack(spacing: 8) {
+                        Image(systemName: "pencil").font(.nuna(size: 15, weight: .semibold))
+                        Text("EDIT").font(.nuna(size: 15, weight: .heavy)).tracking(1.2)
                     }
-                    .font(.nuna(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.6))
-                    .frame(minHeight: NoopButtonMetrics.minHitTarget, alignment: .leading)
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 16)
+                    .frame(height: 48)
+                    .background(Self.fieldFill, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .padding(.top, 4)
+                .accessibilityLabel(Text("Edit zone target"))
             }
+            if goal.zoneOn { zonePlanBar.padding(.top, 6) }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 20)
         .background(Self.cardFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
+    /// One coloured segment per zone, as wide as its share of the planned minutes, with "Zone N" and the minutes under it.
+    private var zonePlanBar: some View {
+        let rows = zonePlan
+        let total = max(rows.reduce(0) { $0 + ($1.minutes ?? 0) }, 1)
+        return GeometryReader { geo in
+            let gap: CGFloat = 3
+            let usable = geo.size.width - gap * CGFloat(max(rows.count - 1, 0))
+            HStack(alignment: .top, spacing: gap) {
+                ForEach(rows.indices, id: \.self) { i in
+                    let row = rows[i]
+                    let width = rows.count == 1 ? geo.size.width : usable * CGFloat(row.minutes ?? 0) / CGFloat(total)
+                    let color = Color(hex: Self.zonePlanColors[min(max(row.zone, 1), 5) - 1])
+                    VStack(spacing: 6) {
+                        Capsule().fill(color).frame(height: 8)
+                        Text(verbatim: String(localized: "Zone \(row.zone)"))
+                            .font(.nuna(size: 16, weight: .bold))
+                            .foregroundStyle(color)
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                        Text(verbatim: row.minutes.map { String(format: "%d:00", $0) } ?? "--")
+                            .font(.nuna(size: 15, weight: .semibold, design: NunaType.design)).monospacedDigit()
+                            .foregroundStyle(Color.white)
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                    }
+                    .frame(width: width)
+                }
+            }
+        }
+        .frame(height: 62)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: zonePlan.map { "Zone \($0.zone) " + ($0.minutes.map { "\($0) min" } ?? "") }.joined(separator: ", ")))
+    }
+
+    /// "1:30" or "1.5" or "1,5" as hours.
+    private static func parseHours(_ text: String) -> Double? {
+        let t = text.replacingOccurrences(of: ",", with: ".")
+        if let colon = t.firstIndex(of: ":") {
+            guard let h = Double(t[..<colon].isEmpty ? "0" : String(t[..<colon])), let m = Double(String(t[t.index(after: colon)...]).isEmpty ? "0" : String(t[t.index(after: colon)...])) else { return nil }
+            return h + m / 60
+        }
+        return Double(t)
+    }
+
     private var rowDivider: some View {
         Rectangle().fill(Color.white.opacity(0.10)).frame(height: 1)
     }
 
-    private func targetRow(title: LocalizedStringKey, unit: String, on: Binding<Bool>, value: Binding<Double>,
-                           decimals: Int, range: ClosedRange<Double>) -> some View {
+    private func targetRow<Trailing: View>(title: LocalizedStringKey, unit: String, on: Binding<Bool>,
+                                           @ViewBuilder trailing: () -> Trailing) -> some View {
         HStack(spacing: 14) {
             Button {
                 on.wrappedValue.toggle()
@@ -428,9 +516,8 @@ struct NunaWorkoutStartView: View {
             } label: {
                 ZStack {
                     if on.wrappedValue {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(LinearGradient(colors: [Color(hex: "#5AB0FF"), Color(hex: "#1E6FD6")], startPoint: .top, endPoint: .bottom))
-                        Image(systemName: "checkmark").font(.nuna(size: 15, weight: .heavy)).foregroundStyle(Color.black)
+                        RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color(hex: "#5BAEEA"))
+                        Image(systemName: "checkmark").font(.nuna(size: 15, weight: .heavy)).foregroundStyle(Color(hex: "#0B2338"))
                     } else {
                         RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.white.opacity(0.45), lineWidth: 2.5)
                     }
@@ -445,6 +532,7 @@ struct NunaWorkoutStartView: View {
                 Text(title)
                     .font(.nuna(size: 20, weight: .semibold))
                     .foregroundStyle(Color.white)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 if !unit.isEmpty {
                     Text("(\(unit))")
                         .font(.nuna(size: 18, weight: .regular))
@@ -452,9 +540,9 @@ struct NunaWorkoutStartView: View {
                 }
             }
             Spacer(minLength: 0)
-            NunaTargetField(value: value, enabled: on.wrappedValue, decimals: decimals, range: range, fill: Self.fieldFill)
+            trailing()
         }
-        .frame(minHeight: 84)
+        .frame(minHeight: 70)
     }
 
     private var locationStatus: some View {
@@ -519,6 +607,7 @@ struct NunaWorkoutStartView: View {
             parts.append(String(format: "%.1f %@", locale: AppLanguage.activeLocale, value, UnitFormatter.distanceUnit(distanceSystem)))
         }
         if goal.zoneOn { parts.append(String(localized: "Zone \(goal.zone)")) }
+        if goal.strainOn { parts.append(String(localized: "Strain \(String(format: "%.1f", locale: AppLanguage.activeLocale, goal.strain))")) }
         return parts.isEmpty ? String(localized: "Off") : parts.joined(separator: " · ")
     }
 
@@ -561,9 +650,12 @@ struct NunaWorkoutStartView: View {
                 .frame(height: 28)
                 .allowsHitTesting(false)
             Button { begin() } label: {
-                Text(model.activeWorkout == nil ? "START" : "VIEW ACTIVE WORKOUT")
-                    .font(.nuna(size: 19, weight: .heavy))
-                    .tracking(2.4)
+                Text(verbatim: model.activeWorkout == nil
+                     ? String(localized: "START") + " " + String(localized: String.LocalizationValue(chosen)).uppercased()
+                     : String(localized: "VIEW ACTIVE WORKOUT"))
+                    .font(.nuna(size: 18, weight: .heavy))
+                    .tracking(2.2)
+                    .lineLimit(1).minimumScaleFactor(0.6)
                     .foregroundStyle(Color.black)
                     .frame(maxWidth: .infinity)
                     .frame(height: 60)
@@ -599,8 +691,10 @@ struct NunaWorkoutStartView: View {
     private func applyAnyaDefaults() {
         guard !didApplyAnya, let plan = dayPlan?.plan else { return }
         didApplyAnya = true
+        if !goal.strainOn { goal.strain = recommendedStrain }
         guard planned == nil, goal.isFree, !isStrength else { return }
         goal = .suggested(by: plan)
+        goal.strain = recommendedStrain
         lastGoal = goal
     }
 
@@ -646,45 +740,72 @@ struct NunaWorkoutStartView: View {
             model.workoutTarget = goal.isFree ? nil : .init(
                 seconds: goal.timeOn ? goal.minutes * 60 : nil,
                 meters: goal.distanceOn ? goal.km * 1000 : nil,
-                zone: goal.zoneOn ? goal.zone : nil)
+                zone: goal.zoneOn ? goal.zone : nil,
+                strain: goal.strainOn ? goal.strain / UnitFormatter.effortScaleFactor : nil)
             live = true
         }
     }
 }
 
-/// A number box for a target: the value on a dark field, two dashes while its row is off. Typing sets the target; leaving the field tidies it.
+/// A number box for a target: the value on a dark field, empty (two dashes) while its row is off. Typing sets the target; leaving the field
+/// tidies it. `format` and `parse` let a box show hours as h:mm.
 private struct NunaTargetField: View {
     @Binding var value: Double
     let enabled: Bool
-    let decimals: Int
     let range: ClosedRange<Double>
     let fill: Color
+    var format: ((Double) -> String)?
+    var parse: ((String) -> Double?)?
     @State private var text = ""
     @FocusState private var focused: Bool
 
     var body: some View {
         TextField("--", text: $text)
-            .keyboardType(decimals > 0 ? .decimalPad : .numberPad)
+            .keyboardType(.numbersAndPunctuation)
             .multilineTextAlignment(.center)
             .font(.nuna(size: 20, weight: .bold, design: NunaType.design))
             .monospacedDigit()
             .foregroundStyle(Color.white)
-            .frame(width: 62, height: 48)
+            .frame(width: 78, height: 48)
             .background(fill, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             .focused($focused)
             .disabled(!enabled)
-            .onAppear { text = enabled ? format(value) : "" }
-            .onChange(of: enabled) { _, on in text = on ? format(value) : "" }
-            .onChange(of: value) { _, v in if !focused { text = enabled ? format(v) : "" } }
+            .onAppear { text = shown(value) }
+            .onChange(of: enabled) { _, _ in text = shown(value) }
+            .onChange(of: value) { _, v in if !focused { text = shown(v) } }
             .onChange(of: text) { _, t in
-                guard focused, let d = Double(t.replacingOccurrences(of: ",", with: ".")), d > 0 else { return }
+                guard focused, let d = parsed(t), d > 0 else { return }
                 value = min(max(d, range.lowerBound), range.upperBound)
             }
-            .onChange(of: focused) { _, f in if !f { text = enabled ? format(value) : "" } }
+            .onChange(of: focused) { _, f in if !f { text = shown(value) } }
     }
 
-    private func format(_ v: Double) -> String {
-        decimals > 0 ? String(format: "%.\(decimals)f", locale: AppLanguage.activeLocale, v) : String(Int(v.rounded()))
+    private func shown(_ v: Double) -> String {
+        guard enabled else { return "" }
+        return format?(v) ?? String(format: "%.1f", locale: AppLanguage.activeLocale, v)
+    }
+
+    private func parsed(_ t: String) -> Double? {
+        parse?(t) ?? Double(t.replacingOccurrences(of: ",", with: "."))
+    }
+}
+
+/// A flat line with small jitters and a few sharp beats, the same on every draw.
+private struct PulseLine: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        let mid = r.midY
+        var x: CGFloat = 0
+        p.move(to: CGPoint(x: 0, y: mid))
+        var i = 0
+        while x < r.width {
+            x += 4; i += 1
+            var y = mid + CGFloat(sin(Double(i) * 1.9) * 2.2 + sin(Double(i) * 0.6) * 1.4)
+            if i % 17 == 0 { y = mid - 20 } else if i % 17 == 1 { y = mid + 9 }
+            if i % 29 == 0 { y = mid - 13 }
+            p.addLine(to: CGPoint(x: x, y: y))
+        }
+        return p
     }
 }
 
@@ -706,11 +827,11 @@ private struct NunaStartPulseDisc: View {
                 ctx.stroke(path, with: .color(Color(hex: "#2C7BC4").opacity(0.22)), lineWidth: 1)
             }
             .mask(RadialGradient(colors: [.white, .clear], center: .center, startRadius: 40, endRadius: 230))
-            // The line, with a soft glow.
-            Rectangle().fill(blue).frame(height: 2).blur(radius: 4).opacity(0.8)
-            Rectangle().fill(blue).frame(height: 2)
+            // The pulse line, with a soft glow; the disc covers its middle.
+            PulseLine().stroke(blue, lineWidth: 2).blur(radius: 4).opacity(0.8).frame(height: 60)
+            PulseLine().stroke(blue, style: StrokeStyle(lineWidth: 2, lineJoin: .round)).frame(height: 60)
             Circle()
-                .fill(LinearGradient(colors: [Color(hex: "#10324F"), Color(hex: "#0B2338")], startPoint: .top, endPoint: .bottom))
+                .fill(LinearGradient(colors: [Color(hex: "#0F2C45"), Color(hex: "#0A1D2E")], startPoint: .top, endPoint: .bottom))
                 .frame(width: 176, height: 176)
                 .overlay(Circle().stroke(blue.opacity(0.18), lineWidth: 1))
             VStack(spacing: 2) {
@@ -1404,6 +1525,7 @@ struct NunaLiveWorkoutView: View {
     @State private var confirmEnd = false
     @State private var goalHit = false
     @State private var distanceHit = false
+    @State private var strainHit = false
     @State private var lastBuzz = Date.distantPast
     @State private var selectedTab = LiveTab.effort
     @State private var showCamera = false
@@ -1477,6 +1599,7 @@ struct NunaLiveWorkoutView: View {
             if let w = model.activeWorkout {
                 if goal.timeOn, w.elapsed(at: Date()) >= Double(goal.minutes * 60) { goalHit = true }
                 if goal.distanceOn, model.gpsRecorder.distanceM >= goal.km * 1000 { distanceHit = true }
+                if goal.strainOn, w.liveStrain * UnitFormatter.effortScaleFactor >= goal.strain { strainHit = true }
             }
         }
         .onDisappear {
@@ -1658,7 +1781,7 @@ struct NunaLiveWorkoutView: View {
         }
         .fullScreenCover(isPresented: $showCamera) { NunaLiveCameraView(hideBpm: hideBpm).environmentObject(model) }
         .onChange(of: Int(elapsed)) { _, _ in
-            checkGoal(elapsed: elapsed, zone: zone, distance: gps.distanceM)
+            checkGoal(elapsed: elapsed, zone: zone, distance: gps.distanceM, strain: w.liveStrain)
             if routeOn { trackPace(distance: gps.distanceM, elapsed: elapsed) }
         }
         .onChange(of: routeOn) { _, on in if !on, selectedTab == .map { selectedTab = .effort } }
@@ -2126,6 +2249,7 @@ struct NunaLiveWorkoutView: View {
         }
         // The zone only, as a number: the range in bpm is on the Heart rate tab.
         if goal.zoneOn { targetParts.append(String(localized: "Zone \(goal.zone)")) }
+        if goal.strainOn { targetParts.append(String(localized: "Strain \(String(format: "%.1f", locale: AppLanguage.activeLocale, goal.strain))")) }
         let targetText = targetParts.joined(separator: " · ")
         return Text(verbatim: targetText)
             .font(.nuna(size: NunaTypeSize.h3, weight: .bold, design: NunaType.design))
@@ -2361,8 +2485,9 @@ struct NunaLiveWorkoutView: View {
         }
     }
 
-    private func checkGoal(elapsed: TimeInterval, zone: Int, distance: Double) {
+    private func checkGoal(elapsed: TimeInterval, zone: Int, distance: Double, strain: Double) {
         guard zoneBuzz else { return }
+        if goal.strainOn, !strainHit, strain * UnitFormatter.effortScaleFactor >= goal.strain { strainHit = true; cue(loops: 3) }
         if goal.timeOn, !goalHit, elapsed >= Double(goal.minutes * 60) { goalHit = true; cue(loops: 3) }
         if goal.distanceOn, !distanceHit, distance >= goal.km * 1000 { distanceHit = true; cue(loops: 3) }
         if goal.zoneOn, zone > 0, zone != goal.zone, Date().timeIntervalSince(lastBuzz) > 45 { lastBuzz = Date(); cue(loops: 1) }
