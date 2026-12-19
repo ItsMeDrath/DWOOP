@@ -1771,7 +1771,7 @@ struct NunaLiveWorkoutView: View {
                 VStack(spacing: 18) {
                     header(w, elapsed: elapsed)
                     tabPills(tabOptions, current: tab)
-                    if !goal.isFree { sessionProgress(w, elapsed: elapsed, distance: gps.distanceM) }
+                    if goal.timeOn || goal.distanceOn { sessionProgress(w, elapsed: elapsed, distance: gps.distanceM) }
                 }
                 .padding(.horizontal, NunaSpacing.screenH)
                 .padding(.top, 8)
