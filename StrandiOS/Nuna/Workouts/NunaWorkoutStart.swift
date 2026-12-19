@@ -2291,18 +2291,21 @@ struct NunaLiveWorkoutView: View {
         if goal.zoneOn { targetParts.append(String(localized: "Zone \(goal.zone)")) }
         if goal.strainOn { targetParts.append(String(localized: "Strain \(String(format: "%.1f", locale: AppLanguage.activeLocale, goal.strain))")) }
         let targetText = targetParts.joined(separator: " · ")
+        let showTargetText = !(goal.timeOn && goal.distanceOn)
         let progressColor = zone > 0 && zone <= Self.zoneColors.count
             ? Self.zoneColors[zone - 1]
             : Color.white
-        return VStack(spacing: 8) {
-            Text(verbatim: targetText)
-                .font(.nuna(size: NunaTypeSize.h3, weight: .bold, design: NunaType.design))
-                .foregroundStyle(NunaPalette.textPrimary)
-                .monospacedDigit()
-                .lineLimit(2)
-                .minimumScaleFactor(0.75)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, alignment: .center)
+        return VStack(spacing: showTargetText ? 8 : 0) {
+            if showTargetText {
+                Text(verbatim: targetText)
+                    .font(.nuna(size: NunaTypeSize.h3, weight: .bold, design: NunaType.design))
+                    .foregroundStyle(NunaPalette.textPrimary)
+                    .monospacedDigit()
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
                     Capsule().fill(NunaPalette.card)
