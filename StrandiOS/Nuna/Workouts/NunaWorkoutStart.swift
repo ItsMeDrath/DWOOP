@@ -478,25 +478,24 @@ struct NunaWorkoutStartView: View {
         }
     }
 
-    /// Compact five-zone target pills, using the same colours as the live HR-zone display.
-    /// The selected target zone is bright and outlined; the remaining zones stay subdued.
+    /// Five-zone target strip. The target marker is a slim rectangular bar above its zone.
     private var zonePlanBar: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 8) {
             ForEach(1...5, id: \.self) { zone in
                 let color = NunaHeartBeat.zoneColors[zone - 1]
                 let selected = goal.zoneOn && goal.zone == zone
-                Capsule()
-                    .fill(color.opacity(selected ? 1 : 0.24))
-                    .overlay {
-                        Capsule().stroke(Color.white.opacity(selected ? 0.95 : 0), lineWidth: 1.5)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 10)
-                    .shadow(color: selected ? color.opacity(0.55) : .clear, radius: selected ? 5 : 0)
-                    .accessibilityLabel(Text(verbatim: "Zone \(zone) target" + (selected ? ", selected" : "")))
+                VStack(spacing: 3) {
+                    RoundedRectangle(cornerRadius: 1, style: .continuous)
+                        .fill(selected ? color : .clear)
+                        .frame(height: 5)
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(color.opacity(selected ? 1 : 0.24))
+                        .frame(height: 10)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel(Text(verbatim: "Zone \(zone) target" + (selected ? ", selected" : "")))
             }
         }
-        .frame(height: 12)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: "Target heart rate zone \(goal.zone)"))
     }
@@ -1981,21 +1980,35 @@ struct NunaLiveWorkoutView: View {
         }
     }
 
-    /// Six segments, Zone 0 to Zone 5, each with the time spent in it. The segment the heart rate is in is a taller white double bar (a
-    /// zone colour from Zone 1 up) with a handle showing how far through the zone it is, and is named underneath.
+    /// Six zones, with a live-zone marker above the segments and a thinner target marker below it
+    /// when the live and target zones differ. The moving white indicator shows progress through the live zone.
     private func zoneBar(seconds: [Int], current: Int?, level: Double?) -> some View {
         let dim = ["#2A3237", "#3A4348", "#1F4660", "#204A3C", "#5A4528", "#6B2F1E"]
+        let target = goal.zoneOn ? goal.zone : nil
         return HStack(alignment: .top, spacing: 8) {
             ForEach(0..<6, id: \.self) { z in
                 let isCurrent = current == z
+                let isTarget = target == z
                 let fill = z == 0 ? Color.white : NunaHeartBeat.zoneColors[z - 1]
-                VStack(spacing: 8) {
+                VStack(spacing: 5) {
+                    // The live zone gets the thicker marker. If it is also the target, one marker represents both.
+                    RoundedRectangle(cornerRadius: 1, style: .continuous)
+                        .fill(isCurrent ? fill : .clear)
+                        .frame(height: isCurrent ? 15 : 0)
+                    if isTarget && !isCurrent {
+                        RoundedRectangle(cornerRadius: 1, style: .continuous)
+                            .fill(fill)
+                            .frame(height: 5)
+                    } else if isCurrent {
+                        Color.clear.frame(height: 0)
+                    } else {
+                        Color.clear.frame(height: 0)
+                    }
                     ZStack {
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(isCurrent ? fill : Color(hex: dim[z]))
+                            .frame(height: 10)
                         if isCurrent {
-                            VStack(spacing: 5) {
-                                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(fill).frame(height: 11)
-                                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(fill).frame(height: 11)
-                            }
                             GeometryReader { geo in
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                                     .fill(Color.white)
@@ -2003,8 +2016,6 @@ struct NunaLiveWorkoutView: View {
                                     .frame(width: 11, height: 28)
                                     .position(x: 6 + (geo.size.width - 12) * CGFloat(min(max(level ?? 0, 0), 1)), y: geo.size.height / 2)
                             }
-                        } else {
-                            RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color(hex: dim[z])).frame(height: 10)
                         }
                     }
                     .frame(height: 28)
