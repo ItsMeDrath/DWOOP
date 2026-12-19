@@ -2022,13 +2022,13 @@ struct NunaLiveWorkoutView: View {
                     }
                     .frame(height: 14)
                     zoneTime(seconds[z], bright: isCurrent)
-                    Text(verbatim: isCurrent ? String(localized: "Zone \\(z)") : " ")
+                    Text(verbatim: isCurrent ? String(localized: "Zone \(z)") : " ")
                         .font(.nuna(size: 15, weight: .semibold))
                         .foregroundStyle(Color.white)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(verbatim: String(localized: "Zone \\(z)") + " " + zoneClock(seconds[z])))
+                .accessibilityLabel(Text(verbatim: String(localized: "Zone \(z)") + " " + zoneClock(seconds[z])))
             }
         }
     }
