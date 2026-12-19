@@ -1789,7 +1789,8 @@ struct NunaLiveWorkoutView: View {
                                     activityRing(w, bpm: bpm, zone: zone, color: tone,
                                                  size: min(330,
                                                            max(188, viewport.size.height - NunaSpacing.section * 2 - 80)))
-                                    effortHeartRate(bpm: bpm, color: tone)
+                                    zoneBar(seconds: zoneSeconds(w, now: now), current: bpm == nil ? nil : zone,
+                                            level: bpm.map { zoneLevel(bpm: $0, zone: zone) })
                                 }
                                 if !liveActivitiesOn { liveActivityOffCard }
                             }
@@ -2445,7 +2446,10 @@ struct NunaLiveWorkoutView: View {
                 .foregroundStyle(NunaPalette.textSecondary)
                 .multilineTextAlignment(.center)
         } else {
-            statisticsRow(tiles)
+            bigStatRow(tiles.map { tile in
+                let value = tile.unit.isEmpty ? tile.value : tile.value + " " + tile.unit
+                return (value, tile.label)
+            })
         }
     }
 
