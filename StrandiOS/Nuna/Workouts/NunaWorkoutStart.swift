@@ -428,7 +428,6 @@ struct NunaWorkoutStartView: View {
         let distance = Binding<Double>(
             get: { distanceSystem == .imperial ? goal.km * perKm : goal.km },
             set: { goal.km = distanceSystem == .imperial ? $0 / perKm : $0 })
-        let strainMax = UnitFormatter.effortScaleFactor * 100
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 16) {
                 Toggle("", isOn: targetEnabledBinding)
@@ -456,13 +455,6 @@ struct NunaWorkoutStartView: View {
                 }
             }
             rowDivider
-            targetRow(title: "Strain", unit: "", on: Binding(get: { goal.strainOn }, set: { on in
-                goal.strainOn = on
-                if on { goal.strain = min(max(goal.strain, 1), strainMax) }
-            })) {
-                NunaTargetField(value: $goal.strain, enabled: goal.strainOn, range: 0.5...strainMax, fill: Self.fieldFill)
-            }
-            rowDivider
             targetRow(title: "Time in HR Zones", unit: "mins", on: $goal.zoneOn) {
                 Button { showTargetSetup = true } label: {
                     HStack(spacing: 8) {
@@ -486,36 +478,27 @@ struct NunaWorkoutStartView: View {
         }
     }
 
-    /// One coloured segment per zone, as wide as its share of the planned minutes, with "Zone N" and the minutes under it.
+    /// Compact five-zone target pills, using the same colours as the live HR-zone display.
+    /// The selected target zone is bright and outlined; the remaining zones stay subdued.
     private var zonePlanBar: some View {
-        let rows = zonePlan
-        let total = max(rows.reduce(0) { $0 + ($1.minutes ?? 0) }, 1)
-        return GeometryReader { geo in
-            let gap: CGFloat = 3
-            let usable = geo.size.width - gap * CGFloat(max(rows.count - 1, 0))
-            HStack(alignment: .top, spacing: gap) {
-                ForEach(rows.indices, id: \.self) { i in
-                    let row = rows[i]
-                    let width = rows.count == 1 ? geo.size.width : usable * CGFloat(row.minutes ?? 0) / CGFloat(total)
-                    let color = Color(hex: Self.zonePlanColors[min(max(row.zone, 1), 5) - 1])
-                    VStack(spacing: 6) {
-                        Capsule().fill(color).frame(height: 8)
-                        Text(verbatim: String(localized: "Zone \(row.zone)"))
-                            .font(.nuna(size: 16, weight: .bold))
-                            .foregroundStyle(color)
-                            .lineLimit(1).minimumScaleFactor(0.5)
-                        Text(verbatim: row.minutes.map { String(format: "%d:00", $0) } ?? "--")
-                            .font(.nuna(size: 15, weight: .semibold, design: NunaType.design)).monospacedDigit()
-                            .foregroundStyle(Color.white)
-                            .lineLimit(1).minimumScaleFactor(0.5)
+        HStack(spacing: 5) {
+            ForEach(1...5, id: \.self) { zone in
+                let color = NunaHeartBeat.zoneColors[zone - 1]
+                let selected = goal.zoneOn && goal.zone == zone
+                Capsule()
+                    .fill(color.opacity(selected ? 1 : 0.24))
+                    .overlay {
+                        Capsule().stroke(Color.white.opacity(selected ? 0.95 : 0), lineWidth: 1.5)
                     }
-                    .frame(width: width)
-                }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 10)
+                    .shadow(color: selected ? color.opacity(0.55) : .clear, radius: selected ? 5 : 0)
+                    .accessibilityLabel(Text(verbatim: "Zone \(zone) target" + (selected ? ", selected" : "")))
             }
         }
-        .frame(height: 62)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: zonePlan.map { "Zone \($0.zone) " + ($0.minutes.map { "\($0) min" } ?? "") }.joined(separator: ", ")))
+        .frame(height: 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: "Target heart rate zone \(goal.zone)"))
     }
 
     /// "1:30" or "1.5" or "1,5" as hours.
