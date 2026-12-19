@@ -108,13 +108,6 @@ struct NunaLiftSessionView: View {
                 Text("No session running").font(.nuna(size: 16, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary)
             }
         }
-        .background {
-            TwoFingerMinimizeSwipe {
-                guard session.engine != nil, summaryId == nil else { return }
-                session.isPresented = false
-            }
-            .frame(width: 1, height: 1)
-        }
         .preferredColorScheme(NunaTheme.colorScheme)
         .toolbar { ToolbarItemGroup(placement: .keyboard) {
             Spacer()
@@ -988,89 +981,6 @@ private struct NunaSwipeToDelete: ViewModifier {
 
 private extension View {
     func nunaSwipeToDelete(enabled: Bool, onDelete: @escaping () -> Void) -> some View { modifier(NunaSwipeToDelete(enabled: enabled, onDelete: onDelete)) }
-}
-
-/// Installs a two-finger downward pan on the hosting view so ordinary one-finger scrolling
-/// and horizontal gestures never minimize an active session.
-private struct TwoFingerMinimizeSwipe: UIViewRepresentable {
-    let onMinimize: () -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(onMinimize: onMinimize) }
-    private final class AnchorView: UIView {
-        var onWindowChange: ((UIView) -> Void)?
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            onWindowChange?(self)
-        }
-    }
-
-    func makeUIView(context: Context) -> UIView {
-        let anchor = AnchorView(frame: .zero)
-        anchor.backgroundColor = .clear
-        anchor.onWindowChange = { [weak coordinator = context.coordinator] view in
-            DispatchQueue.main.async { coordinator?.install(from: view) }
-        }
-        return anchor
-    }
-    func updateUIView(_ uiView: UIView, context: Context) {
-        context.coordinator.onMinimize = onMinimize
-        (uiView as? AnchorView)?.onWindowChange = { [weak coordinator = context.coordinator] view in
-            DispatchQueue.main.async { coordinator?.install(from: view) }
-        }
-        DispatchQueue.main.async { context.coordinator.install(from: uiView) }
-    }
-    static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
-        (uiView as? AnchorView)?.onWindowChange = nil
-        coordinator.uninstall()
-    }
-
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var onMinimize: () -> Void
-        private lazy var pan: UIPanGestureRecognizer = {
-            let gesture = UIPanGestureRecognizer(target: self, action: #selector(handlePan(_:)))
-            gesture.minimumNumberOfTouches = 2
-            gesture.maximumNumberOfTouches = 2
-            gesture.cancelsTouchesInView = false
-            gesture.delegate = self
-            return gesture
-        }()
-        init(onMinimize: @escaping () -> Void) { self.onMinimize = onMinimize }
-        func install(from anchor: UIView) {
-            guard anchor.window != nil else { return }
-            // Attach to this screen's hosting controller, not a stale ancestor from a previous presentation.
-            var responder: UIResponder? = anchor
-            var target: UIView?
-            while let current = responder {
-                if let controller = current as? UIViewController {
-                    target = controller.view
-                    break
-                }
-                responder = current.next
-            }
-            if target == nil {
-                var fallback = anchor
-                while let parent = fallback.superview, !(parent is UIWindow) { fallback = parent }
-                target = fallback
-            }
-            guard let target else { return }
-            // UIKit may detach a recognizer while a sheet/cover is dismissed and later reused.
-            // Check the recognizer's actual attachment, not only the last view we intended to install it on.
-            if pan.view === target { return }
-            pan.view?.removeGestureRecognizer(pan)
-            target.addGestureRecognizer(pan)
-        }
-        func uninstall() {
-            pan.view?.removeGestureRecognizer(pan)
-        }
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
-                               shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
-        @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
-            guard gesture.state == .ended else { return }
-            let translation = gesture.translation(in: gesture.view)
-            let velocity = gesture.velocity(in: gesture.view)
-            guard translation.y > 100, translation.y > abs(translation.x) * 1.25, velocity.y > 0 else { return }
-            onMinimize()
-        }
-    }
 }
 
 #endif
