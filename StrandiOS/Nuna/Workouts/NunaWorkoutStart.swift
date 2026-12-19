@@ -598,7 +598,7 @@ struct NunaWorkoutStartView: View {
                 .allowsHitTesting(false)
             Button { begin() } label: {
                 Text(verbatim: model.activeWorkout == nil
-                     ? String(localized: "START") + " " + String(localized: String.LocalizationValue(chosen)).uppercased()
+                     ? String(localized: "START")
                      : String(localized: "VIEW ACTIVE WORKOUT"))
                     .font(.nuna(size: 18, weight: .heavy))
                     .tracking(2.2)
