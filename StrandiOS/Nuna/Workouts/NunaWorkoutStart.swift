@@ -812,6 +812,8 @@ private struct PulseLine: Shape {
 /// The start screen's heart rate: a navy disc with a blue heart, the reading and BPM, on a faint blue grid, with a line through it edge to edge.
 private struct NunaStartPulseDisc: View {
     let bpm: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
     private let blue = Color(hex: "#1E90FF")
 
     var body: some View {
@@ -831,13 +833,18 @@ private struct NunaStartPulseDisc: View {
             PulseLine().stroke(blue, lineWidth: 2).blur(radius: 4).opacity(0.8).frame(height: 60)
             PulseLine().stroke(blue, style: StrokeStyle(lineWidth: 2, lineJoin: .round)).frame(height: 60)
             Circle()
-                .fill(LinearGradient(colors: [Color(hex: "#0F2C45"), Color(hex: "#0A1D2E")], startPoint: .top, endPoint: .bottom))
+                // Translucent like WHOOP: the live ECG remains visible through the HR disc.
+                .fill(Color(hex: "#071522").opacity(0.48))
+                .background(.ultraThinMaterial.opacity(0.18), in: Circle())
                 .frame(width: 176, height: 176)
-                .overlay(Circle().stroke(blue.opacity(0.18), lineWidth: 1))
+                .overlay(Circle().stroke(blue.opacity(0.22), lineWidth: 1))
             VStack(spacing: 2) {
                 Image(systemName: "heart.fill")
                     .font(.nuna(size: 28, weight: .bold))
                     .foregroundStyle(blue)
+                    .scaleEffect(pulse ? 1.12 : 0.92)
+                    .shadow(color: blue.opacity(pulse ? 0.55 : 0.18), radius: pulse ? 10 : 3)
+                    .animation(.easeInOut(duration: 30 / Double(max(bpm ?? 60, 40))).repeatForever(autoreverses: true), value: pulse)
                 Text(verbatim: bpm.map(String.init) ?? "–")
                     .font(.nuna(size: 66, weight: .bold, design: NunaType.design))
                     .monospacedDigit()
@@ -851,6 +858,12 @@ private struct NunaStartPulseDisc: View {
         }
         .frame(height: 270)
         .frame(maxWidth: .infinity)
+        .onAppear { if !reduceMotion { pulse = true } }
+        .onChange(of: bpm) { _, _ in
+            guard !reduceMotion else { return }
+            // Restart the beat timing when the live reading changes.
+            pulse.toggle()
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(bpm.map { "Heart rate \($0) bpm" } ?? String(localized: "Heart rate unavailable")))
     }
@@ -2060,6 +2073,11 @@ struct NunaLiveWorkoutView: View {
         ZStack {
             NunaLiveRouteMap(gps: model.gpsRecorder, recenter: recenterToken)
                 .ignoresSafeArea()
+            // WHOOP's Map tab uses a consistent dark veil over the entire map, not only a
+            // heavy fade at the top and bottom. Keep the route and map labels visible below it.
+            Color.black.opacity(0.30)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
             VStack(spacing: 0) {
                 LinearGradient(colors: [Color.black.opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
                     .frame(height: 220)
