@@ -336,12 +336,14 @@ struct NunaWorkoutStartView: View {
             ForEach(shown, id: \.self) { name in
                 let selected = WorkoutSource.canonicalSport(name) == canonical
                 Button { chosen = name } label: {
-                    NunaActivityGlyph(name: name, size: 26)
-                        .foregroundStyle(Color.white)
-                        .frame(maxWidth: .infinity)
-                        .aspectRatio(1, contentMode: .fit)
-                        .background(selected ? Color(hex: "#0F2A45") : Color.white.opacity(0.11),
-                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(selected ? Color(hex: "#0F2A45") : Color.white.opacity(0.11))
+                        NunaActivityGlyph(name: name, size: 26)
+                            .foregroundStyle(Color.white)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .aspectRatio(1, contentMode: .fit)
                         .overlay {
                             if selected {
                                 RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Self.accentBlue, lineWidth: 2.5)
@@ -1989,19 +1991,20 @@ struct NunaLiveWorkoutView: View {
                 let isCurrent = current == z
                 let isTarget = target == z
                 let fill = z == 0 ? Color.white : NunaHeartBeat.zoneColors[z - 1]
-                VStack(spacing: 5) {
-                    // The live zone gets the thicker marker. If it is also the target, one marker represents both.
-                    RoundedRectangle(cornerRadius: 1, style: .continuous)
-                        .fill(isCurrent ? fill : .clear)
-                        .frame(height: isCurrent ? 15 : 0)
-                    if isTarget && !isCurrent {
+                VStack(spacing: 2) {
+                    // Keep the live/target marker close to, and directly aligned with, its zone segment.
+                    if isCurrent {
+                        RoundedRectangle(cornerRadius: 1, style: .continuous)
+                            .fill(fill)
+                            .frame(height: 15)
+                            .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1)
+                            .overlay(RoundedRectangle(cornerRadius: 1).stroke(Color.black.opacity(0.65), lineWidth: 0.8))
+                    } else if isTarget {
                         RoundedRectangle(cornerRadius: 1, style: .continuous)
                             .fill(fill)
                             .frame(height: 5)
-                    } else if isCurrent {
-                        Color.clear.frame(height: 0)
-                    } else {
-                        Color.clear.frame(height: 0)
+                            .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1)
+                            .overlay(RoundedRectangle(cornerRadius: 1).stroke(Color.black.opacity(0.65), lineWidth: 0.8))
                     }
                     ZStack {
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
@@ -2011,7 +2014,8 @@ struct NunaLiveWorkoutView: View {
                             GeometryReader { geo in
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                                     .fill(Color.white)
-                                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Color.white, lineWidth: 2))
+                                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Color.black.opacity(0.9), lineWidth: 1.5))
+                                    .shadow(color: .black.opacity(0.9), radius: 2, x: 0, y: 1)
                                     .frame(width: 11, height: 28)
                                     .position(x: 6 + (geo.size.width - 12) * CGFloat(min(max(level ?? 0, 0), 1)), y: geo.size.height / 2)
                             }
@@ -2088,10 +2092,21 @@ struct NunaLiveWorkoutView: View {
         HStack(alignment: .top, spacing: 8) {
             ForEach(items.indices, id: \.self) { i in
                 VStack(spacing: 4) {
-                    Text(verbatim: items[i].value)
-                        .font(.nuna(size: 52, weight: .bold, design: NunaType.design)).monospacedDigit()
-                        .minimumScaleFactor(0.6).lineLimit(1)
-                        .foregroundStyle(Color.white)
+                    let parts = items[i].value.split(separator: " ", omittingEmptySubsequences: false)
+                    if parts.count > 1 {
+                        (Text(verbatim: String(parts.dropLast().joined(separator: " ")))
+                            .font(.nuna(size: 52, weight: .bold, design: NunaType.design))
+                         + Text(verbatim: " " + String(parts.last ?? ""))
+                            .font(.nuna(size: 20, weight: .semibold, design: NunaType.design)))
+                            .monospacedDigit()
+                            .minimumScaleFactor(0.6).lineLimit(1)
+                            .foregroundStyle(Color.white)
+                    } else {
+                        Text(verbatim: items[i].value)
+                            .font(.nuna(size: 52, weight: .bold, design: NunaType.design)).monospacedDigit()
+                            .minimumScaleFactor(0.6).lineLimit(1)
+                            .foregroundStyle(Color.white)
+                    }
                     Text(items[i].label)
                         .font(.nuna(size: 20, weight: .semibold))
                         .foregroundStyle(Color.white.opacity(0.6))
@@ -2308,7 +2323,9 @@ struct NunaLiveWorkoutView: View {
                 if let distanceFraction {
                     Rectangle()
                         .fill(Color.white)
-                        .frame(width: 3, height: 17)
+                        .overlay(Rectangle().stroke(Color.black.opacity(0.9), lineWidth: 1))
+                        .shadow(color: .black.opacity(0.95), radius: 2, x: 0, y: 1)
+                        .frame(width: 4, height: 17)
                         .position(
                             x: min(max(geo.size.width * distanceFraction, 1.5), max(geo.size.width - 1.5, 1.5)),
                             y: geo.size.height / 2
