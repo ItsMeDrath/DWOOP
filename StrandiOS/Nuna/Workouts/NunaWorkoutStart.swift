@@ -474,7 +474,6 @@ struct NunaWorkoutStartView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 20)
         .background(Self.cardFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-    }
         }
     }
 
