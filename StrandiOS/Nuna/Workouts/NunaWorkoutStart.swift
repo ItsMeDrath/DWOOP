@@ -2286,57 +2286,47 @@ struct NunaLiveWorkoutView: View {
     }
 
     private func sessionProgress(_ w: AppModel.ActiveWorkout, elapsed: TimeInterval, distance: Double) -> some View {
-        let hasTarget = !goal.isFree
-        let hasProgress = goal.timeOn || goal.distanceOn
-        // With both a time and a distance, the bar follows whichever is closer to done.
-        let timeFraction = goal.timeOn ? elapsed / Double(max(goal.minutes, 1) * 60) : 0
-        let distanceFraction = goal.distanceOn ? distance / (max(goal.km, 0.1) * 1000) : 0
-        let fraction = min(max(max(timeFraction, distanceFraction), 0), 1)
-        var targetParts: [String] = []
-        if goal.timeOn { targetParts.append(String(localized: "\(goal.minutes) min")) }
-        if goal.distanceOn {
-            // The distance so far is on the statistics row; the bar and this line only say what the target is, unless it is the only one.
-            let goalText = UnitFormatter.distanceFromMeters(goal.km * 1000, system: distanceSystem)
-            targetParts.append(goal.timeOn || goal.zoneOn ? goalText : UnitFormatter.distanceFromMeters(distance, system: distanceSystem) + " / " + goalText)
-        }
-        // The zone only, as a number: the range in bpm is on the Heart rate tab.
-        if goal.zoneOn { targetParts.append(String(localized: "Zone \(goal.zone)")) }
-        if goal.strainOn { targetParts.append(String(localized: "Strain \(String(format: "%.1f", locale: AppLanguage.activeLocale, goal.strain))")) }
-        let targetText = targetParts.joined(separator: " · ")
-        let showTargetText = !(goal.timeOn && goal.distanceOn)
+        // Time controls the coloured fill. Distance, when enabled, is shown by a separate
+        // white position marker on the same pill.
+        let timeFraction = goal.timeOn
+            ? min(max(elapsed / Double(max(goal.minutes, 1) * 60), 0), 1)
+            : 0
+        let distanceFraction = goal.distanceOn
+            ? min(max(distance / (max(goal.km, 0.1) * 1000), 0), 1)
+            : nil
         let progressColor = zone > 0 && zone <= Self.zoneColors.count
             ? Self.zoneColors[zone - 1]
             : Color.white
-        return VStack(spacing: showTargetText ? 8 : 0) {
-            if showTargetText {
-                Text(verbatim: targetText)
-                    .font(.nuna(size: NunaTypeSize.h3, weight: .bold, design: NunaType.design))
-                    .foregroundStyle(NunaPalette.textPrimary)
-                    .monospacedDigit()
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.75)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, alignment: .center)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(NunaPalette.card)
-                    if hasProgress {
-                        Capsule()
-                            .fill(progressColor)
-                            .frame(width: geo.size.width * fraction)
-                    }
+
+        return GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(NunaPalette.card)
+                if goal.timeOn {
+                    Capsule()
+                        .fill(progressColor)
+                        .frame(width: geo.size.width * timeFraction)
+                }
+                if let distanceFraction {
+                    Rectangle()
+                        .fill(Color.white)
+                        .frame(width: 3, height: 17)
+                        .position(
+                            x: min(max(geo.size.width * distanceFraction, 1.5), max(geo.size.width - 1.5, 1.5)),
+                            y: geo.size.height / 2
+                        )
                 }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 11)
-            .accessibilityHidden(true)
         }
+        .frame(maxWidth: .infinity)
+        .frame(height: 11)
         .padding(.horizontal, NunaSpacing.screenH)
         .padding(.vertical, 8)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(Text(verbatim: hasProgress ? targetText + " · " + fraction.formatted(.percent.precision(.fractionLength(0))) : targetText))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Activity target progress"))
+        .accessibilityValue(Text(verbatim:
+            (goal.timeOn ? "Time " + timeFraction.formatted(.percent.precision(.fractionLength(0))) : "") +
+            (goal.distanceOn ? (goal.timeOn ? " · " : "") + "Distance " + (distanceFraction ?? 0).formatted(.percent.precision(.fractionLength(0))) : "")
+        ))
     }
 
     // MARK: heart rate
