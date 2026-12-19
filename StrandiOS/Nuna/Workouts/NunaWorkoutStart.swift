@@ -111,10 +111,10 @@ struct NunaWorkoutStartView: View {
     @State private var startAfterTargetSetup = false
     @State private var countdown: Int?
     @State private var live = false
-    @State private var mapPosition: MapCameraPosition = .userLocation(followsHeading: false, fallback: .automatic)
     @StateObject private var locationPreview = NunaWorkoutLocationPreview()
-    /// GPS route tracking is opt-in: new activity sessions start with Track Route off.
-    /// Turning it on records the route and shows the map for distance sports.
+    @AppStorage(RecentSportsPrefs.key) private var recentSportsRaw = ""
+    /// GPS is opt-in: new activity sessions start with it off.
+    /// Turning it on records the route and adds the Map tab on the live screen for distance sports.
     @State private var trackRoute = false
 
     private var isDistance: Bool { WorkoutCatalog.sport(named: chosen)?.isDistanceSport ?? false }
@@ -138,9 +138,20 @@ struct NunaWorkoutStartView: View {
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            hero(height: geometry.size.height)
+        ScrollView {
+            VStack(spacing: 20) {
+                heroHeader
+                heroHeartRate.padding(.top, 4)
+                locationStatus
+                activitySelector
+                quickPicks
+                targetCard
+            }
+            .padding(.horizontal, NunaSpacing.screenH)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
         }
+        .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
                 if hasSupportingDetails {
@@ -187,15 +198,6 @@ struct NunaWorkoutStartView: View {
             if !showsRoute, goal.distanceOn { goal.distanceOn = false }
             updateLocationPreview()
         }
-        .onChange(of: locationPreview.status) { _, status in
-            guard status == .ready, let coordinate = locationPreview.coordinate else { return }
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) {
-                mapPosition = .region(MKCoordinateRegion(
-                    center: coordinate,
-                    latitudinalMeters: 1_200,
-                    longitudinalMeters: 1_200))
-            }
-        }
         .sheet(isPresented: $showPicker) { sportPicker.nunaSheetChrome(detents: [.large]) }
         .sheet(isPresented: $showStartSettings) {
             NunaWorkoutStartSettings(zoneBuzz: $zoneBuzz)
@@ -229,47 +231,7 @@ struct NunaWorkoutStartView: View {
         .overlay { if let c = countdown { countdownView(c) } }
     }
 
-    // MARK: Hero
-
-    private func hero(height: CGFloat) -> some View {
-        ZStack {
-            if showsRoute {
-                Map(position: $mapPosition, interactionModes: []) {
-                    UserAnnotation()
-                }
-                .mapStyle(.standard(elevation: .flat, emphasis: .muted))
-                .accessibilityLabel(Text("Current location map"))
-            } else {
-                // No map to show (the route is off, or the activity has none): the strap itself sits behind the heart rate.
-                NunaPalette.card
-                Image("WHOOPBand")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: 340)
-                    .brightness(-0.03)
-                    .contrast(0.94)
-                    .saturation(0.9)
-                    .padding(.horizontal, 20)
-                    .accessibilityHidden(true)
-            }
-
-            NunaPalette.shade.opacity(showsRoute ? 0.38 : 0.12)
-
-            VStack(spacing: 0) {
-                heroHeader
-                if isDistance { routeToggle.padding(.top, 10) }
-                Spacer(minLength: 16)
-                heroHeartRate
-                Spacer(minLength: 16)
-                locationStatus
-            }
-            .padding(.horizontal, NunaSpacing.screenH)
-            .padding(.top, 8)
-            .padding(.bottom, 18)
-        }
-        .frame(height: height)
-        .clipped()
-    }
+    // MARK: Header, activity, GPS
 
     /// Before the session starts: the heart rate as a beating disc in the colour of the current zone, with the strap's battery in it.
     private var heroHeartRate: some View {
@@ -278,73 +240,210 @@ struct NunaWorkoutStartView: View {
         let range = zoneSet.zones.first(where: { $0.number == zone })
         let caption = range.map { String(localized: "Zone \(zone) · \(Int($0.lower.rounded()))–\(Int($0.upper.rounded())) bpm") }
         return NunaHeartBeat(bpm: bpm, color: NunaHeartBeat.zoneColor(zone), zone: zone, battery: liveState.batteryPct,
-                             caption: caption, captionColor: NunaPalette.mapOverlayText)
+                             caption: caption, captionColor: NunaPalette.textSecondary)
     }
 
+    /// Close on the left, "Start activity" in the middle, settings on the right.
     private var heroHeader: some View {
-        HStack(spacing: 10) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark")
-                    .font(.nuna(size: 18, weight: .bold))
-                    .foregroundStyle(NunaPalette.mapOverlayText)
-                    .frame(width: 44, height: 44)
-                    .background(NunaPalette.mapOverlay.opacity(0.65), in: RoundedRectangle(cornerRadius: NunaRadius.iconButton, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Close"))
-
-            Button { showPicker = true } label: {
-                HStack(spacing: 10) {
-                    NunaActivityGlyph(name: chosen, size: 24)
-                    Text(LocalizedStringKey(chosen))
-                        .font(.nuna(size: 15, weight: .heavy))
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.nuna(size: 11, weight: .bold))
+        ZStack {
+            Text("Start activity")
+                .font(.nuna(size: 15, weight: .heavy))
+                .tracking(nunaTrackingLabel)
+                .textCase(.uppercase)
+                .foregroundStyle(NunaPalette.textPrimary)
+            HStack {
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark")
+                        .font(.nuna(size: 18, weight: .bold))
+                        .foregroundStyle(NunaPalette.textPrimary)
+                        .frame(width: 44, height: 44)
                 }
-                .foregroundStyle(NunaPalette.mapOverlayText)
-                .padding(.horizontal, 14)
-                .frame(height: 44)
-                .background(NunaPalette.mapOverlay.opacity(0.65), in: RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Close"))
+                Spacer(minLength: 0)
+                Button { showStartSettings = true } label: {
+                    Image(systemName: "gearshape.fill")
+                        .font(.nuna(size: 17, weight: .bold))
+                        .foregroundStyle(NunaPalette.textPrimary)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Activity settings"))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Select activity"))
-
-            Spacer(minLength: 0)
-
-            Button { showStartSettings = true } label: {
-                Image(systemName: "gearshape.fill")
-                    .font(.nuna(size: 17, weight: .bold))
-                    .foregroundStyle(NunaPalette.mapOverlayText)
-                    .frame(width: 44, height: 44)
-                    .background(NunaPalette.mapOverlay.opacity(0.65), in: RoundedRectangle(cornerRadius: NunaRadius.iconButton, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Activity settings"))
         }
     }
 
-    /// "Track Route", under the header on the right: off records no GPS and shows the strap instead of the map.
-    private var routeToggle: some View {
-        HStack {
-            Spacer(minLength: 0)
-            HStack(spacing: 12) {
-                Text("Track Route")
-                    .font(.nuna(size: 14, weight: .semibold))
-                    .tracking(0.6)
-                    .foregroundStyle(NunaPalette.mapOverlayText.opacity(0.85))
-                Toggle("", isOn: $trackRoute.animation(reduceMotion ? nil : .easeInOut(duration: 0.25)))
-                    .labelsHidden()
-                    // Match the Strain target switch exactly.
-                    .tint(NunaPalette.effortModerate)
+    /// "Selected activity", the name with a chevron on the left and the GPS switch on the right (only for activities that can use GPS).
+    private var activitySelector: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Selected activity")
+                    .font(.nuna(size: 12, weight: .heavy))
+                    .tracking(nunaTrackingLabel)
+                    .textCase(.uppercase)
+                    .foregroundStyle(NunaPalette.textSecondary)
+                Button { showPicker = true } label: {
+                    HStack(spacing: 8) {
+                        Text(LocalizedStringKey(chosen))
+                            .font(.nuna(size: 26, weight: .heavy))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Image(systemName: "chevron.down")
+                            .font(.nuna(size: 14, weight: .bold))
+                    }
+                    .foregroundStyle(NunaPalette.textPrimary)
+                    .frame(minHeight: 44, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Select activity"))
             }
-            .padding(.leading, 14)
-            .padding(.trailing, 6)
-            .frame(height: 44)
-            .background(NunaPalette.mapOverlay.opacity(0.65), in: RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
-            .onChange(of: trackRoute) { _, _ in UISelectionFeedbackGenerator().selectionChanged() }
-            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            if isDistance { gpsToggle }
         }
+    }
+
+    private var gpsToggle: some View {
+        HStack(spacing: 10) {
+            Text("GPS")
+                .font(.nuna(size: 14, weight: .semibold))
+                .tracking(0.6)
+                .foregroundStyle(NunaPalette.textPrimary.opacity(0.85))
+            Toggle("", isOn: $trackRoute.animation(reduceMotion ? nil : .easeInOut(duration: 0.25)))
+                .labelsHidden()
+                .tint(NunaPalette.effortModerate)
+        }
+        .onChange(of: trackRoute) { _, _ in UISelectionFeedbackGenerator().selectionChanged() }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Four activity shortcuts (the chosen one, then the recent ones) and a search tile that opens the full list.
+    private var quickPicks: some View {
+        let defaults = ["Walking", "Running", "Strength Training", "Yoga"]
+        let recents = RecentSportsPrefs.decode(recentSportsRaw)
+        var names = recents.isEmpty ? defaults : recents
+        let canonical = WorkoutSource.canonicalSport(chosen)
+        names.removeAll { WorkoutSource.canonicalSport($0) == canonical }
+        names.insert(chosen, at: 0)
+        let shown = Array(names.prefix(4))
+        return HStack(spacing: 10) {
+            ForEach(shown, id: \.self) { name in
+                let selected = WorkoutSource.canonicalSport(name) == canonical
+                Button { chosen = name } label: {
+                    NunaActivityGlyph(name: name, size: 28)
+                        .foregroundStyle(NunaPalette.textPrimary)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .background(NunaPalette.field, in: RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
+                        .overlay {
+                            if selected {
+                                RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous)
+                                    .stroke(NunaPalette.effortModerate, lineWidth: 2)
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(LocalizedStringKey(name)))
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+            Button { showPicker = true } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.nuna(size: 22, weight: .semibold))
+                    .foregroundStyle(NunaPalette.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .overlay(RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous).stroke(NunaPalette.hairline, lineWidth: 1.5))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Search activities"))
+        }
+    }
+
+    // MARK: Inline target
+
+    /// "<Activity> Target" with a switch, then Duration, Distance (GPS only) and Zone, each ticked and set on the spot.
+    private var targetCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 14) {
+                Toggle("", isOn: targetEnabledBinding)
+                    .labelsHidden()
+                    .tint(NunaPalette.effortModerate)
+                Text("\(String(localized: String.LocalizationValue(chosen))) Target")
+                    .font(.nuna(size: 20, weight: .heavy))
+                    .foregroundStyle(NunaPalette.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+            }
+            .padding(.bottom, 8)
+
+            let enabled = !goal.isFree
+            targetRow(title: "Duration", unit: "min", on: $goal.timeOn, value: "\(goal.minutes)",
+                      minus: { goal.minutes = max(5, goal.minutes - 5) }, plus: { goal.minutes = min(300, goal.minutes + 5) })
+            if showsRoute {
+                NunaDivider()
+                let shown = distanceSystem == .imperial ? goal.km * UnitFormatter.milesPerKilometer : goal.km
+                let step = distanceSystem == .imperial ? 0.5 / UnitFormatter.milesPerKilometer : 0.5
+                targetRow(title: "Distance", unit: UnitFormatter.distanceUnit(distanceSystem), on: $goal.distanceOn,
+                          value: String(format: "%.1f", locale: AppLanguage.activeLocale, shown),
+                          minus: { goal.km = max(0.5, goal.km - step) }, plus: { goal.km = min(100, goal.km + step) })
+            }
+            NunaDivider()
+            targetRow(title: "Zone", unit: "", on: $goal.zoneOn, value: "\(goal.zone)",
+                      minus: { goal.zone = max(1, goal.zone - 1) }, plus: { goal.zone = min(5, goal.zone + 1) })
+            if enabled {
+                Button { showTargetSetup = true } label: {
+                    HStack(spacing: 4) {
+                        Text("Plan and effort estimate")
+                        Image(systemName: "chevron.right")
+                    }
+                    .font(.nuna(size: NunaTypeSize.caption, weight: .semibold))
+                    .foregroundStyle(NunaPalette.textSecondary)
+                    .frame(minHeight: NoopButtonMetrics.minHitTarget, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(18)
+        .background(NunaPalette.card, in: RoundedRectangle(cornerRadius: NunaRadius.card, style: .continuous))
+    }
+
+    private func targetRow(title: LocalizedStringKey, unit: String, on: Binding<Bool>, value: String,
+                           minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                on.wrappedValue.toggle()
+                lastGoal = goal.isFree ? lastGoal : goal
+                UISelectionFeedbackGenerator().selectionChanged()
+            } label: {
+                Image(systemName: on.wrappedValue ? "checkmark.square.fill" : "square")
+                    .font(.nuna(size: 24, weight: .regular))
+                    .foregroundStyle(on.wrappedValue ? NunaPalette.effortModerate : NunaPalette.textSecondary)
+                    .frame(width: 44, height: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(title))
+            .accessibilityAddTraits(on.wrappedValue ? .isSelected : [])
+            Text(title)
+                .font(.nuna(size: 18, weight: .semibold))
+                .foregroundStyle(NunaPalette.textPrimary)
+            if !unit.isEmpty {
+                Text("(\(unit))")
+                    .font(.nuna(size: 16, weight: .regular))
+                    .foregroundStyle(NunaPalette.textSecondary)
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 0) {
+                Button(action: minus) { Image(systemName: "minus").frame(width: 36, height: 44) }
+                Text(verbatim: on.wrappedValue ? value : "--")
+                    .font(.nuna(size: 18, weight: .bold)).monospacedDigit()
+                    .frame(minWidth: 44)
+                Button(action: plus) { Image(systemName: "plus").frame(width: 36, height: 44) }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(on.wrappedValue ? NunaPalette.textPrimary : NunaPalette.textSecondary.opacity(0.5))
+            .disabled(!on.wrappedValue)
+            .padding(.horizontal, 4)
+            .background(NunaPalette.field, in: RoundedRectangle(cornerRadius: NunaRadius.iconTile, style: .continuous))
+        }
+        .frame(minHeight: 56)
     }
 
     private var locationStatus: some View {
@@ -355,16 +454,14 @@ struct NunaWorkoutStartView: View {
                 .font(.nuna(size: 12.5, weight: .bold))
                 .lineLimit(1)
         }
-        .foregroundStyle(NunaPalette.mapOverlayText)
-        .padding(.horizontal, 12)
-        .frame(height: 34)
-        .background(NunaPalette.mapOverlay.opacity(0.72), in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
+        .foregroundStyle(NunaPalette.textSecondary)
+        .frame(height: 24)
         .accessibilityElement(children: .combine)
     }
 
     private var locationStatusText: LocalizedStringKey {
         guard isDistance else { return "No GPS for this activity" }
-        guard trackRoute else { return "Route off · No GPS" }
+        guard trackRoute else { return "GPS off" }
         switch locationPreview.status {
         case .ready: return "GPS on · Current location"
         case .requesting: return "Finding current location"
@@ -448,35 +545,6 @@ struct NunaWorkoutStartView: View {
 
     private var actionDock: some View {
         VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Image(systemName: "scope")
-                    .font(.nuna(size: 16, weight: .bold))
-                    .foregroundStyle(goal.isFree ? NunaPalette.textSecondary : NunaPalette.effortModerate)
-                    .frame(width: 36, height: 36)
-                    .background(NunaPalette.field, in: RoundedRectangle(cornerRadius: NunaRadius.iconTile, style: .continuous))
-                Button {
-                    showTargetSetup = true
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Strain target")
-                            .font(.nuna(size: NunaTypeSize.h3, weight: .heavy))
-                            .foregroundStyle(NunaPalette.textPrimary)
-                        HStack(spacing: 4) {
-                            Text(verbatim: goal.isFree ? String(localized: "Free session") : targetSummary)
-                            Image(systemName: "chevron.right")
-                        }
-                        .font(.nuna(size: NunaTypeSize.caption, weight: .semibold))
-                        .foregroundStyle(NunaPalette.textSecondary)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: NoopButtonMetrics.minHitTarget, alignment: .leading)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Configure Strain target"))
-                Toggle("", isOn: targetEnabledBinding)
-                    .labelsHidden()
-                    .tint(NunaPalette.effortModerate)
-            }
-
             Button { begin() } label: {
                 HStack(spacing: 8) {
                     Image(systemName: model.activeWorkout == nil ? "play.fill" : "arrow.up.right")
@@ -504,7 +572,6 @@ struct NunaWorkoutStartView: View {
                 if enabled {
                     goal = lastGoal.isFree ? .zoneOnly : lastGoal
                     if !showsRoute, goal.distanceOn { goal.distanceOn = false }
-                    showTargetSetup = true
                 } else {
                     if !goal.isFree { lastGoal = goal }
                     goal = NunaWorkoutGoal()
@@ -1258,9 +1325,13 @@ struct NunaLiveWorkoutView: View {
     @State private var treadmillBase: Int?
     /// The saved activity opens by itself once; coming back from it does not open it again.
     @State private var autoOpened = false
+    /// The last 45 seconds of (active seconds, metres), for the pace right now.
+    @State private var recentFixes: [(t: Double, d: Double)] = []
+    /// The active second at which each whole kilometre (or mile) was passed; nil where it went by while the screen was away.
+    @State private var splitMarks: [Double?] = []
 
     private var zoneSet: HRZoneSet { model.profile.hrZoneSet }
-    private enum LiveTab: Hashable { case effort, heartRate }
+    private enum LiveTab: Hashable { case effort, heartRate, map }
     private struct StepWindow: Hashable {
         let start: Int
         let end: Int
@@ -1431,42 +1502,50 @@ struct NunaLiveWorkoutView: View {
         let state = zoneState(bpm: bpm, zone: zone)
         let tone = tone(zone: zone, state: state)
         let calories = kcal(w)
+        // GPS on: a third tab with the map. With GPS off the screen has just Strain and Heart rate.
+        let routeOn = usesRoute(w)
+        let tab: LiveTab = (selectedTab == .map && !routeOn) ? .effort : selectedTab
+        var tabOptions: [(value: LiveTab, title: LocalizedStringKey)] = [(.effort, "Strain"), (.heartRate, "Heart rate")]
+        if routeOn { tabOptions.append((.map, "Map")) }
         return VStack(spacing: 0) {
             VStack(spacing: 8) {
                 header(w)
                 if !goal.isFree { sessionProgress(w, elapsed: elapsed, distance: gps.distanceM) }
-                NunaPageTabs([(value: LiveTab.effort, title: "Strain"), (value: .heartRate, title: "Heart rate")], selection: $selectedTab)
+                NunaPageTabs(tabOptions, selection: $selectedTab)
                     .transaction { if reduceMotion { $0.disablesAnimations = true } }
             }
             .padding(.horizontal, NunaSpacing.screenH)
             .padding(.top, 8)
             GeometryReader { viewport in
-                ScrollView {
-                    VStack(spacing: NunaSpacing.section) {
-                        if selectedTab == .heartRate {
-                            heartRateBeat(bpm: bpm, zone: zone, width: viewport.size.width, height: viewport.size.height,
-                                          showMap: hideBpm && usesRoute(w) && gps.isRecording,
-                                          guidance: goal.zoneOn ? guidance(bpm: bpm, state: state).map { ($0, state == .inZone ? NunaPalette.textPrimary : tone) } : nil)
-                        } else {
-                            activityRing(w, bpm: bpm, zone: zone, color: tone,
-                                         size: min(330,
-                                                   max(188, viewport.size.height - NunaSpacing.section * 2 - 80)))
-                            effortHeartRate(bpm: bpm, color: tone)
+                if tab == .map {
+                    mapTab(w, distance: gps.distanceM)
+                } else {
+                    ScrollView {
+                        VStack(spacing: NunaSpacing.section) {
+                            if tab == .heartRate {
+                                heartRateTab(w, bpm: bpm, zone: zone, now: now, height: viewport.size.height,
+                                             guidance: goal.zoneOn ? guidance(bpm: bpm, state: state).map { ($0, state == .inZone ? NunaPalette.textPrimary : tone) } : nil)
+                            } else {
+                                activityRing(w, bpm: bpm, zone: zone, color: tone,
+                                             size: min(330,
+                                                       max(188, viewport.size.height - NunaSpacing.section * 2 - 80)))
+                                effortHeartRate(bpm: bpm, color: tone)
+                            }
+                            if !liveActivitiesOn { liveActivityOffCard }
                         }
-                        if !liveActivitiesOn { liveActivityOffCard }
+                        .padding(.vertical, NunaSpacing.section)
+                        .padding(.horizontal, NunaSpacing.screenH)
                     }
-                    .padding(.vertical, NunaSpacing.section)
-                    .padding(.horizontal, NunaSpacing.screenH)
+                    .scrollIndicators(.hidden)
                 }
-                .scrollIndicators(.hidden)
             }
-            // The two tabs swap at once: only the underline above moves. A fade between a ring and a beating disc made the switch feel late.
+            // The tabs swap at once: only the underline above moves. A fade between a ring and a beating disc made the switch feel late.
             .transaction(value: selectedTab) { $0.animation = nil }
             VStack(spacing: NunaSpacing.section) {
-                if selectedTab == .heartRate {
-                    heartStatistics(w, calories: calories)
-                } else {
-                    metricRow(w, calories: calories)
+                switch tab {
+                case .heartRate: heartTabStatistics(w, calories: calories)
+                case .map: mapStatistics(w)
+                case .effort: metricRow(w, calories: calories)
                 }
             }
             .transaction(value: selectedTab) { $0.animation = nil }
@@ -1480,7 +1559,11 @@ struct NunaLiveWorkoutView: View {
             .overlay(alignment: .top) { NunaDivider() }
         }
         .fullScreenCover(isPresented: $showCamera) { NunaLiveCameraView(hideBpm: hideBpm).environmentObject(model) }
-        .onChange(of: Int(elapsed)) { _, _ in checkGoal(elapsed: elapsed, zone: zone, distance: gps.distanceM) }
+        .onChange(of: Int(elapsed)) { _, _ in
+            checkGoal(elapsed: elapsed, zone: zone, distance: gps.distanceM)
+            if routeOn { trackPace(distance: gps.distanceM, elapsed: elapsed) }
+        }
+        .onChange(of: routeOn) { _, on in if !on, selectedTab == .map { selectedTab = .effort } }
         .task(id: stepWindow(w, now: now)) {
             let window = stepWindow(w, now: now)
             let steps = await NunaLiveMetrics.steps(sport: w.sport, from: window.start, to: window.end, repo: repo, ticksPerStep: model.profile.stepTicksPerStep)
@@ -1537,6 +1620,188 @@ struct NunaLiveWorkoutView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(hideBpm ? "Show bpm" : "Hide bpm"))
+        }
+    }
+
+    // MARK: heart rate tab (screenshot style)
+
+    /// The Heart rate tab: the reading large, its zone, and a bar of the six zones (0 to 5) with the time spent in each so far.
+    private func heartRateTab(_ w: AppModel.ActiveWorkout, bpm: Int?, zone: Int, now: Date, height: CGFloat,
+                              guidance: (text: String, color: Color)?) -> some View {
+        let seconds = zoneSeconds(w, now: now)
+        let hasReading = bpm != nil
+        return VStack(spacing: 6) {
+            Spacer(minLength: 12)
+            Text(verbatim: hideBpm ? "•••" : (bpm.map(String.init) ?? "–"))
+                .font(.nuna(size: 124, weight: .bold, design: NunaType.design))
+                .monospacedDigit()
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+                .foregroundStyle(NunaPalette.textPrimary)
+                .contentTransition(.numericText())
+            Text("Heart rate")
+                .font(.nuna(size: 24, weight: .semibold))
+                .foregroundStyle(NunaPalette.textSecondary)
+            Text(verbatim: String(localized: "Zone \(hasReading ? zone : 0)"))
+                .font(.nuna(size: 28, weight: .bold))
+                .foregroundStyle(NunaPalette.textPrimary)
+                .padding(.top, 10)
+            if let guidance {
+                Text(verbatim: guidance.text).font(.nuna(size: NunaTypeSize.sub, weight: .semibold)).foregroundStyle(guidance.color)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+            }
+            Spacer(minLength: 24)
+            zoneBar(seconds: seconds, current: hasReading ? zone : nil)
+            Spacer(minLength: 12)
+        }
+        .frame(maxWidth: .infinity, minHeight: max(height - NunaSpacing.section * 2, 0))
+        .overlay(alignment: .topTrailing) {
+            Button { hideBpm.toggle() } label: {
+                Image(systemName: hideBpm ? "eye" : "eye.slash")
+                    .font(.nuna(size: NunaTypeSize.h3, weight: .semibold))
+                    .foregroundStyle(NunaPalette.textSecondary)
+                    .frame(width: NoopButtonMetrics.minHitTarget, height: NoopButtonMetrics.minHitTarget)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(hideBpm ? "Show bpm" : "Hide bpm"))
+        }
+    }
+
+    /// Six segments, Zone 0 to Zone 5, each with the time spent in it; the one the heart rate is in is full colour and taller, and named.
+    private func zoneBar(seconds: [Int], current: Int?) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            ForEach(0..<6, id: \.self) { z in
+                let isCurrent = current == z
+                let color = z == 0 ? NunaPalette.hairline : NunaHeartBeat.zoneColors[z - 1]
+                VStack(spacing: 8) {
+                    Capsule()
+                        .fill(color.opacity(isCurrent ? 1 : 0.5))
+                        .frame(height: isCurrent ? 16 : 8)
+                        .overlay { if isCurrent { Capsule().stroke(NunaPalette.textPrimary, lineWidth: 2) } }
+                        .frame(height: 16)
+                    Text(verbatim: zoneClock(seconds[z]))
+                        .font(.nuna(size: 16, weight: .bold)).monospacedDigit()
+                        .minimumScaleFactor(0.7).lineLimit(1)
+                        .foregroundStyle(isCurrent ? NunaPalette.textPrimary : NunaPalette.textSecondary)
+                    Text(verbatim: isCurrent ? String(localized: "Zone \(z)") : " ")
+                        .font(.nuna(size: 13, weight: .semibold))
+                        .foregroundStyle(NunaPalette.textPrimary)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(Text(verbatim: String(localized: "Zone \(z)") + " " + zoneClock(seconds[z])))
+            }
+        }
+    }
+
+    private func zoneClock(_ seconds: Int) -> String {
+        seconds >= 3600
+            ? String(format: "%d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60)
+            : String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    /// Seconds spent in each zone (index 0 to 5) from the session's own heart-rate samples; a gap longer than 10 seconds counts as 10.
+    private func zoneSeconds(_ w: AppModel.ActiveWorkout, now: Date) -> [Int] {
+        var out = [Double](repeating: 0, count: 6)
+        let samples = w.samples
+        let endTs = Int((w.pausedAt ?? now).timeIntervalSince1970)
+        for i in samples.indices {
+            let next = i + 1 < samples.count ? samples[i + 1].ts : endTs
+            let dt = Double(min(max(next - samples[i].ts, 0), 10))
+            out[min(max(zoneSet.zoneNumber(forBPM: Double(samples[i].bpm)), 0), 5)] += dt
+        }
+        return out.map { Int($0.rounded()) }
+    }
+
+    /// Strain, average heart rate and calories as big figures under a label.
+    private func heartTabStatistics(_ w: AppModel.ActiveWorkout, calories: Int?) -> some View {
+        let strain = w.samples.isEmpty ? "--" : String(format: "%.1f", locale: AppLanguage.activeLocale, w.liveStrain * UnitFormatter.effortScaleFactor)
+        return bigStatRow([
+            (strain, "Strain"),
+            (w.avgHr > 0 ? "\(w.avgHr)" : "--", "Avg. HR (bpm)"),
+            (calories.map(String.init) ?? "--", "Calories")
+        ])
+    }
+
+    private func bigStatRow(_ items: [(value: String, label: LocalizedStringKey)]) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            ForEach(items.indices, id: \.self) { i in
+                VStack(spacing: 4) {
+                    Text(verbatim: items[i].value)
+                        .font(.nuna(size: 40, weight: .bold, design: NunaType.design)).monospacedDigit()
+                        .minimumScaleFactor(0.6).lineLimit(1)
+                        .foregroundStyle(NunaPalette.textPrimary)
+                    Text(items[i].label)
+                        .font(.nuna(size: 15, weight: .semibold))
+                        .foregroundStyle(NunaPalette.textSecondary)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 8)
+    }
+
+    // MARK: map tab
+
+    /// The Map tab: the run so far on a map, with the distance large over its lower edge.
+    private func mapTab(_ w: AppModel.ActiveWorkout, distance: Double) -> some View {
+        let parts = split(UnitFormatter.distanceFromMeters(distance, system: distanceSystem))
+        return ZStack(alignment: .bottom) {
+            NunaLiveRouteMap(gps: model.gpsRecorder)
+            LinearGradient(colors: [.clear, NunaPalette.canvas.opacity(0.92)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 150)
+                .allowsHitTesting(false)
+            VStack(spacing: 2) {
+                Text(verbatim: parts.0)
+                    .font(.nuna(size: 72, weight: .bold, design: NunaType.design)).monospacedDigit()
+                    .minimumScaleFactor(0.6).lineLimit(1)
+                    .foregroundStyle(NunaPalette.textPrimary)
+                Text(verbatim: String(localized: "Distance") + " (" + parts.1 + ")")
+                    .font(.nuna(size: 20, weight: .semibold))
+                    .foregroundStyle(NunaPalette.textSecondary)
+            }
+            .padding(.bottom, 8)
+            .accessibilityElement(children: .combine)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Pace right now (the last 45 seconds), the pace of the whole session so far, and the last whole kilometre or mile.
+    private func mapStatistics(_ w: AppModel.ActiveWorkout) -> some View {
+        let sys = distanceSystem
+        let unitLabel = sys == .imperial ? "/mi" : "/km"
+        let unitMeters = sys == .imperial ? 1609.344 : 1000.0
+        func shown(_ secPerKm: Double?) -> String {
+            guard let secPerKm, secPerKm > 0, secPerKm <= 2400 else { return "--" }
+            return split(UnitFormatter.paceFromSecPerKm(secPerKm, system: sys)).0
+        }
+        var current: Double?
+        if let first = recentFixes.first, let last = recentFixes.last, last.d - first.d >= 5, last.t > first.t {
+            current = (last.t - first.t) / ((last.d - first.d) / 1000)
+        }
+        var previous: Double?
+        if let lastMark = splitMarks.last, let end = lastMark {
+            let start: Double? = splitMarks.count == 1 ? 0 : splitMarks[splitMarks.count - 2]
+            if let start { previous = (end - start) / (unitMeters / 1000) }
+        }
+        return bigStatRow([
+            (shown(current), LocalizedStringKey("Pace (\(unitLabel))")),
+            (shown(model.gpsRecorder.paceSecPerKm), LocalizedStringKey("Avg. Pace (\(unitLabel))")),
+            (shown(previous), LocalizedStringKey("Prev. Split (\(unitLabel))"))
+        ])
+    }
+
+    /// Called every second while a route is being recorded: keeps the recent distance for the current pace and notes each split crossed.
+    private func trackPace(distance: Double, elapsed: Double) {
+        recentFixes.append((t: elapsed, d: distance))
+        recentFixes.removeAll { elapsed - $0.t > 45 }
+        let unitMeters = distanceSystem == .imperial ? 1609.344 : 1000.0
+        let done = Int(distance / unitMeters)
+        while splitMarks.count < done {
+            // Only a crossing seen as it happens has an exact time; one that went by while the screen was away has none.
+            splitMarks.append(splitMarks.count == done - 1 ? elapsed : nil)
         }
     }
 
