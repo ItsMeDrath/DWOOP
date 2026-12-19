@@ -1369,12 +1369,12 @@ struct NunaLiveWorkoutView: View {
                 let selected = options[i].value == current
                 Button { selectedTab = options[i].value } label: {
                     Text(options[i].title)
-                        .font(.nuna(size: 18, weight: .semibold))
+                        .font(.nuna(size: 17.1, weight: .semibold))
                         .foregroundStyle(selected ? Color.black : Color.white)
-                        .padding(.horizontal, 22)
-                        .frame(height: 42)
+                        .padding(.horizontal, 20.9)
+                        .frame(height: 39.9)
                         .background(selected ? Color.white : Color.white.opacity(0.12),
-                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                    in: RoundedRectangle(cornerRadius: 13.3, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
