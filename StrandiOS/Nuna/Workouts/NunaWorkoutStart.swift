@@ -1659,6 +1659,19 @@ struct NunaLiveWorkoutView: View {
                     Text(verbatim: String(localized: "Distance") + " (" + parts.1 + ")")
                         .font(.nuna(size: 22, weight: .semibold))
                         .foregroundStyle(Color.white.opacity(0.6))
+                    // The distance target as a bar like the time target's: white while it fills, green once the distance is reached.
+                    if goal.distanceOn {
+                        let progress = min(max(distance / (max(goal.km, 0.1) * 1000), 0), 1)
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color.white.opacity(0.18))
+                            Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 72 * progress)
+                        }
+                        .frame(width: 72, height: 3)
+                        .padding(.top, 8)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Distance target"))
+                        .accessibilityValue(Text(verbatim: progress.formatted(.percent.precision(.fractionLength(0)))))
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 HStack {
