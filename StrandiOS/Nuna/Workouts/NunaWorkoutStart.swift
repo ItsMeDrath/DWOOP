@@ -2073,17 +2073,12 @@ struct NunaLiveWorkoutView: View {
         ZStack {
             NunaLiveRouteMap(gps: model.gpsRecorder, recenter: recenterToken)
                 .ignoresSafeArea()
-            // WHOOP's Map tab uses a consistent dark veil over the entire map, not only a
-            // heavy fade at the top and bottom. Keep the route and map labels visible below it.
-            Color.black.opacity(0.30)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+            // Keep the map fully bright above the distance readout. Fade only the
+            // lower section, beginning around the distance number/white-line reference.
             VStack(spacing: 0) {
-                LinearGradient(colors: [Color.black.opacity(0.75), .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 220)
                 Spacer(minLength: 0)
                 LinearGradient(colors: [.clear, Color.black.opacity(0.92)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 420)
+                    .frame(height: 460)
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
