@@ -225,8 +225,17 @@ struct NunaLiftSessionView: View {
 
     private func header(_ engine: LiftSessionEngine) -> some View {
         HStack(spacing: 10) {
-            // A running session has no way out but Finish, so there is one window to be in.
-            Text(session.programName == nil ? "Strength Trainer" : "Program strength trainer")
+            // X minimises the session (it keeps running, as with the two-finger swipe); Finish is the only way to end it.
+            Button { session.isPresented = false } label: {
+                Image(systemName: "xmark")
+                    .font(.nuna(size: 15, weight: .bold))
+                    .foregroundStyle(NunaPalette.textPrimary)
+                    .frame(width: 40, height: 40)
+                    .background(NunaPalette.glassStrong, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Minimise"))
+            Text("Strength Training")
                 .font(.nuna(size: 24, weight: .heavy, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 8)
             TimelineView(.periodic(from: .now, by: 1)) { timeline in
