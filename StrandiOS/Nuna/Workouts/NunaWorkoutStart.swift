@@ -1970,8 +1970,8 @@ struct NunaLiveWorkoutView: View {
         }
     }
 
-    /// Six compact zone strips. Target is shown at half intensity, live zone at 1.5x target intensity,
-    /// with the white live-HR needle layered above every zone highlight.
+    /// Six compact zone strips. Target highlight is half the base-bar height; live highlight is 1.5x.
+    /// The white live-HR needle is drawn last so it stays in front of every highlight.
     private func zoneBar(seconds: [Int], current: Int?, level: Double?) -> some View {
         let dim = ["#2A3237", "#3A4348", "#1F4660", "#204A3C", "#5A4528", "#6B2F1E"]
         let target = goal.zoneOn ? goal.zone : nil
@@ -1992,16 +1992,14 @@ struct NunaLiveWorkoutView: View {
 
                         if isTarget && !isCurrent {
                             Capsule()
-                                .fill(tint.opacity(0.5))
-                                .frame(height: 2)
+                                .fill(tint)
+                                .frame(height: 4)
                         }
 
                         if isCurrent {
-                            VStack(spacing: 2) {
-                                Capsule().fill(tint.opacity(0.75)).frame(height: 3)
-                                Capsule().fill(tint.opacity(0.75)).frame(height: 3)
-                            }
-                            .frame(height: 8)
+                            Capsule()
+                                .fill(tint)
+                                .frame(height: 12)
                         }
 
                         if isCurrent {
@@ -2015,9 +2013,9 @@ struct NunaLiveWorkoutView: View {
                                         x: 3.25 + (geo.size.width - 6.5) * CGFloat(min(max(level ?? 0, 0), 1)),
                                         y: geo.size.height / 2
                                     )
+                                    .zIndex(10)
                             }
                             .frame(height: 14)
-                            .zIndex(10)
                         }
                     }
                     .frame(height: 14)
