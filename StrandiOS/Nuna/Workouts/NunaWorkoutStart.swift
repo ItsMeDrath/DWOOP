@@ -2291,30 +2291,35 @@ struct NunaLiveWorkoutView: View {
         if goal.zoneOn { targetParts.append(String(localized: "Zone \(goal.zone)")) }
         if goal.strainOn { targetParts.append(String(localized: "Strain \(String(format: "%.1f", locale: AppLanguage.activeLocale, goal.strain))")) }
         let targetText = targetParts.joined(separator: " · ")
-        return Text(verbatim: targetText)
-            .font(.nuna(size: NunaTypeSize.h3, weight: .bold, design: NunaType.design))
-            .foregroundStyle(NunaPalette.textPrimary)
-            .monospacedDigit()
-            .lineLimit(2)
-            .minimumScaleFactor(0.75)
-            .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.horizontal, NunaSpacing.screenH)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .background {
+        let progressColor = zone > 0 && zone <= Self.zoneColors.count
+            ? Self.zoneColors[zone - 1]
+            : Color.white
+        return VStack(spacing: 8) {
+            Text(verbatim: targetText)
+                .font(.nuna(size: NunaTypeSize.h3, weight: .bold, design: NunaType.design))
+                .foregroundStyle(NunaPalette.textPrimary)
+                .monospacedDigit()
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    NunaPalette.card
+                    Capsule().fill(NunaPalette.card)
                     if hasProgress {
-                        LinearGradient(colors: [NunaPalette.effortModerate, NunaPalette.effortMinimal], startPoint: .leading, endPoint: .trailing)
-                            .opacity(0.2 + fraction * 0.3)
+                        Capsule()
+                            .fill(progressColor)
                             .frame(width: geo.size.width * fraction)
                     }
                 }
             }
+            .frame(maxWidth: .infinity)
+            .frame(height: 11)
+            .accessibilityHidden(true)
         }
-        .clipShape(RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
+        .padding(.horizontal, NunaSpacing.screenH)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(verbatim: hasProgress ? targetText + " · " + fraction.formatted(.percent.precision(.fractionLength(0))) : targetText))
     }
