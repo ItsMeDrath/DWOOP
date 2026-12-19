@@ -161,7 +161,6 @@ struct NunaWorkoutStartView: View {
             VStack(spacing: 0) {
                 if hasSupportingDetails {
                     VStack(spacing: NunaSpacing.section) {
-                        readiness
                         anyaPlan
                     }
                     .padding(.horizontal, NunaSpacing.screenH)
@@ -1981,8 +1980,7 @@ struct NunaLiveWorkoutView: View {
         }
     }
 
-    /// Six zones, with a live-zone marker above the segments and a thinner target marker below it
-    /// when the live and target zones differ. The moving white indicator shows progress through the live zone.
+    /// Six compact zone strips. The active zone is a centered double-line frame with a live HR needle.
     private func zoneBar(seconds: [Int], current: Int?, level: Double?) -> some View {
         let dim = ["#2A3237", "#3A4348", "#1F4660", "#204A3C", "#5A4528", "#6B2F1E"]
         let target = goal.zoneOn ? goal.zone : nil
@@ -1990,46 +1988,47 @@ struct NunaLiveWorkoutView: View {
             ForEach(0..<6, id: \.self) { z in
                 let isCurrent = current == z
                 let isTarget = target == z
-                let fill = z == 0 ? Color.white : NunaHeartBeat.zoneColors[z - 1]
                 VStack(spacing: 2) {
-                    // Markers overlay the top edge of the zone segment; they do not consume layout height.
-                    ZStack(alignment: .top) {
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(isCurrent ? fill : Color(hex: dim[z]))
-                            .frame(height: 28)
-                        if isCurrent || isTarget {
-                            RoundedRectangle(cornerRadius: 1, style: .continuous)
-                                .fill(fill)
-                                .frame(height: isCurrent ? 15 : 5)
-                                .frame(maxWidth: .infinity)
-                                .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1)
-                                .overlay(alignment: .top) {
-                                    Rectangle().stroke(Color.black.opacity(0.65), lineWidth: 0.8)
-                                }
-                                .zIndex(1)
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 2, style: .continuous)
+                            .fill(Color(hex: dim[z]))
+                            .frame(height: 8)
+
+                        if isTarget && !isCurrent {
+                            Capsule().fill(Color.white.opacity(0.75)).frame(height: 2)
                         }
+
                         if isCurrent {
+                            VStack(spacing: 2) {
+                                Capsule().fill(Color.white).frame(height: 3)
+                                Capsule().fill(Color.white).frame(height: 3)
+                            }
+                            .frame(height: 8)
+
                             GeometryReader { geo in
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                Capsule()
                                     .fill(Color.white)
-                                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Color.black.opacity(0.9), lineWidth: 1.5))
-                                    .shadow(color: .black.opacity(0.9), radius: 2, x: 0, y: 1)
-                                    .frame(width: 11, height: 28)
-                                    .position(x: 6 + (geo.size.width - 12) * CGFloat(min(max(level ?? 0, 0), 1)), y: geo.size.height / 2)
+                                    .overlay(Capsule().stroke(Color.black.opacity(0.9), lineWidth: 1))
+                                    .shadow(color: .black.opacity(0.35), radius: 1, x: 0, y: 0)
+                                    .frame(width: 6.5, height: 14)
+                                    .position(
+                                        x: 3.25 + (geo.size.width - 6.5) * CGFloat(min(max(level ?? 0, 0), 1)),
+                                        y: geo.size.height / 2
+                                    )
                                     .zIndex(2)
                             }
-                            .frame(height: 28)
+                            .frame(height: 14)
                         }
                     }
-                    .frame(height: 28)
+                    .frame(height: 14)
                     zoneTime(seconds[z], bright: isCurrent)
-                    Text(verbatim: isCurrent ? String(localized: "Zone \(z)") : " ")
+                    Text(verbatim: isCurrent ? String(localized: "Zone \\(z)") : " ")
                         .font(.nuna(size: 15, weight: .semibold))
                         .foregroundStyle(Color.white)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(verbatim: String(localized: "Zone \(z)") + " " + zoneClock(seconds[z])))
+                .accessibilityLabel(Text(verbatim: String(localized: "Zone \\(z)") + " " + zoneClock(seconds[z])))
             }
         }
     }
@@ -2433,12 +2432,12 @@ struct NunaLiveWorkoutView: View {
         // The same goes for a run or walk with the route off.
         let treadmillMeters: Double? = NunaTreadmillEstimate.isOnFoot(w.sport) && !usesRoute(w) ? treadmillDistance(w, steps: sessionSteps, seconds: activeSeconds) : nil
         let meters: Double? = gps.pointCount > 0 ? gps.distanceM : treadmillMeters
-        let dist = meters.map { split(UnitFormatter.distanceFromMeters($0, system: sys)) } ?? (dash, sys == .imperial ? "mi" : "km")
+        let dist = meters.map { String(Int($0.rounded())) } ?? dash
         // Pace: the GPS's, else the machine's speed, else the session average from the distance so far.
         let averagePace: Double? = treadmillMeters.flatMap { $0 >= 20 && activeSeconds >= 20 ? activeSeconds / ($0 / 1000) : nil }
         let paceSeconds = gps.paceSecPerKm ?? sensorSpeed.map { 3600 / $0 } ?? averagePace
         // A pace slower than 40 minutes a kilometre is a standstill, not a pace.
-        let pace = paceSeconds.map { $0 <= 2400 } == true ? split(UnitFormatter.paceFromSecPerKm(paceSeconds, system: sys)) : (dash, sys == .imperial ? "/mi" : "/km")
+        let pace = paceSeconds.map { $0 <= 2400 } == true ? split(UnitFormatter.paceFromSecPerKm(paceSeconds, system: .metric)).0 : dash
         let kmh = gps.paceSecPerKm.flatMap { $0 > 0 ? 3600 / $0 : nil } ?? sensorSpeed ?? averagePace.map { 3600 / $0 }
         let speed = UnitFormatter.speedFromKilometersPerHour(kmh, system: sys).map(split) ?? (dash, sys == .imperial ? "mph" : "km/h")
         let gain = sys == .imperial ? gps.elevationGainM * 3.28084 : gps.elevationGainM
@@ -2448,10 +2447,10 @@ struct NunaLiveWorkoutView: View {
         let fields = NunaLiveMetricLayout.fields(sport: w.sport, usesGPS: usesRoute(w))
         let tiles: [Statistic] = fields.map { field in
             switch field {
-            case .distance: return Statistic(label: "Distance", value: dist.0, unit: dist.1, icon: "point.topleft.down.to.point.bottomright.curvepath")
-            case .pace: return Statistic(label: "Pace", value: pace.0, unit: pace.1, icon: "speedometer")
+            case .distance: return Statistic(label: "Distance (m)", value: dist, unit: "", icon: "point.topleft.down.to.point.bottomright.curvepath")
+            case .pace: return Statistic(label: "Pace (/km)", value: pace, unit: "", icon: "speedometer")
             case .steps: return Statistic(label: "Steps", value: sessionSteps.map { $0.formatted(.number.locale(AppLanguage.activeLocale)) } ?? dash, unit: "", icon: NunaIcons.steps)
-            case .cadence: return Statistic(label: "Cadence", value: cadence, unit: "spm", icon: "figure.run")
+            case .cadence: return Statistic(label: "Cadence (spm)", value: cadence, unit: "", icon: "figure.run")
             case .speed: return Statistic(label: "Speed", value: speed.0, unit: speed.1, icon: "speedometer")
             case .elevation: return Statistic(label: "Elevation", value: gps.pointCount > 0 ? "+\(Int(gain.rounded()))" : dash, unit: sys == .imperial ? "ft" : "m", icon: "mountain.2")
             case .calories: return Statistic(label: "Calories", value: calories.map(String.init) ?? dash, unit: String(localized: "kcal"), icon: NunaIcons.calories)
@@ -2464,8 +2463,7 @@ struct NunaLiveWorkoutView: View {
                 .multilineTextAlignment(.center)
         } else {
             bigStatRow(tiles.map { tile in
-                let value = tile.unit.isEmpty ? tile.value : tile.value + " " + tile.unit
-                return (value, tile.label)
+                return (tile.value, tile.label)
             })
         }
     }
