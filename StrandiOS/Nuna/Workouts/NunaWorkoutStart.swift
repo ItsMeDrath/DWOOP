@@ -1364,7 +1364,7 @@ struct NunaLiveWorkoutView: View {
 
     /// Strain, Heart Rate and (with GPS) Map as pills: the chosen one white with dark text, the others dark grey.
     private func tabPills(_ options: [(value: LiveTab, title: LocalizedStringKey)], current: LiveTab) -> some View {
-        HStack(spacing: 11.4) {
+        HStack(spacing: 11) {
             ForEach(options.indices, id: \.self) { i in
                 let selected = options[i].value == current
                 Button { selectedTab = options[i].value } label: {
