@@ -135,7 +135,7 @@ struct NunaWorkoutStartView: View {
         let ledger = SleepDebt.ledger(series: repo.days.map { (day: $0.day, totalSleepMin: $0.totalSleepMin) }, needHours: need / 60)
         return ledger.nightCount > 0 ? ledger.magnitudeMin : nil
     }
-    private var hasSupportingDetails: Bool { repo.today?.recovery != nil || planned != nil || isStrength }
+    private var hasSupportingDetails: Bool { repo.today?.recovery != nil || planned != nil }
     private var zoneSet: HRZoneSet { profile.hrZoneSet }
     private var distanceSystem: UnitSystem {
         UnitPrefs.resolveDistance(system: UnitSystem(rawValue: unitSystemRaw) ?? .metric, override: distanceSystemRaw)
@@ -163,7 +163,6 @@ struct NunaWorkoutStartView: View {
                     VStack(spacing: NunaSpacing.section) {
                         readiness
                         anyaPlan
-                        strengthShortcut
                     }
                     .padding(.horizontal, NunaSpacing.screenH)
                     .padding(.vertical, NunaSpacing.cardInnerSmall)
@@ -396,16 +395,41 @@ struct NunaWorkoutStartView: View {
         return [(goal.zone, goal.minutes)]
     }
 
-    /// "<Activity> Target" with a green switch, then Duration (hrs), Distance (GPS only), Strain and Time in HR Zones, each ticked and filled
-    /// in on the spot; the zones row has an EDIT button and a bar of the planned minutes in each zone.
-    private var targetCard: some View {
+    /// Strength activities use the same card slot for direct set-and-rep logging; other
+    /// activities retain their duration, distance, strain and heart-zone targets.
+    @ViewBuilder private var targetCard: some View {
+        if isStrength {
+            Button { pushWorkout(.gym) } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "dumbbell")
+                        .font(.nuna(size: 23, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                    Text("Log sets and reps")
+                        .font(.nuna(size: 21, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.nuna(size: 15, weight: .bold))
+                        .foregroundStyle(Color.white.opacity(0.65))
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 22)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Self.cardFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Open Strength Trainer to log exercises, sets and reps"))
+        } else {
         let hours = Binding<Double>(get: { Double(goal.minutes) / 60 }, set: { goal.minutes = max(1, Int(($0 * 60).rounded())) })
         let perKm = UnitFormatter.milesPerKilometer
         let distance = Binding<Double>(
             get: { distanceSystem == .imperial ? goal.km * perKm : goal.km },
             set: { goal.km = distanceSystem == .imperial ? $0 / perKm : $0 })
         let strainMax = UnitFormatter.effortScaleFactor * 100
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 16) {
                 Toggle("", isOn: targetEnabledBinding)
                     .labelsHidden()
@@ -458,6 +482,8 @@ struct NunaWorkoutStartView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 20)
         .background(Self.cardFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+        }
     }
 
     /// One coloured segment per zone, as wide as its share of the planned minutes, with "Zone N" and the minutes under it.
@@ -629,19 +655,6 @@ struct NunaWorkoutStartView: View {
     }
 
     @Environment(\.nunaPushWorkout) private var pushWorkout
-
-    @ViewBuilder private var strengthShortcut: some View {
-        if isStrength {
-            Button {
-                pushWorkout(.gym)
-            } label: {
-                NunaCard(highlight: true) {
-                    NunaListRow("Log sets and weights", description: "Open Strength Trainer to run a program or a freehand session", systemImage: "act:strength-trainer", showsChevron: true)
-                }
-            }
-            .buttonStyle(.plain)
-        }
-    }
 
     /// A white START pill; the page fades out above it.
     private var actionDock: some View {
