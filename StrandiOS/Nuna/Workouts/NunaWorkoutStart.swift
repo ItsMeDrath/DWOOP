@@ -354,13 +354,15 @@ struct NunaWorkoutStartView: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
             Button { showPicker = true } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.nuna(size: 22, weight: .regular))
-                    .foregroundStyle(Color.white)
-                    .frame(maxWidth: .infinity)
-                    .aspectRatio(1, contentMode: .fit)
-                    .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.white.opacity(0.28), lineWidth: 2))
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(Color.white.opacity(0.11))
+                    Image(systemName: "magnifyingglass")
+                        .font(.nuna(size: 22, weight: .regular))
+                        .foregroundStyle(Color.white)
+                }
+                .frame(maxWidth: .infinity)
+                .aspectRatio(1, contentMode: .fit)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Search activities"))
