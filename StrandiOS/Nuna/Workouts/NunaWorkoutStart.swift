@@ -1998,7 +1998,7 @@ struct NunaLiveWorkoutView: View {
                             }
                             GeometryReader { geo in
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(Color(white: 0.82))
+                                    .fill(Color.white)
                                     .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Color.white, lineWidth: 2))
                                     .frame(width: 11, height: 28)
                                     .position(x: 6 + (geo.size.width - 12) * CGFloat(min(max(level ?? 0, 0), 1)), y: geo.size.height / 2)
