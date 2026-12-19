@@ -1970,14 +1970,20 @@ struct NunaLiveWorkoutView: View {
         }
     }
 
-    /// Six compact zone strips. The active zone is a centered double-line frame with a live HR needle.
+    /// Six compact zone strips. Target is shown at half intensity, live zone at 1.5x target intensity,
+    /// with the white live-HR needle layered above every zone highlight.
     private func zoneBar(seconds: [Int], current: Int?, level: Double?) -> some View {
         let dim = ["#2A3237", "#3A4348", "#1F4660", "#204A3C", "#5A4528", "#6B2F1E"]
         let target = goal.zoneOn ? goal.zone : nil
+        func zoneTint(_ zone: Int) -> Color {
+            zone == 0 ? Color.white : Self.zoneColors[min(max(zone, 1), 5) - 1]
+        }
+
         return HStack(alignment: .top, spacing: 8) {
             ForEach(0..<6, id: \.self) { z in
                 let isCurrent = current == z
                 let isTarget = target == z
+                let tint = zoneTint(z)
                 VStack(spacing: 2) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 2, style: .continuous)
@@ -1985,16 +1991,20 @@ struct NunaLiveWorkoutView: View {
                             .frame(height: 8)
 
                         if isTarget && !isCurrent {
-                            Capsule().fill(Color.white.opacity(0.75)).frame(height: 2)
+                            Capsule()
+                                .fill(tint.opacity(0.5))
+                                .frame(height: 2)
                         }
 
                         if isCurrent {
                             VStack(spacing: 2) {
-                                Capsule().fill(Color.white).frame(height: 3)
-                                Capsule().fill(Color.white).frame(height: 3)
+                                Capsule().fill(tint.opacity(0.75)).frame(height: 3)
+                                Capsule().fill(tint.opacity(0.75)).frame(height: 3)
                             }
                             .frame(height: 8)
+                        }
 
+                        if isCurrent {
                             GeometryReader { geo in
                                 Capsule()
                                     .fill(Color.white)
@@ -2005,20 +2015,20 @@ struct NunaLiveWorkoutView: View {
                                         x: 3.25 + (geo.size.width - 6.5) * CGFloat(min(max(level ?? 0, 0), 1)),
                                         y: geo.size.height / 2
                                     )
-                                    .zIndex(2)
                             }
                             .frame(height: 14)
+                            .zIndex(10)
                         }
                     }
                     .frame(height: 14)
                     zoneTime(seconds[z], bright: isCurrent)
-                    Text(verbatim: isCurrent ? String(localized: "Zone \(z)") : " ")
+                    Text(verbatim: isCurrent ? String(localized: "Zone \\(z)") : " ")
                         .font(.nuna(size: 15, weight: .semibold))
                         .foregroundStyle(Color.white)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(verbatim: String(localized: "Zone \(z)") + " " + zoneClock(seconds[z])))
+                .accessibilityLabel(Text(verbatim: String(localized: "Zone \\(z)") + " " + zoneClock(seconds[z])))
             }
         }
     }
