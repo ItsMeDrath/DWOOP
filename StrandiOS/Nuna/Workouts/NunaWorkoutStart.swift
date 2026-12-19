@@ -1210,8 +1210,8 @@ struct NunaLiveWorkoutView: View {
         return ZStack {
             // The map covers the whole screen behind the header, the figures and the buttons.
             if tab == .map { mapBackdrop }
-            // The heart-rate zone's colour fades in from the top right corner, as on the WHOOP screen.
-            if tab == .heartRate, bpm != nil, zone > 0 { zoneGlow(Self.zoneColors[min(zone, 5) - 1]).animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: zone) }
+            // The heart-rate zone's colour fades in from the top right corner on the Strain and Heart rate tabs.
+            if tab != .map, bpm != nil, zone > 0 { zoneGlow(Self.zoneColors[min(zone, 5) - 1]).animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: zone) }
             VStack(spacing: 0) {
                 VStack(spacing: 18) {
                     header(w, elapsed: elapsed)
@@ -1278,6 +1278,8 @@ struct NunaLiveWorkoutView: View {
                 .padding(.bottom, 8)
         }
         .fullScreenCover(isPresented: $showCamera) { NunaLiveCameraView(hideBpm: hideBpm).environmentObject(model) }
+        // There is no switch for hiding the heart rate any more, so a value stored earlier must not keep it hidden.
+        .onAppear { hideBpm = false }
         .onChange(of: Int(elapsed)) { _, _ in
             checkGoal(elapsed: elapsed, zone: zone, distance: gps.distanceM, strain: w.liveStrain)
             if routeOn { trackPace(distance: gps.distanceM, elapsed: elapsed) }
@@ -1455,16 +1457,6 @@ struct NunaLiveWorkoutView: View {
             Spacer(minLength: 12)
         }
         .frame(maxWidth: .infinity, minHeight: max(height - NunaSpacing.section * 2, 0))
-        .overlay(alignment: .topTrailing) {
-            Button { hideBpm.toggle() } label: {
-                Image(systemName: hideBpm ? "eye" : "eye.slash")
-                    .font(.nuna(size: NunaTypeSize.h3, weight: .semibold))
-                    .foregroundStyle(NunaPalette.textSecondary)
-                    .frame(width: NoopButtonMetrics.minHitTarget, height: NoopButtonMetrics.minHitTarget)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(hideBpm ? "Show bpm" : "Hide bpm"))
-        }
     }
 
     /// The WHOOP zone bar, measured from the reference screenshot: six rounded strips 8 pt high with 4 pt gaps (zone 0 white, then the five zones
