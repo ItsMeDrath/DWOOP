@@ -145,7 +145,7 @@ struct NunaWorkoutStartView: View {
         ScrollView {
             VStack(spacing: 20) {
                 heroHeader
-                heroHeartRate
+                heroArea
                 if trackRoute, locationPreview.status == .denied { locationStatus }
                 activitySelector
                 quickPicks
@@ -170,7 +170,13 @@ struct NunaWorkoutStartView: View {
                 actionDock
             }
         }
-        .background(NunaBackdrop())
+        .background {
+            ZStack(alignment: .top) {
+                NunaBackdrop()
+                // GPS on: the map is the ground of the top of the screen, fading into the page behind the activity picker.
+                if showsRoute { NunaStartMapBackdrop() }
+            }
+        }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             model.startRealtimeHR()
@@ -246,6 +252,47 @@ struct NunaWorkoutStartView: View {
     private var heroHeartRate: some View {
         NunaStartPulseDisc(bpm: model.bpm, live: model.live)
             .padding(.horizontal, -NunaSpacing.screenH)
+    }
+
+    /// With GPS on the heart-rate disc gives way to the map behind the screen (see `NunaStartMapBackdrop`); the room it took stays, and the
+    /// only thing said over the map is what the wearer needs before starting: the strap is not on, or the heart rate it reads.
+    @ViewBuilder private var heroArea: some View {
+        if showsRoute { mapHero } else { heroHeartRate }
+    }
+
+    private var mapHero: some View {
+        VStack(spacing: 8) {
+            if liveState.worn {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "heart.fill")
+                        .font(.nuna(size: 22, weight: .bold))
+                        .foregroundStyle(Self.accentBlue)
+                    Text(verbatim: model.bpm.map(String.init) ?? "–")
+                        .font(.nuna(size: 48, weight: .bold, design: NunaType.design))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white)
+                        .contentTransition(.numericText())
+                    Text("BPM")
+                        .font(.nuna(size: 15, weight: .heavy))
+                        .tracking(3)
+                        .foregroundStyle(Color.white.opacity(0.6))
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(model.bpm.map { "Heart rate \($0) bpm" } ?? String(localized: "Heart rate unavailable")))
+            } else {
+                Image(systemName: "applewatch.slash")
+                    .font(.nuna(size: 44, weight: .regular))
+                    .foregroundStyle(Color.white.opacity(0.6))
+                Text("Off Body")
+                    .font(.nuna(size: 28, weight: .bold, design: NunaType.design))
+                    .foregroundStyle(Color.white)
+                Text("Wear your strap to proceed.")
+                    .font(.nuna(size: 18, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.7))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: 180)
     }
 
     /// "START ACTIVITY" in the middle, close on the left, settings on the right.
@@ -772,6 +819,32 @@ private struct NunaTargetField: View {
 
     private func parsed(_ t: String) -> Double? {
         parse?(t) ?? Double(t.replacingOccurrences(of: ",", with: "."))
+    }
+}
+
+/// The start screen's map when GPS is on: the area around the wearer under the header, dark and a little dulled so the text over it reads, and
+/// fading into the page behind the activity picker. Apple's mark and Legal link are kept above the fade. It is only for looking.
+private struct NunaStartMapBackdrop: View {
+    @State private var position: MapCameraPosition = .userLocation(followsHeading: false, fallback: .automatic)
+
+    var body: some View {
+        Map(position: $position, interactionModes: []) {
+            UserAnnotation()
+        }
+        .mapStyle(.standard(elevation: .flat))
+        .mapControlVisibility(.hidden)
+        .environment(\.colorScheme, .dark)
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 90) }
+        .overlay {
+            LinearGradient(colors: [Color(hex: "#0B1620").opacity(0.55), Color(hex: "#0B1620").opacity(0.25)], startPoint: .top, endPoint: .bottom)
+                .allowsHitTesting(false)
+        }
+        .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
+                                     .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+        .frame(height: 380)
+        .ignoresSafeArea(edges: .top)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -1775,11 +1848,12 @@ struct NunaLiveWorkoutView: View {
                                     heartRateTab(w, bpm: bpm, zone: zone, now: now, height: viewport.size.height,
                                                  guidance: goal.zoneOn ? guidance(bpm: bpm, state: state).map { ($0, state == .inZone ? NunaPalette.textPrimary : tone) } : nil)
                                 } else {
-                                    activityRing(w, bpm: bpm, zone: zone, color: tone,
-                                                 size: min(330,
-                                                           max(188, viewport.size.height - NunaSpacing.section * 2 - 80)))
+                                    // The ring is about 65% of the screen width (260 pt on a 402 pt screen), as in the WHOOP reference.
+                                    activityRing(w, size: min(260, viewport.size.width * 0.647,
+                                                              max(180, viewport.size.height - NunaSpacing.section * 2 - 120)))
                                     zoneBar(seconds: zoneSeconds(w, now: now), current: bpm == nil ? nil : zone,
                                             level: bpm.map { zoneLevel(bpm: $0, zone: zone) })
+                                        .padding(.top, 28)
                                 }
                                 if !liveActivitiesOn { liveActivityOffCard }
                             }
@@ -1795,7 +1869,7 @@ struct NunaLiveWorkoutView: View {
                     switch tab {
                     case .heartRate: heartTabStatistics(w, calories: calories, elapsed: elapsed)
                     case .map: mapStatistics(w)
-                    case .effort: metricRow(w, calories: calories)
+                    case .effort: strainTabStatistics(w, bpm: bpm, calories: calories, elapsed: elapsed)
                     }
                 }
                 .transaction(value: selectedTab) { $0.animation = nil }
@@ -1970,65 +2044,58 @@ struct NunaLiveWorkoutView: View {
         }
     }
 
-    /// Six compact zone strips. Target highlight is half the base-bar height; live highlight is 1.5x.
-    /// The white live-HR needle is drawn last so it stays in front of every highlight.
+    /// The WHOOP zone bar, measured from the reference screenshot: six rounded strips 8 pt high with 4 pt gaps (zone 0 white, then the five zones
+    /// in their dark tints), and under each one the time spent there. In the current zone the strip fills up to a white handle (8 x 24 pt) that sits
+    /// at the heart rate's place in that zone. A target zone that is not the current one carries a slim strip of its colour.
     private func zoneBar(seconds: [Int], current: Int?, level: Double?) -> some View {
-        let dim = ["#2A3237", "#3A4348", "#1F4660", "#204A3C", "#5A4528", "#6B2F1E"]
+        let track = ["#2A3237", "#3F494E", "#203D4B", "#26463E", "#574225", "#572C1B"]
         let target = goal.zoneOn ? goal.zone : nil
+        let handleWidth: CGFloat = 8
         func zoneTint(_ zone: Int) -> Color {
             zone == 0 ? Color.white : Self.zoneColors[min(max(zone, 1), 5) - 1]
         }
 
-        return HStack(alignment: .top, spacing: 8) {
+        return HStack(alignment: .top, spacing: 4) {
             ForEach(0..<6, id: \.self) { z in
                 let isCurrent = current == z
                 let isTarget = target == z
                 let tint = zoneTint(z)
-                VStack(spacing: 2) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(Color(hex: dim[z]))
-                            .frame(height: 8)
-
-                        if isTarget && !isCurrent {
-                            Capsule()
-                                .fill(tint)
-                                .frame(height: 4)
-                        }
-
-                        if isCurrent {
-                            Capsule()
-                                .fill(tint)
-                                .frame(height: 12)
-                        }
-
-                        if isCurrent {
-                            GeometryReader { geo in
-                                Capsule()
-                                    .fill(Color.white)
-                                    .overlay(Capsule().stroke(Color.black.opacity(0.9), lineWidth: 1))
-                                    .shadow(color: .black.opacity(0.35), radius: 1, x: 0, y: 0)
-                                    .frame(width: 6.5, height: 14)
-                                    .position(
-                                        x: 3.25 + (geo.size.width - 6.5) * CGFloat(min(max(level ?? 0, 0), 1)),
-                                        y: geo.size.height / 2
-                                    )
-                                    .zIndex(10)
+                VStack(spacing: 10) {
+                    GeometryReader { geo in
+                        let left = (geo.size.width - handleWidth) * CGFloat(min(max(level ?? 0, 0), 1))
+                        ZStack(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                .fill(Color(hex: track[z]))
+                                .frame(height: 8)
+                            if isTarget && !isCurrent {
+                                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                    .fill(tint)
+                                    .frame(height: 4)
                             }
-                            .frame(height: 14)
+                            if isCurrent {
+                                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                    .fill(tint)
+                                    .frame(width: left + handleWidth, height: 8)
+                                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                    .fill(Color.white)
+                                    .overlay(RoundedRectangle(cornerRadius: 2, style: .continuous)
+                                        .strokeBorder(Color(white: 0.7), lineWidth: 1))
+                                    .frame(width: handleWidth, height: 24)
+                                    .offset(x: left)
+                            }
                         }
+                        .frame(width: geo.size.width, height: geo.size.height, alignment: .leading)
                     }
-                    .frame(height: 14)
+                    .frame(height: 24)
                     zoneTime(seconds[z], bright: isCurrent)
-                    Text(verbatim: isCurrent ? String(localized: "Zone \\(z)") : " ")
-                        .font(.nuna(size: 15, weight: .semibold))
-                        .foregroundStyle(Color.white)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(Text(verbatim: String(localized: "Zone \\(z)") + " " + zoneClock(seconds[z])))
+                .accessibilityLabel(Text(verbatim: String(localized: "Zone \(z)") + " " + zoneClock(seconds[z])))
             }
         }
+        // The reference keeps the bar 24 pt in from the screen edge: 16 pt of page padding plus 8.
+        .padding(.horizontal, 8)
     }
 
     /// The time in a zone as m:ss with the seconds a little smaller.
@@ -2036,11 +2103,11 @@ struct NunaLiveWorkoutView: View {
         let main: String
         if seconds >= 3600 { main = String(format: "%d:%02d", seconds / 3600, (seconds % 3600) / 60) } else { main = String(format: "%d", seconds / 60) }
         let tail = String(format: ":%02d", seconds % 60)
-        return (Text(verbatim: main).font(.nuna(size: 19, weight: .bold, design: NunaType.design))
-                + Text(verbatim: tail).font(.nuna(size: 15, weight: .bold, design: NunaType.design)))
+        return (Text(verbatim: main).font(.nuna(size: 17, weight: .bold, design: NunaType.design))
+                + Text(verbatim: tail).font(.nuna(size: 13, weight: .bold, design: NunaType.design)))
             .monospacedDigit()
             .lineLimit(1).minimumScaleFactor(0.7)
-            .foregroundStyle(bright ? Color.white : Color.white.opacity(0.55))
+            .foregroundStyle(bright ? Color.white : Color.white.opacity(0.7))
     }
 
     /// How far through its zone a heart rate is, 0 to 1 (Zone 0: how far up to where Zone 1 begins).
@@ -2085,53 +2152,71 @@ struct NunaLiveWorkoutView: View {
         ])
     }
 
+    /// The Strain tab's figures, as in the WHOOP reference: the heart rate now, the session's average and the calories.
+    private func strainTabStatistics(_ w: AppModel.ActiveWorkout, bpm: Int?, calories: Int?, elapsed: TimeInterval) -> some View {
+        let warm = elapsed >= 30 && !w.samples.isEmpty
+        let kcalText = (warm ? calories : nil).flatMap { $0 > 0 ? String($0) : nil } ?? "--"
+        return bigStatRow([
+            (hideBpm ? "•••" : (bpm.map(String.init) ?? "--"), "Heart Rate (bpm)"),
+            (w.avgHr > 0 ? "\(w.avgHr)" : "--", "Avg. HR (bpm)"),
+            (kcalText, "Calories")
+        ])
+    }
+
+    /// Three equal columns, 24 pt in from the screen edge: the figure in DIN Bold (36 pt) over a 13 pt grey label, as in the reference.
     private func bigStatRow(_ items: [(value: String, label: LocalizedStringKey)]) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: 0) {
             ForEach(items.indices, id: \.self) { i in
-                VStack(spacing: 4) {
+                VStack(spacing: 8) {
                     let parts = items[i].value.split(separator: " ", omittingEmptySubsequences: false)
                     if parts.count > 1 {
                         (Text(verbatim: String(parts.dropLast().joined(separator: " ")))
-                            .font(.nuna(size: 52, weight: .bold, design: NunaType.design))
+                            .font(.nuna(size: 36, weight: .bold, design: NunaType.design))
                          + Text(verbatim: " " + String(parts.last ?? ""))
-                            .font(.nuna(size: 20, weight: .semibold, design: NunaType.design)))
+                            .font(.nuna(size: 14, weight: .semibold, design: NunaType.design)))
                             .monospacedDigit()
                             .minimumScaleFactor(0.6).lineLimit(1)
                             .foregroundStyle(Color.white)
                     } else {
                         Text(verbatim: items[i].value)
-                            .font(.nuna(size: 52, weight: .bold, design: NunaType.design)).monospacedDigit()
+                            .font(.nuna(size: 36, weight: .bold, design: NunaType.design)).monospacedDigit()
                             .minimumScaleFactor(0.6).lineLimit(1)
                             .foregroundStyle(Color.white)
                     }
                     Text(items[i].label)
-                        .font(.nuna(size: 20, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.6))
+                        .font(.nuna(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.white.opacity(0.7))
                         .lineLimit(1).minimumScaleFactor(0.7)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
             }
         }
+        .padding(.horizontal, 8)
         .padding(.vertical, 8)
     }
 
     // MARK: map tab
 
-    /// The Map tab's map: it fills the whole screen, dimmed at the top and the bottom so the header, figures and buttons stay readable.
+    /// The Map tab's map: it fills the whole screen. It is bright at the top, starts to fade at about the middle of the screen and is almost
+    /// black by the buttons, so the distance, the figures and PAUSE stay readable (the same fade as the WHOOP map reference). A light shade at the
+    /// very top keeps the clock and tabs legible.
     private var mapBackdrop: some View {
         ZStack {
             NunaLiveRouteMap(gps: model.gpsRecorder, recenter: recenterToken)
                 .ignoresSafeArea()
-            // Keep the map fully bright above the distance readout. Fade only the
-            // lower section, beginning around the distance number/white-line reference.
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                LinearGradient(colors: [.clear, Color.black.opacity(0.92)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 460)
-            }
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
+            LinearGradient(stops: [
+                .init(color: Color.black.opacity(0.55), location: 0),
+                .init(color: Color.black.opacity(0), location: 0.16),
+                .init(color: Color.black.opacity(0), location: 0.40),
+                .init(color: Color.black.opacity(0.35), location: 0.52),
+                .init(color: Color.black.opacity(0.68), location: 0.64),
+                .init(color: Color.black.opacity(0.88), location: 0.77),
+                .init(color: Color.black.opacity(0.97), location: 0.88),
+                .init(color: Color.black, location: 1)
+            ], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
         }
     }
 
@@ -2228,71 +2313,51 @@ struct NunaLiveWorkoutView: View {
         .accessibilityValue(Text(verbatim: hideBpm ? "–" : (bpm.map { "\($0) bpm" } ?? "–")))
     }
 
-    private func activityRing(_ w: AppModel.ActiveWorkout, bpm: Int?, zone: Int, color: Color, size: CGFloat) -> some View {
-        let isHeartRate = selectedTab == .heartRate
+    /// The Strain ring as WHOOP draws it: a thin ring (16 pt on a 260 pt ring), the WHOOP wordmark in grey above the figure and
+    /// "ACTIVITY STRAIN" under it. The white mark on the track is the Strain that lands today inside the optimal band.
+    private func activityRing(_ w: AppModel.ActiveWorkout, size: CGFloat) -> some View {
         let factor = UnitFormatter.effortScaleFactor
         let liveActivityStrain = w.liveStrain * factor
         let sex = UserDefaults.standard.string(forKey: "profile.sex") ?? ""
         let denominator = StrainScorer.logMapDenominator(method: PuffinExperiment.effortMethod, sex: sex)
         let activityTarget = optimalActivityEffortTarget(dayEffort: dayEffort, recovery: recovery, denominator: denominator)?.midpoint
-        let fraction = isHeartRate ? (hideBpm ? 0 : Double(bpm ?? 0) / max(zoneSet.maxHR, 1)) : w.liveStrain / 100
-        let number = isHeartRate ? (hideBpm ? "•••" : bpm.map(String.init) ?? "–") : String(format: "%.1f", locale: AppLanguage.activeLocale, liveActivityStrain)
+        let fraction = w.liveStrain / 100
+        let number = String(format: "%.1f", locale: AppLanguage.activeLocale, liveActivityStrain)
+        // The gauge scales the width it is asked for by `NunaRingStroke.scale`; ask for what gives 16 / 260 of the diameter.
+        let stroke = size * (16.0 / 260.0) / NunaRingStroke.scale
         return NunaRingGauge(
             fraction: fraction,
-            color: isHeartRate ? color : nunaEffortColor(w.liveStrain),
-            gradient: isHeartRate ? nil : nunaEffortRingColors(w.liveStrain),
-            target: !isHeartRate ? activityTarget.map { ($0 / 100)...($0 / 100) } : nil,
+            color: nunaEffortColor(w.liveStrain),
+            gradient: nunaEffortRingColors(w.liveStrain),
+            target: activityTarget.map { ($0 / 100)...($0 / 100) },
             size: size,
-            // Double the activity ring's stroke width, growing inward from the fixed outer edge.
-            // Keep the gauge diameter and the centre content layout/font sizes unchanged.
-            lineWidth: 32
+            lineWidth: stroke
         ) {
-            VStack(spacing: 8) {
-                Text(isHeartRate ? "Heart rate" : "Activity strain")
-                    .font(.nuna(size: NunaTypeSize.caption, weight: .heavy))
-                    .tracking(nunaTrackingLabel)
-                    .textCase(.uppercase)
-                    .foregroundStyle(NunaPalette.textSecondary)
+            ZStack {
                 Text(verbatim: number)
-                    .font(.nuna(size: NunaTypeSize.numberXL, weight: .bold, design: NunaType.design))
-                    .tracking(nunaTrackingNumber(NunaTypeSize.numberXL))
+                    .font(.nuna(size: size * 0.262, weight: .bold, design: NunaType.design))
                     .monospacedDigit()
-                    .foregroundStyle(NunaPalette.textPrimary)
+                    .foregroundStyle(Color.white)
                     .contentTransition(.numericText())
-                if isHeartRate {
-                    Text(hideBpm ? "Hidden" : "bpm")
-                        .font(.nuna(size: NunaTypeSize.sub, weight: .bold))
-                        .foregroundStyle(NunaPalette.textSecondary)
-                    if bpm == nil {
-                        Text("Waiting for WHOOP")
-                            .font(.nuna(size: NunaTypeSize.caption, weight: .semibold))
-                            .foregroundStyle(NunaPalette.textSecondary)
-                    }
-                } else {
-                    Text(w.samples.isEmpty ? "Waiting for HR" : (liveActivityStrain < 7 ? "Light" : (liveActivityStrain < 14 ? "Moderate" : "High")))
-                        .font(.nuna(size: NunaTypeSize.sub, weight: .bold))
-                        .foregroundStyle(NunaPalette.textSecondary)
-                    Text("0–21")
-                        .font(.nuna(size: NunaTypeSize.caption, weight: .semibold))
-                        .foregroundStyle(NunaPalette.textMuted)
-                }
+                WhoopWordmark()
+                    // The letters' ratio is 236:40: 84 x 14 pt on the 260 pt ring.
+                    .frame(width: size * 0.323, height: size * 0.0548)
+                    .opacity(0.5)
+                    .offset(y: -size * 0.194)
+                    .accessibilityHidden(true)
+                Text("Activity strain")
+                    .font(.nuna(size: size * 0.05, weight: .heavy))
+                    .tracking(0.6)
+                    .textCase(.uppercase)
+                    .foregroundStyle(Color.white)
+                    .offset(y: size * 0.198)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Activity strain"))
+            .accessibilityValue(Text(verbatim: number))
         }
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .topTrailing) {
-            if isHeartRate {
-                Button { hideBpm.toggle() } label: {
-                    Image(systemName: hideBpm ? "eye" : "eye.slash")
-                        .font(.nuna(size: NunaTypeSize.h3, weight: .semibold))
-                        .foregroundStyle(NunaPalette.textSecondary)
-                        .frame(width: NoopButtonMetrics.minHitTarget, height: NoopButtonMetrics.minHitTarget)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(hideBpm ? "Show bpm" : "Hide bpm"))
-            } else {
-                NunaLiveCameraButton { showCamera = true }
-            }
-        }
+        .overlay(alignment: .topTrailing) { NunaLiveCameraButton { showCamera = true } }
         .animation(reduceMotion ? nil : StrandMotion.gentle, value: fraction)
     }
 
