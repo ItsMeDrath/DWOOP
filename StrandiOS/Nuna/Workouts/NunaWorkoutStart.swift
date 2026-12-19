@@ -176,6 +176,7 @@ struct NunaWorkoutStartView: View {
                 // GPS on: the map is the ground of the top of the screen, fading into the page behind the activity picker.
                 if showsRoute { NunaStartMapBackdrop() }
             }
+            .ignoresSafeArea()
         }
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
@@ -278,7 +279,8 @@ struct NunaWorkoutStartView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 180)
+        // The same room as the plain start screen's disc, so nothing below it moves when GPS is switched on.
+        .frame(height: 270)
     }
 
     /// "START ACTIVITY" in the middle, close on the left, settings on the right.
@@ -711,9 +713,10 @@ struct NunaWorkoutStartView: View {
         didApplyAnya = true
         if !goal.strainOn { goal.strain = recommendedStrain }
         guard planned == nil, goal.isFree, !isStrength else { return }
-        goal = .suggested(by: plan)
-        goal.strain = recommendedStrain
-        lastGoal = goal
+        // Targets start off. Anya's session waits behind the Target switch: turning it on brings it back.
+        var suggestion = NunaWorkoutGoal.suggested(by: plan)
+        suggestion.strain = recommendedStrain
+        lastGoal = suggestion
     }
 
     private func clearPlan() {
@@ -820,14 +823,14 @@ private struct NunaStartMapBackdrop: View {
         .mapStyle(.standard(elevation: .flat))
         .mapControlVisibility(.hidden)
         .environment(\.colorScheme, .dark)
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 90) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 140) }
         .overlay {
             LinearGradient(colors: [Color(hex: "#0B1620").opacity(0.55), Color(hex: "#0B1620").opacity(0.25)], startPoint: .top, endPoint: .bottom)
                 .allowsHitTesting(false)
         }
         .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.62),
                                      .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-        .frame(height: 380)
+        .frame(height: 525)
         .ignoresSafeArea(edges: .top)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -923,7 +926,7 @@ private struct NunaStartPulseDisc: View {
                     .foregroundStyle(Color.white.opacity(0.6))
             }
         }
-        .frame(height: showsTrace ? 270 : 180)
+        .frame(height: 270)
         .frame(maxWidth: .infinity)
         .onAppear {
             if !reduceMotion { pulse = true }
