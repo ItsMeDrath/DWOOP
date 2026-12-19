@@ -1227,15 +1227,12 @@ struct NunaLiveWorkoutView: View {
                                     heartRateTab(w, bpm: bpm, zone: zone, now: now, height: viewport.size.height,
                                                  guidance: goal.zoneOn ? guidance(bpm: bpm, state: state).map { ($0, state == .inZone ? NunaPalette.textPrimary : tone) } : nil)
                                 } else {
-                                    // Laid out like the Heart rate tab (figure in the middle, zone bar at the same place near the bottom).
+                                    // The ring in the middle of the room above the zone bar. The bar itself is outside this scroll view (see below).
                                     // The ring is about 65% of the screen width (260 pt on a 402 pt screen), as in the WHOOP reference.
                                     VStack(spacing: 6) {
                                         Spacer(minLength: 12)
                                         activityRing(w, size: min(260, viewport.size.width * 0.647,
-                                                                  max(180, (viewport.size.height - NunaSpacing.section * 2 - 110) / 1.05)))
-                                        Spacer(minLength: 24)
-                                        zoneBar(seconds: zoneSeconds(w, now: now), current: bpm == nil ? nil : zone,
-                                                level: bpm.map { zoneLevel(bpm: $0, zone: zone) })
+                                                                  max(180, (viewport.size.height - NunaSpacing.section * 2 - 40) / 1.05)))
                                         Spacer(minLength: 12)
                                     }
                                     .frame(maxWidth: .infinity, minHeight: max(viewport.size.height - NunaSpacing.section * 2, 0))
@@ -1250,6 +1247,16 @@ struct NunaLiveWorkoutView: View {
                 }
                 // The tabs swap at once: only the pills above change. A fade between a ring and a beating disc made the switch feel late.
                 .transaction(value: selectedTab) { $0.animation = nil }
+                // The zone bar is fixed: on the Strain and Heart rate tabs it stands in the same place, right above the three figures
+                // (it sits about 5% of the screen lower than it did, close to them).
+                if tab != .map {
+                    zoneBar(seconds: zoneSeconds(w, now: now), current: bpm == nil ? nil : zone,
+                            level: bpm.map { zoneLevel(bpm: $0, zone: zone) })
+                        .padding(.horizontal, NunaSpacing.screenH)
+                        .padding(.top, 8)
+                        .padding(.bottom, 6)
+                        .transaction(value: selectedTab) { $0.animation = nil }
+                }
                 VStack(spacing: NunaSpacing.section) {
                     switch tab {
                     case .heartRate: heartTabStatistics(w, calories: calories, elapsed: elapsed)
@@ -1328,9 +1335,9 @@ struct NunaLiveWorkoutView: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.18))
                     // White while the target is being worked towards, green once the time is reached.
-                    Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 72 * progress)
+                    Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 108 * progress)
                 }
-                .frame(width: 72, height: 3)
+                .frame(width: 108, height: 6)
                 .padding(.top, 6)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Time target"))
@@ -1422,7 +1429,6 @@ struct NunaLiveWorkoutView: View {
     /// The Heart rate tab: the reading large, its zone, and a bar of the six zones (0 to 5) with the time spent in each so far.
     private func heartRateTab(_ w: AppModel.ActiveWorkout, bpm: Int?, zone: Int, now: Date, height: CGFloat,
                               guidance: (text: String, color: Color)?) -> some View {
-        let seconds = zoneSeconds(w, now: now)
         let hasReading = bpm != nil
         return VStack(spacing: 6) {
             Spacer(minLength: 12)
@@ -1444,8 +1450,6 @@ struct NunaLiveWorkoutView: View {
                 Text(verbatim: guidance.text).font(.nuna(size: NunaTypeSize.sub, weight: .semibold)).foregroundStyle(guidance.color)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             }
-            Spacer(minLength: 24)
-            zoneBar(seconds: seconds, current: hasReading ? zone : nil, level: bpm.map { zoneLevel(bpm: $0, zone: zone) })
             Spacer(minLength: 12)
         }
         .frame(maxWidth: .infinity, minHeight: max(height - NunaSpacing.section * 2, 0))
@@ -1657,9 +1661,9 @@ struct NunaLiveWorkoutView: View {
                         let progress = min(max(distance / (max(goal.km, 0.1) * 1000), 0), 1)
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.white.opacity(0.18))
-                            Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 72 * progress)
+                            Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 108 * progress)
                         }
-                        .frame(width: 72, height: 3)
+                        .frame(width: 108, height: 6)
                         .padding(.top, 8)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text("Distance target"))
