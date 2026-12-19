@@ -1848,12 +1848,18 @@ struct NunaLiveWorkoutView: View {
                                     heartRateTab(w, bpm: bpm, zone: zone, now: now, height: viewport.size.height,
                                                  guidance: goal.zoneOn ? guidance(bpm: bpm, state: state).map { ($0, state == .inZone ? NunaPalette.textPrimary : tone) } : nil)
                                 } else {
+                                    // Laid out like the Heart rate tab (figure in the middle, zone bar at the same place near the bottom).
                                     // The ring is about 65% of the screen width (260 pt on a 402 pt screen), as in the WHOOP reference.
-                                    activityRing(w, size: min(260, viewport.size.width * 0.647,
-                                                              max(180, viewport.size.height - NunaSpacing.section * 2 - 120)))
-                                    zoneBar(seconds: zoneSeconds(w, now: now), current: bpm == nil ? nil : zone,
-                                            level: bpm.map { zoneLevel(bpm: $0, zone: zone) })
-                                        .padding(.top, 28)
+                                    VStack(spacing: 6) {
+                                        Spacer(minLength: 12)
+                                        activityRing(w, size: min(260, viewport.size.width * 0.647,
+                                                                  max(180, (viewport.size.height - NunaSpacing.section * 2 - 110) / 1.05)))
+                                        Spacer(minLength: 24)
+                                        zoneBar(seconds: zoneSeconds(w, now: now), current: bpm == nil ? nil : zone,
+                                                level: bpm.map { zoneLevel(bpm: $0, zone: zone) })
+                                        Spacer(minLength: 12)
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: max(viewport.size.height - NunaSpacing.section * 2, 0))
                                 }
                                 if !liveActivitiesOn { liveActivityOffCard }
                             }
@@ -2046,7 +2052,7 @@ struct NunaLiveWorkoutView: View {
 
     /// The WHOOP zone bar, measured from the reference screenshot: six rounded strips 8 pt high with 4 pt gaps (zone 0 white, then the five zones
     /// in their dark tints), and under each one the time spent there. In the current zone the strip fills up to a white handle (8 x 24 pt) that sits
-    /// at the heart rate's place in that zone. A target zone that is not the current one carries a slim strip of its colour.
+    /// at the heart rate's place in that zone. A target zone that is not the current one is filled whole in its colour.
     private func zoneBar(seconds: [Int], current: Int?, level: Double?) -> some View {
         let track = ["#2A3237", "#3F494E", "#203D4B", "#26463E", "#574225", "#572C1B"]
         let target = goal.zoneOn ? goal.zone : nil
@@ -2068,9 +2074,10 @@ struct NunaLiveWorkoutView: View {
                                 .fill(Color(hex: track[z]))
                                 .frame(height: 8)
                             if isTarget && !isCurrent {
-                                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                // The target zone is lit like the live zone, but whole: no handle, since the heart rate is elsewhere.
+                                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                                     .fill(tint)
-                                    .frame(height: 4)
+                                    .frame(height: 8)
                             }
                             if isCurrent {
                                 RoundedRectangle(cornerRadius: 2.5, style: .continuous)
@@ -2325,12 +2332,13 @@ struct NunaLiveWorkoutView: View {
         let number = String(format: "%.1f", locale: AppLanguage.activeLocale, liveActivityStrain)
         // The gauge scales the width it is asked for by `NunaRingStroke.scale`; ask for what gives 16 / 260 of the diameter.
         let stroke = size * (16.0 / 260.0) / NunaRingStroke.scale
+        // The ring is 5% larger than `size`; the figure, wordmark and label inside stay sized by `size`.
         return NunaRingGauge(
             fraction: fraction,
             color: nunaEffortColor(w.liveStrain),
             gradient: nunaEffortRingColors(w.liveStrain),
             target: activityTarget.map { ($0 / 100)...($0 / 100) },
-            size: size,
+            size: size * 1.05,
             lineWidth: stroke
         ) {
             ZStack {
