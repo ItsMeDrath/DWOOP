@@ -328,8 +328,11 @@ struct NunaWorkoutStartView: View {
         let recents = RecentSportsPrefs.decode(recentSportsRaw)
         var names = recents.isEmpty ? defaults : recents
         let canonical = WorkoutSource.canonicalSport(chosen)
-        names.removeAll { WorkoutSource.canonicalSport($0) == canonical }
-        names.insert(chosen, at: 0)
+        // Keep shortcut positions stable when the selected activity changes.
+        // Add an activity from the full picker only when there is an unused slot.
+        if !names.contains(where: { WorkoutSource.canonicalSport($0) == canonical }), names.count < 5 {
+            names.append(chosen)
+        }
         let shown = Array(names.prefix(5))
         return HStack(spacing: 9) {
             ForEach(shown, id: \.self) { name in
