@@ -245,7 +245,7 @@ struct NunaWorkoutStartView: View {
     /// The heart rate before the session: a dark navy disc with a blue heart, the reading and BPM, on a faint blue grid with a
     /// line running through it from edge to edge.
     private var heroHeartRate: some View {
-        NunaStartPulseDisc(bpm: model.bpm)
+        NunaStartPulseDisc(bpm: model.bpm, live: model.live)
             .padding(.horizontal, -NunaSpacing.screenH)
     }
 
@@ -803,30 +803,42 @@ private struct NunaTargetField: View {
     }
 }
 
-/// A flat line with small jitters and a few sharp beats, the same on every draw.
-private struct PulseLine: Shape {
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        let mid = r.midY
-        var x: CGFloat = 0
-        p.move(to: CGPoint(x: 0, y: mid))
-        var i = 0
-        while x < r.width {
-            x += 4; i += 1
-            var y = mid + CGFloat(sin(Double(i) * 1.9) * 2.2 + sin(Double(i) * 0.6) * 1.4)
-            if i % 17 == 0 { y = mid - 20 } else if i % 17 == 1 { y = mid + 9 }
-            if i % 29 == 0 { y = mid - 13 }
-            p.addLine(to: CGPoint(x: x, y: y))
+/// A rolling trace built only from incoming live BPM samples. New readings enter at
+/// the right edge and older readings move left; a steady HR stays honestly steady.
+private struct NunaLiveHRTrace: Shape {
+    var samples: [Int]
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        guard !samples.isEmpty, rect.width > 0, rect.height > 0 else { return path }
+        let visible = Array(samples.suffix(48))
+        guard visible.count > 1 else {
+            path.move(to: CGPoint(x: 0, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            return path
         }
-        return p
+        let low = max(35, (visible.min() ?? 60) - 12)
+        let high = min(210, (visible.max() ?? 100) + 12)
+        let span = max(high - low, 24)
+        for (index, value) in visible.enumerated() {
+            let x = rect.width * CGFloat(index) / CGFloat(visible.count - 1)
+            let normalized = min(max(CGFloat(value - low) / CGFloat(span), 0), 1)
+            let y = rect.maxY - normalized * rect.height
+            let point = CGPoint(x: x, y: y)
+            if index == 0 { path.move(to: point) }
+            else { path.addLine(to: point) }
+        }
+        return path
     }
 }
 
 /// The start screen's heart rate: a navy disc with a blue heart, the reading and BPM, on a faint blue grid, with a line through it edge to edge.
 private struct NunaStartPulseDisc: View {
     let bpm: Int?
+    let live: LiveState
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pulse = false
+    @State private var hrSamples: [Int] = []
     private let blue = Color(hex: "#1E90FF")
 
     var body: some View {
@@ -842,9 +854,16 @@ private struct NunaStartPulseDisc: View {
                 ctx.stroke(path, with: .color(Color(hex: "#2C7BC4").opacity(0.22)), lineWidth: 1)
             }
             .mask(RadialGradient(colors: [.white, .clear], center: .center, startRadius: 40, endRadius: 230))
-            // The pulse line, with a soft glow; the disc covers its middle.
-            PulseLine().stroke(blue, lineWidth: 2).blur(radius: 4).opacity(0.8).frame(height: 60)
-            PulseLine().stroke(blue, style: StrokeStyle(lineWidth: 2, lineJoin: .round)).frame(height: 60)
+            // Live BPM history scrolls from right to left behind the translucent disc.
+            NunaLiveHRTrace(samples: hrSamples)
+                .stroke(blue, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                .blur(radius: 4)
+                .opacity(0.72)
+                .frame(height: 60)
+            NunaLiveHRTrace(samples: hrSamples)
+                .stroke(blue, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .frame(height: 60)
+                .animation(.linear(duration: 0.25), value: hrSamples.count)
             Circle()
                 // Translucent like WHOOP: the live ECG remains visible through the HR disc.
                 .fill(Color(hex: "#071522").opacity(0.48))
@@ -871,10 +890,22 @@ private struct NunaStartPulseDisc: View {
         }
         .frame(height: 270)
         .frame(maxWidth: .infinity)
-        .onAppear { if !reduceMotion { pulse = true } }
+        .onAppear {
+            if !reduceMotion { pulse = true }
+            if let current = live.heartRate ?? bpm { hrSamples = [current] }
+        }
+        .onReceive(live.$heartRate) { value in
+            guard let value else { return }
+            hrSamples.append(value)
+            if hrSamples.count > 96 { hrSamples.removeFirst(hrSamples.count - 96) }
+        }
+        .onChange(of: bpm) { _, value in
+            guard let value, live.heartRate == nil else { return }
+            hrSamples.append(value)
+            if hrSamples.count > 96 { hrSamples.removeFirst(hrSamples.count - 96) }
+        }
         .onChange(of: bpm) { _, _ in
             guard !reduceMotion else { return }
-            // Restart the beat timing when the live reading changes.
             pulse.toggle()
         }
         .accessibilityElement(children: .ignore)
