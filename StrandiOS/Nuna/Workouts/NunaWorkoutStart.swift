@@ -724,6 +724,8 @@ private struct NunaTargetField: View {
             .onChange(of: text) { _, t in
                 guard focused, let d = parsed(t), d > 0 else { return }
                 value = min(max(d, range.lowerBound), range.upperBound)
+                // Above the highest value (21 for Strain) the field jumps to it at once instead of showing what was typed.
+                if d > range.upperBound { text = shown(value) }
             }
             .onChange(of: focused) { _, f in if !f { text = shown(value) } }
     }
