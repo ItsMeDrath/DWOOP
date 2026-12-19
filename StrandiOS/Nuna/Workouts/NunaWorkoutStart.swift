@@ -1992,24 +1992,22 @@ struct NunaLiveWorkoutView: View {
                 let isTarget = target == z
                 let fill = z == 0 ? Color.white : NunaHeartBeat.zoneColors[z - 1]
                 VStack(spacing: 2) {
-                    // Keep the live/target marker close to, and directly aligned with, its zone segment.
-                    if isCurrent {
-                        RoundedRectangle(cornerRadius: 1, style: .continuous)
-                            .fill(fill)
-                            .frame(height: 15)
-                            .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1)
-                            .overlay(RoundedRectangle(cornerRadius: 1).stroke(Color.black.opacity(0.65), lineWidth: 0.8))
-                    } else if isTarget {
-                        RoundedRectangle(cornerRadius: 1, style: .continuous)
-                            .fill(fill)
-                            .frame(height: 5)
-                            .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1)
-                            .overlay(RoundedRectangle(cornerRadius: 1).stroke(Color.black.opacity(0.65), lineWidth: 0.8))
-                    }
-                    ZStack {
+                    // Markers overlay the top edge of the zone segment; they do not consume layout height.
+                    ZStack(alignment: .top) {
                         RoundedRectangle(cornerRadius: 5, style: .continuous)
                             .fill(isCurrent ? fill : Color(hex: dim[z]))
-                            .frame(height: 10)
+                            .frame(height: 28)
+                        if isCurrent || isTarget {
+                            RoundedRectangle(cornerRadius: 1, style: .continuous)
+                                .fill(fill)
+                                .frame(height: isCurrent ? 15 : 5)
+                                .frame(maxWidth: .infinity)
+                                .shadow(color: .black.opacity(0.75), radius: 2, x: 0, y: 1)
+                                .overlay(alignment: .top) {
+                                    Rectangle().stroke(Color.black.opacity(0.65), lineWidth: 0.8)
+                                }
+                                .zIndex(1)
+                        }
                         if isCurrent {
                             GeometryReader { geo in
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
@@ -2018,7 +2016,9 @@ struct NunaLiveWorkoutView: View {
                                     .shadow(color: .black.opacity(0.9), radius: 2, x: 0, y: 1)
                                     .frame(width: 11, height: 28)
                                     .position(x: 6 + (geo.size.width - 12) * CGFloat(min(max(level ?? 0, 0), 1)), y: geo.size.height / 2)
+                                    .zIndex(2)
                             }
+                            .frame(height: 28)
                         }
                     }
                     .frame(height: 28)
