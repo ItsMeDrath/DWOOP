@@ -1770,7 +1770,7 @@ struct NunaLiveWorkoutView: View {
                 VStack(spacing: 18) {
                     header(w, elapsed: elapsed)
                     tabPills(tabOptions, current: tab)
-                    if goal.timeOn || goal.distanceOn { sessionProgress(w, elapsed: elapsed, distance: gps.distanceM) }
+                    if goal.timeOn || goal.distanceOn { sessionProgress(w, elapsed: elapsed, distance: gps.distanceM, zone: zone) }
                 }
                 .padding(.horizontal, NunaSpacing.screenH)
                 .padding(.top, 8)
@@ -2284,7 +2284,7 @@ struct NunaLiveWorkoutView: View {
         .animation(reduceMotion ? nil : StrandMotion.gentle, value: fraction)
     }
 
-    private func sessionProgress(_ w: AppModel.ActiveWorkout, elapsed: TimeInterval, distance: Double) -> some View {
+    private func sessionProgress(_ w: AppModel.ActiveWorkout, elapsed: TimeInterval, distance: Double, zone: Int) -> some View {
         // Time controls the coloured fill. Distance, when enabled, is shown by a separate
         // white position marker on the same pill.
         let timeFraction = goal.timeOn
