@@ -60,6 +60,18 @@ struct NunaTodayActivities: View {
         return out.sorted { $0.start < $1.start }
     }
 
+    /// A committed idea is done once a workout of the same sport is logged today, so it gives way to that row instead of staying under it.
+    /// "Strength", "Strength Training" and "Strength Trainer" are one sport, and so are the lifting activities (the Strength Trainer logs
+    /// under any of them).
+    private func isDone(_ plan: NunaPlannedActivity) -> Bool {
+        func key(_ sport: String) -> String {
+            let name = WorkoutSource.canonicalSport(sport.trimmingCharacters(in: .whitespaces))
+            return ["Weightlifting", "Powerlifting", "Bodybuilding"].contains(name) ? "Strength Training" : name.lowercased()
+        }
+        let wanted = key(plan.sport)
+        return workouts.contains { key($0.sport) == wanted }
+    }
+
     /// "Activities · Tue 20 Oct" for a day that is not today.
     private static func dayTitle(_ d: Date) -> String {
         let f = DateFormatter(); f.locale = AppLanguage.activeLocale; f.setLocalizedDateFormatFromTemplate("EEE d MMM")
@@ -123,7 +135,7 @@ struct NunaTodayActivities: View {
                     ForEach(rows) { item in row(item) }
                 }
                 if let detected { detectedRow(detected) }
-                if isToday { ForEach(NunaOutlookGate.planned(plannedRaw)) { plan in
+                if isToday { ForEach(NunaOutlookGate.planned(plannedRaw).filter { !isDone($0) }) { plan in
                     Button { openPlan = plan } label: { NunaPlannedRow(plan: plan, effortScale: effortScale) }.buttonStyle(.plain)
                 } }
             }
