@@ -1211,7 +1211,11 @@ struct NunaLiveWorkoutView: View {
             // The map covers the whole screen behind the header, the figures and the buttons.
             if tab == .map { mapBackdrop }
             // The heart-rate zone's colour fades in from the top right corner on the Strain and Heart rate tabs.
-            if tab != .map, bpm != nil, zone > 0 { zoneGlow(Self.zoneColors[min(zone, 5) - 1]).animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: zone) }
+            // Zone 0 glows white, the colour of its strip in the zone bar, a little softer than the coloured zones.
+            if tab != .map, bpm != nil {
+                zoneGlow(zone > 0 ? Self.zoneColors[min(zone, 5) - 1] : Color.white, strength: zone > 0 ? 1 : 0.55)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: zone)
+            }
             VStack(spacing: 0) {
                 VStack(spacing: 18) {
                     header(w, elapsed: elapsed)
@@ -1295,8 +1299,8 @@ struct NunaLiveWorkoutView: View {
 
     // MARK: header + ring
 
-    private func zoneGlow(_ color: Color) -> some View {
-        RadialGradient(colors: [color.opacity(0.38), color.opacity(0.14), color.opacity(0)],
+    private func zoneGlow(_ color: Color, strength: Double = 1) -> some View {
+        RadialGradient(colors: [color.opacity(0.38 * strength), color.opacity(0.14 * strength), color.opacity(0)],
                        center: .topTrailing, startRadius: 0, endRadius: 440)
             .ignoresSafeArea()
             .allowsHitTesting(false)
