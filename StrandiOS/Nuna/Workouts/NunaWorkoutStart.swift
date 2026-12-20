@@ -1759,14 +1759,13 @@ struct NunaLiveWorkoutView: View {
         // The Strain the wearer chose (read on their own scale, 0-21 or 0-100) when there is one; otherwise today's optimal Strain.
         let aim = goal.strainOn ? goal.strain / max(factor, 0.0001) : optimal
         let mark = aim.map { min(max($0 / 100, 0), 1) }
-        // Today's optimal band as the grey stretch of the track, as on the Strain page, with no white mark: the white mark is for a Strain
-        // the wearer chose, and stands at that Strain.
+        // Today's optimal band as the grey stretch of the track, as on the Strain page. The white mark stands at the Strain the wearer chose,
+        // and with none chosen it stands in the middle of the band (`mark` is that Strain or the optimal midpoint).
         let band: ClosedRange<Double>? = {
             guard let r = optimalTarget?.range else { return nil }
             let lo = min(max(r.lowerBound / 100, 0), 1), hi = min(max(r.upperBound / 100, 0), 1)
             return lo <= hi ? lo...hi : nil
         }()
-        let aimMark = goal.strainOn ? mark : nil
         let fraction = w.liveStrain / 100
         let number = String(format: "%.1f", locale: AppLanguage.activeLocale, liveActivityStrain)
         // The gauge scales the width it is asked for by `NunaRingStroke.scale`; ask for what gives 16 / 260 of the diameter.
@@ -1778,7 +1777,7 @@ struct NunaLiveWorkoutView: View {
             gradient: nunaEffortRingColors(w.liveStrain),
             target: band,
             midMark: false,
-            marker: aimMark,
+            marker: mark,
             size: size * 1.05,
             lineWidth: stroke
         ) {
