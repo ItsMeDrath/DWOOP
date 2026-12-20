@@ -120,7 +120,7 @@ enum NunaAnyaReader {
         if let e = m.effort { read.append("Strain"); bits.append(String(localized: "Strain so far \(UnitFormatter.effortDisplay(e, scale: scale))")) }
         if m.rest != nil { read.append("Sleep") }
         var vals: [String: Double] = ["charge": charge]
-        if let v = m.effort { vals["effort"] = Double(UnitFormatter.effortDisplay(v, scale: scale)) ?? v }
+        if let v = m.effort { vals["effort"] = ((UnitFormatter.effortValue(v, scale: scale) * 10).rounded() / 10) }
         if let v = m.rest { vals["rest"] = v }
         if let v = m.hrv { vals["hrv"] = v }
         if let v = m.restingHr { vals["rhr"] = v }
@@ -249,7 +249,7 @@ enum NunaAnyaReader {
         if !week.isEmpty {
             let e = training.effort(week)
             head.append(String(localized: "\(week.count) sessions this week (Strain \(UnitFormatter.effortDisplay(e, scale: scale)))"))
-            read.append("Training"); vals["weekEffort"] = Double(UnitFormatter.effortDisplay(e, scale: scale)) ?? e
+            read.append("Training"); vals["weekEffort"] = ((UnitFormatter.effortValue(e, scale: scale) * 10).rounded() / 10)
         }
         if let ratio = TrendInsights.loadRatio(blocks: training.weeklyEffort(weeks: 6)) {
             let word: String
@@ -397,7 +397,7 @@ enum NunaAnyaReader {
         return remembering(NunaAnyaRead(headline: String(localized: "\(week.count) sessions this week, Strain \(UnitFormatter.effortDisplay(effort, scale: scale))"),
                                         detail: String(localized: "\(minutes) minutes of training in the last 7 days."),
                                         read: ["Workouts 7 days", "Strain"], module: .workouts, questions: questions(.workouts)),
-                           values: ["sessions": Double(week.count), "minutes": Double(minutes), "weekEffort": Double(UnitFormatter.effortDisplay(effort, scale: scale)) ?? effort])
+                           values: ["sessions": Double(week.count), "minutes": Double(minutes), "weekEffort": ((UnitFormatter.effortValue(effort, scale: scale) * 10).rounded() / 10)])
     }
 
     // MARK: One metric

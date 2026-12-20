@@ -352,8 +352,9 @@ enum UnitFormatter {
     }
 
     /// Format one individual Effort score. Scores below the display cap are not altered.
+    /// The decimal separator follows the device's region (1.9 with a dot, 1,9 with a comma), as the live activity screens already do.
     static func effortDisplay(_ value: Double, scale: EffortScale) -> String {
-        oneDecimal(effortValue(value, scale: scale))
+        localizedOneDecimal(effortValue(value, scale: scale))
     }
 
     /// Convert an accumulated Effort value without the individual-score cap.
@@ -365,7 +366,7 @@ enum UnitFormatter {
 
     /// Format an accumulated Effort value without applying the individual-score display cap.
     static func effortAggregateDisplay(_ value: Double, scale: EffortScale) -> String {
-        oneDecimal(effortAggregateValue(value, scale: scale))
+        localizedOneDecimal(effortAggregateValue(value, scale: scale))
     }
 
     /// The "out of" denominator label for the selected Effort scale — "100" or "21". Used by the tile
@@ -377,6 +378,7 @@ enum UnitFormatter {
     // MARK: Helpers
 
     private static func oneDecimal(_ v: Double) -> String { String(format: "%.1f", v) }
+    private static func localizedOneDecimal(_ v: Double) -> String { String(format: "%.1f", locale: AppLanguage.activeLocale, v) }
 
     private static func decimalString(_ v: Double, _ decimals: Int) -> String {
         decimals == 0 ? "\(Int(v.rounded()))" : String(format: "%.\(decimals)f", v)
