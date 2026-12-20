@@ -1317,11 +1317,12 @@ struct NunaLiveWorkoutView: View {
         let secs = String(format: ":%02d", t % 60)
         // With a time target the clock is smaller and reads "0:19:36/0:45:00", with a thin bar under it (as on the WHOOP screen).
         let targetSeconds = goal.timeOn ? max(goal.minutes, 1) * 60 : nil
-        var clockText = Text(verbatim: main).font(.nuna(size: targetSeconds == nil ? 52 : 32, weight: .bold, design: NunaType.design)).foregroundStyle(Color.white)
-            + Text(verbatim: secs).font(.nuna(size: targetSeconds == nil ? 36 : 22, weight: .bold, design: NunaType.design)).foregroundStyle(Color.white)
+        // The clock is the same size with and without a time target: the target's size (32 / 22 / 15 pt) made 5% bigger.
+        var clockText = Text(verbatim: main).font(.nuna(size: 33.6, weight: .bold, design: NunaType.design)).foregroundStyle(Color.white)
+            + Text(verbatim: secs).font(.nuna(size: 23.1, weight: .bold, design: NunaType.design)).foregroundStyle(Color.white)
         if let targetSeconds {
             clockText = clockText + Text(verbatim: String(format: "/%d:%02d:%02d", targetSeconds / 3600, (targetSeconds % 3600) / 60, targetSeconds % 60))
-                .font(.nuna(size: 15, weight: .bold, design: NunaType.design)).foregroundStyle(Color.white.opacity(0.55))
+                .font(.nuna(size: 15.75, weight: .bold, design: NunaType.design)).foregroundStyle(Color.white.opacity(0.55))
         }
         let progress = targetSeconds.map { min(max(elapsed / Double($0), 0), 1) }
         return VStack(spacing: 2) {
@@ -1344,9 +1345,9 @@ struct NunaLiveWorkoutView: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.white.opacity(0.18))
                     // White while the target is being worked towards, green once the time is reached.
-                    Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 108 * progress)
+                    Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 129.6 * progress)
                 }
-                .frame(width: 108, height: 6)
+                .frame(width: 129.6, height: 4.8)
                 .padding(.top, 6)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text("Time target"))
@@ -1660,9 +1661,9 @@ struct NunaLiveWorkoutView: View {
                         let progress = min(max(distance / (max(goal.km, 0.1) * 1000), 0), 1)
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.white.opacity(0.18))
-                            Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 108 * progress)
+                            Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 129.6 * progress)
                         }
-                        .frame(width: 108, height: 6)
+                        .frame(width: 129.6, height: 4.8)
                         .padding(.top, 8)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text("Distance target"))
