@@ -1260,7 +1260,8 @@ struct NunaLiveWorkoutView: View {
                             level: bpm.map { zoneLevel(bpm: $0, zone: zone) })
                         .padding(.horizontal, NunaSpacing.screenH)
                         .padding(.top, 8)
-                        .padding(.bottom, 6)
+                        // 8 pt higher than before (was 6): the same place on the Strain and Heart rate tabs.
+                        .padding(.bottom, 14)
                         .transaction(value: selectedTab) { $0.animation = nil }
                 }
                 VStack(spacing: NunaSpacing.section) {
@@ -1753,10 +1754,18 @@ struct NunaLiveWorkoutView: View {
         let liveActivityStrain = w.liveStrain * factor
         let sex = UserDefaults.standard.string(forKey: "profile.sex") ?? ""
         let denominator = StrainScorer.logMapDenominator(method: PuffinExperiment.effortMethod, sex: sex)
-        let optimal = optimalActivityEffortTarget(dayEffort: dayEffort, recovery: recovery, denominator: denominator)?.midpoint
+        let optimalTarget = optimalActivityEffortTarget(dayEffort: dayEffort, recovery: recovery, denominator: denominator)
+        let optimal = optimalTarget?.midpoint
         // The Strain the wearer chose (read on their own scale, 0-21 or 0-100) when there is one; otherwise today's optimal Strain.
         let aim = goal.strainOn ? goal.strain / max(factor, 0.0001) : optimal
         let mark = aim.map { min(max($0 / 100, 0), 1) }
+        // Today's optimal band as the bright grey stretch of the track, as on the Strain page, with the white mark in its middle.
+        // A Strain the wearer chose keeps the single mark.
+        let band: ClosedRange<Double>? = {
+            guard !goal.strainOn, let r = optimalTarget?.range else { return mark.map { $0...$0 } }
+            let lo = min(max(r.lowerBound / 100, 0), 1), hi = min(max(r.upperBound / 100, 0), 1)
+            return lo <= hi ? lo...hi : mark.map { $0...$0 }
+        }()
         let fraction = w.liveStrain / 100
         let number = String(format: "%.1f", locale: AppLanguage.activeLocale, liveActivityStrain)
         // The gauge scales the width it is asked for by `NunaRingStroke.scale`; ask for what gives 16 / 260 of the diameter.
@@ -1766,7 +1775,7 @@ struct NunaLiveWorkoutView: View {
             fraction: fraction,
             color: nunaEffortColor(w.liveStrain),
             gradient: nunaEffortRingColors(w.liveStrain),
-            target: mark.map { $0...$0 },
+            target: band,
             size: size * 1.05,
             lineWidth: stroke
         ) {
