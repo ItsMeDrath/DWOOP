@@ -60,7 +60,7 @@ struct NunaTodayActivities: View {
         return out.sorted { $0.start < $1.start }
     }
 
-    /// A committed idea is done once a workout of the same sport is logged today, so it gives way to that row instead of staying under it.
+    /// A committed idea is done once a workout of the same sport is logged today: it is deleted then, as if it had been removed by hand.
     /// "Strength", "Strength Training" and "Strength Trainer" are one sport, and so are the lifting activities (the Strength Trainer logs
     /// under any of them).
     private func isDone(_ plan: NunaPlannedActivity) -> Bool {
@@ -70,6 +70,12 @@ struct NunaTodayActivities: View {
         }
         let wanted = key(plan.sport)
         return workouts.contains { key($0.sport) == wanted }
+    }
+
+    /// Deletes the committed ideas of today that a logged workout has completed.
+    private func removeCompletedPlans() {
+        guard isToday else { return }
+        for plan in NunaOutlookGate.planned(plannedRaw) where isDone(plan) { NunaOutlookGate.remove(plan) }
     }
 
     /// "Activities · Tue 20 Oct" for a day that is not today.
@@ -135,7 +141,7 @@ struct NunaTodayActivities: View {
                     ForEach(rows) { item in row(item) }
                 }
                 if let detected { detectedRow(detected) }
-                if isToday { ForEach(NunaOutlookGate.planned(plannedRaw).filter { !isDone($0) }) { plan in
+                if isToday { ForEach(NunaOutlookGate.planned(plannedRaw)) { plan in
                     Button { openPlan = plan } label: { NunaPlannedRow(plan: plan, effortScale: effortScale) }.buttonStyle(.plain)
                 } }
             }
@@ -155,6 +161,8 @@ struct NunaTodayActivities: View {
             else { night = nil; naps = [] }
         }
         .task(id: "\(autoDetect)-\(repo.refreshSeq)-\(dayStart.timeIntervalSince1970)") { await loadDetected() }
+        .onAppear { removeCompletedPlans() }
+        .onChange(of: workouts.map(\.startTs)) { _, _ in removeCompletedPlans() }
         .fullScreenCover(isPresented: $showHeartRate) { NunaHRFullScreen { showHeartRate = false } }
         .sheet(item: $openPlan) { plan in
             NunaPlannedSheet(plan: plan, effortScale: effortScale, onAdd: onAdd, onStart: onStart, onRemove: { NunaOutlookGate.remove(plan) })
