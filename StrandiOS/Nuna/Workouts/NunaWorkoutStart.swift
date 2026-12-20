@@ -1454,7 +1454,8 @@ struct NunaLiveWorkoutView: View {
                 .foregroundStyle(Color.white.opacity(0.6))
             Text(verbatim: String(localized: "Zone \(hasReading ? zone : 0)"))
                 .font(.nuna(size: 28, weight: .bold))
-                .foregroundStyle(NunaPalette.textPrimary)
+                // The zone's own colour (zone 0 stays white, the colour of its strip in the zone bar).
+                .foregroundStyle(hasReading && zone > 0 ? Self.zoneColors[min(zone, 5) - 1] : NunaPalette.textPrimary)
                 .padding(.top, 10)
             if let guidance {
                 Text(verbatim: guidance.text).font(.nuna(size: NunaTypeSize.sub, weight: .semibold)).foregroundStyle(guidance.color)
