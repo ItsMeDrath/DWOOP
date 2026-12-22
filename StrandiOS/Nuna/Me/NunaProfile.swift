@@ -379,38 +379,25 @@ struct NunaProfileView: View {
 
     private var avatar: some View { NunaProfileAvatar(size: 98) }
 
-    /// The LIFE wordmark opens the updates inbox; the three-line menu opens Settings.
-    /// Both original destinations remain available while matching the compact reference header.
+    /// The LIFE pill opens the updates inbox; Settings is intentionally not shown here.
     private var headerActions: some View {
-        HStack(spacing: 7) {
-            Button { showInbox = true } label: {
-                Text("LIFE")
-                    .font(.nuna(size: 12, weight: .medium))
-                    .tracking(3.0)
-                    .foregroundStyle(NunaPalette.textPrimary)
-                    .padding(.leading, 10)
-                    .padding(.trailing, 8)
-                    .frame(height: 28)
-                    .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(alignment: .topTrailing) {
-                        if updateStore.unreadCount > 0 {
-                            Circle().fill(NunaPalette.alert).frame(width: 7, height: 7).offset(x: 2, y: -2)
-                        }
+        Button { showInbox = true } label: {
+            Text("LIFE")
+                .font(.nuna(size: 12, weight: .medium))
+                .tracking(3.0)
+                .foregroundStyle(NunaPalette.textPrimary)
+                .padding(.leading, 10)
+                .padding(.trailing, 8)
+                .frame(height: 28)
+                .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .overlay(alignment: .topTrailing) {
+                    if updateStore.unreadCount > 0 {
+                        Circle().fill(NunaPalette.alert).frame(width: 7, height: 7).offset(x: 2, y: -2)
                     }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Updates"))
-            NavigationLink(value: NunaMeRoute.settings) {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 25, weight: .light))
-                    .foregroundStyle(NunaPalette.textPrimary)
-                    .frame(width: 30, height: 34)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Settings"))
+                }
         }
-        .padding(.trailing, 2)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Updates"))
     }
 
     private var identity: some View {
