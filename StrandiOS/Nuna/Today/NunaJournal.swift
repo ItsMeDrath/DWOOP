@@ -355,6 +355,9 @@ struct NunaJournalView: View {
                 }
                 .padding(.top, 14)
                 ForEach(all, id: \.canonical) { item in itemRow(item) }
+                if all.isEmpty {
+                    Text("Nothing here yet. Tap the pencil to add your own.").font(.nuna(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).textCase(nil).padding(.vertical, 14)
+                }
             }
         }
     }

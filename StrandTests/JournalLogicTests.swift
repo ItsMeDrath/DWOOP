@@ -33,24 +33,20 @@ final class JournalLogicTests: XCTestCase {
     func testCatalogAdoptsImportedCasing() {
         let cat = JournalCatalogStore.mergeCatalog(imported: ["DID YOU DRINK ANY ALCOHOL?"], custom: [])
         XCTAssertEqual(cat.first, "DID YOU DRINK ANY ALCOHOL?")
-        // The starter alcohol question deduped case-insensitively: 9 starters survive + 1 imported.
-        XCTAssertEqual(cat.count, JournalCatalogStore.starterQuestions.count)
+        XCTAssertEqual(cat.count, 1)
     }
 
     @MainActor
     func testCustomsAppendAndBlanksDrop() {
         let cat = JournalCatalogStore.mergeCatalog(imported: [],
                                                    custom: ["  ", "Did you nap?", "did you NAP?"])
-        XCTAssertEqual(Array(cat.prefix(JournalCatalogStore.starterQuestions.count)),
-                       JournalCatalogStore.starterQuestions)
-        XCTAssertEqual(cat.last, "Did you nap?")
-        XCTAssertEqual(cat.count, JournalCatalogStore.starterQuestions.count + 1)
+        XCTAssertEqual(cat, ["Did you nap?"])
     }
 
     @MainActor
     func testImportedMagnesiumWithTrailingWhitespaceDoesNotDoublePrompt() {
         // #224: a WHOOP export leaves a trailing newline / non-breaking space on the cell, so the
-        // imported "Did you take magnesium?\n" must fold onto the starter, NOT add a second row.
+        // two spellings of one imported question must make one row, not two.
         let cat = JournalCatalogStore.mergeCatalog(
             imported: ["Did you take magnesium?\n", "Did you take  magnesium?"],
             custom: [])
@@ -59,20 +55,19 @@ final class JournalLogicTests: XCTestCase {
                 .caseInsensitiveCompare("Did you take magnesium?") == .orderedSame
         }.count
         XCTAssertEqual(magCount, 1)
-        // No net growth, both imported variants dedupe against the starter.
-        XCTAssertEqual(cat.count, JournalCatalogStore.starterQuestions.count)
+        XCTAssertEqual(cat.count, 1)
     }
 
     @MainActor
     func testHiddenQuestionsFilteredOutCaseInsensitively() {
-        // Hide one starter (different casing) + one custom; both must drop from the merged catalog.
+        // Hide one imported (different casing) + one custom; both must drop from the merged catalog.
         let cat = JournalCatalogStore.mergeCatalog(
-            imported: [],
+            imported: ["Did you drink any alcohol?"],
             custom: ["Did you nap?"],
             hidden: ["did you drink any alcohol?", "DID YOU NAP?"])
         XCTAssertFalse(cat.contains { $0.caseInsensitiveCompare("Did you drink any alcohol?") == .orderedSame })
         XCTAssertFalse(cat.contains { $0.caseInsensitiveCompare("Did you nap?") == .orderedSame })
-        XCTAssertEqual(cat.count, JournalCatalogStore.starterQuestions.count - 1)
+        XCTAssertTrue(cat.isEmpty)
     }
 
     // MARK: - v2 catalog (#322): legacy migration, rename key-stability, grouping, numeric type
@@ -122,7 +117,7 @@ final class JournalLogicTests: XCTestCase {
 
         // A journal write / effect lookup for this behaviour still keys on the canonical, so a row
         // logged BEFORE the rename (under the canonical) is found AFTER the rename by the same key.
-        let resolved = store.resolvedItems(imported: [], includeHidden: false)
+        let resolved = store.resolvedItems(imported: [canonical], includeHidden: false)
         let caffeine = resolved.first { $0.canonical == canonical }
         XCTAssertEqual(caffeine?.display, "Caffeine")
         XCTAssertEqual(caffeine?.canonical, canonical,
@@ -149,20 +144,19 @@ final class JournalLogicTests: XCTestCase {
     }
 
     @MainActor
-    func testResolvedItemsGroupStartersByDefaultAndDropHidden() {
+    func testResolvedItemsStartEmptyThenGroupImportedAndDropHidden() {
         let store = JournalCatalogStore()
         store.items = []
-        let resolved = store.resolvedItems(imported: [], includeHidden: false)
-        // Every starter is present with a default group and .bool kind.
-        XCTAssertEqual(resolved.count, JournalCatalogStore.starterQuestions.count)
-        let alcohol = resolved.first { $0.canonical == "Did you drink any alcohol?" }
+        // No built-in questions: a fresh journal is blank.
+        XCTAssertTrue(store.resolvedItems(imported: [], includeHidden: false).isEmpty)
+        let imported = ["Did you drink any alcohol?"]
+        let alcohol = store.resolvedItems(imported: imported, includeHidden: false).first
         XCTAssertEqual(alcohol?.group, .nutrition)
         XCTAssertFalse(alcohol?.kind.isNumeric ?? true)
         // Hidden items are dropped unless includeHidden.
         store.remove("Did you drink any alcohol?")
-        let afterHide = store.resolvedItems(imported: [], includeHidden: false)
-        XCTAssertFalse(afterHide.contains { $0.canonical == "Did you drink any alcohol?" })
-        let withHidden = store.resolvedItems(imported: [], includeHidden: true)
+        XCTAssertTrue(store.resolvedItems(imported: imported, includeHidden: false).isEmpty)
+        let withHidden = store.resolvedItems(imported: imported, includeHidden: true)
         XCTAssertTrue(withHidden.contains { $0.canonical == "Did you drink any alcohol?" && $0.hidden })
     }
 

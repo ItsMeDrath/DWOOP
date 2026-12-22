@@ -25,23 +25,11 @@ enum JournalCatalogBackupKeys {
 @MainActor
 final class JournalCatalogStore: ObservableObject {
 
-    /// Mirrors Android STARTER_JOURNAL_QUESTIONS value-for-value (JournalLog.kt). These are DATA,
-    /// not UI literals, stored verbatim in the journal table and rendered verbatim, so they must
-    /// never be localised (a translated key would start a new, disconnected behaviour).
-    nonisolated static let starterQuestions: [String] = [
-        "Did you drink any alcohol?",
-        "Did you have caffeine late in the day?",
-        "Did you view a screen in bed?",
-        "Did you eat close to bedtime?",
-        "Did you feel stressed?",
-        "Did you use a sauna?",
-        "Did you share your bed?",
-        "Did you feel sick or ill?",
-        "Did you take magnesium?",
-        "Did you read before bed?",
-    ]
+    /// Empty on purpose: the journal starts blank and lists only the wearer's own questions and the ones
+    /// in an imported export. Android still ships its starter list.
+    nonisolated static let starterQuestions: [String] = []
 
-    /// The default group for each starter question (canonical → group). Mirrors Android
+    /// The default group for the former starter questions (canonical → group), still applied when one is imported or typed in. Mirrors Android
     /// STARTER_JOURNAL_GROUPS value-for-value. Anything not listed falls to `.other`.
     nonisolated static let starterGroups: [String: JournalGroup] = [
         "Did you drink any alcohol?": .nutrition,
