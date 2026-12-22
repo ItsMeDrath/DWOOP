@@ -205,7 +205,7 @@ enum NunaAnyaReader {
 
     // MARK: Body
 
-    /// The Health > Body tab as one read: body health (BMI, waist ratio, weight), the week of training and its load, and nutrition.
+    /// The Health > Body tab as one read: body health (BMI, waist ratio, weight), and the week of training and its load.
     /// Each part is left out when there is nothing behind it.
     private static func body(repo: Repository, profile: ProfileStore, scale: EffortScale) async -> NunaAnyaRead? {
         func f(_ v: Double, _ d: Int = 1) -> String { String(format: "%.\(d)f", locale: AppLanguage.activeLocale, v) }
