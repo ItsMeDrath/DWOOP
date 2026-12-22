@@ -510,6 +510,8 @@ public struct NunaRingGauge<Center: View>: View {
     private let target: ClosedRange<Double>?
     private let midMark: Bool
     private let marker: Double?
+    /// Additional thickness for the white aim marker; zero makes it exactly match the ring stroke.
+    private let markerExtraWidth: CGFloat
     private let size: CGFloat
     private let lineWidth: CGFloat
     private let center: Center
@@ -517,9 +519,9 @@ public struct NunaRingGauge<Center: View>: View {
     /// `target` (0...1 of the ring) draws the day's aim as a grey stretch of the track with a white mark in the middle of it.
     /// `midMark: false` draws the grey stretch alone; `marker` (0...1) then puts the white mark where the wearer's own aim is.
     public init(fraction: Double, color: Color, gradient: [Color]? = nil, target: ClosedRange<Double>? = nil, midMark: Bool = true, marker: Double? = nil,
-                size: CGFloat = 98, lineWidth: CGFloat = 9, @ViewBuilder center: () -> Center) {
+                markerExtraWidth: CGFloat = 4, size: CGFloat = 98, lineWidth: CGFloat = 9, @ViewBuilder center: () -> Center) {
         self.fraction = min(max(fraction, 0), 1); self.color = color; self.gradient = gradient; self.target = target
-        self.midMark = midMark; self.marker = marker
+        self.midMark = midMark; self.marker = marker; self.markerExtraWidth = max(0, markerExtraWidth)
         self.size = size; self.lineWidth = NunaRingStroke.width(lineWidth); self.center = center()
     }
     public var body: some View {
@@ -538,7 +540,7 @@ public struct NunaRingGauge<Center: View>: View {
                 // The aim: a short white mark across the ring, in the middle of the grey stretch (or at the wearer's own aim).
                 let at = min(max(at, 0), 1)
                 Circle().trim(from: max(at - 0.004, 0), to: min(at + 0.004, 1))
-                    .stroke(Color.white, style: StrokeStyle(lineWidth: lineWidth + 4, lineCap: .butt))
+                    .stroke(Color.white, style: StrokeStyle(lineWidth: lineWidth + markerExtraWidth, lineCap: .butt))
                     .rotationEffect(.degrees(-90))
             }
             center
