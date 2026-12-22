@@ -18,7 +18,7 @@ enum NunaDashItem: Identifiable, Hashable {
     /// The trend pages that are not already a card (HRV, resting heart rate, respiratory rate, steps and calories are cards of their own).
     static let pages: [NunaTrendPage] = NunaTrendPage.allCases.filter { ![.hrv, .rhr, .respiratory, .steps, .calories, .vo2max, .skinTemp, .weight, .spo2, .stressTotal, .stressNonActivity, .stressSleep].contains($0) }
 
-    static var canonicalOrder: [NunaDashItem] { DashboardCard.canonicalOrder.filter { $0 != .vitality }.map(NunaDashItem.card) + pages.map(NunaDashItem.page) }
+    static var canonicalOrder: [NunaDashItem] { DashboardCard.canonicalOrder.filter { $0 != .vitality && $0 != .hydration }.map(NunaDashItem.card) + pages.map(NunaDashItem.page) }
 
     var title: String {
         switch self {
