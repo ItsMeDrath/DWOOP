@@ -162,7 +162,6 @@ struct NunaTodayView: View {
     @EnvironmentObject private var intelligence: IntelligenceEngine
 
     @AppStorage("noop.coachEnabled") var coachEnabled = true
-    @AppStorage(HydrationStore.enabledKey) var hydrationEnabled = false
     @AppStorage(NunaTodayDefaults.orderKey) private var sectionOrderRaw = ""
     @AppStorage(NunaTodayDefaults.hiddenKey) private var hiddenSectionsRaw = ""
     @AppStorage(KeyMetricPrefs.layoutKey) private var keyMetricsRaw = ""
