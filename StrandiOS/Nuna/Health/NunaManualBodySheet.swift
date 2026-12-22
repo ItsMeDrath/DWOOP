@@ -8,8 +8,8 @@ extension Notification.Name {
     static let nunaBodyMeasurementChanged = Notification.Name("nuna.bodyMeasurementChanged")
 }
 
-/// "Add manual measurement": the day, then weight, body fat and lean body mass. Lean mass follows from the other two (and body fat from lean mass and weight),
-/// so a typed pair never disagrees with the third. Readings are kept under the manual source, next to the ones Apple Health brings.
+/// "Add manual measurement": the day, then optional weight, body fat and lean body mass readings.
+/// Only values explicitly present in the form are saved; untouched metrics keep their existing readings.
 struct NunaManualBodySheet: View {
     let initialWeightKg: Double?
 
