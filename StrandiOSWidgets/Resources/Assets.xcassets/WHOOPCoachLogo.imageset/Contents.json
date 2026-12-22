@@ -2,7 +2,8 @@
   "images": [
     {
       "filename": "whoop-coach.png",
-      "idiom": "universal"
+      "idiom": "universal",
+      "scale": "2x"
     }
   ],
   "info": {

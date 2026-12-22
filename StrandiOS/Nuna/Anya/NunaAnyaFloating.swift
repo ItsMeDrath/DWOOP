@@ -129,7 +129,8 @@ struct NunaAnyaFloating: ViewModifier {
                         if showsPill { pill(analysing ? nil : line) } else { button }
                     }
                     .frame(maxWidth: .infinity, alignment: .bottomTrailing)
-                    .padding(.horizontal, 16).padding(.bottom, 12)
+                    // Where the tab bar's own AI button sits, so it does not jump between pages.
+                    .padding(.horizontal, NunaTabBar.sidePadding).padding(.bottom, NunaTabBar.bottomPadding)
                     .animation(.spring(response: 0.38, dampingFraction: 0.82), value: showsPill)
                     .animation(.spring(response: 0.45, dampingFraction: 0.85), value: analysing)
                 }
@@ -146,11 +147,9 @@ struct NunaAnyaFloating: ViewModifier {
 
     private var button: some View {
         Button { open = true } label: {
-            NunaAnyaRing(size: 34)
-                .frame(width: 64, height: 64)
-                .background(Self.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
-                .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+            NunaAnyaRing(size: 39)
+                .frame(width: NunaTabBar.height, height: NunaTabBar.height)
+                .background { NunaAIButtonSurface() }
         }
         .buttonStyle(.plain).accessibilityLabel(Text("Ask WHOOP"))
         .transition(.scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity))

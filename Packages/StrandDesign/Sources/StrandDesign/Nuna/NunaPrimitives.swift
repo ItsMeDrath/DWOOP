@@ -469,8 +469,6 @@ public struct NunaTabBar: View {
     private let onReselect: (Int) -> Void
     private let minimized: Bool
     private let onExpand: () -> Void
-    @AppStorage(NunaTabBarPrefs.glassKey) private var glass = false
-    @AppStorage(NunaTabBarPrefs.transparencyKey) private var transparency = NunaTabBarPrefs.defaultTransparency
 
     /// `minimized` shrinks the bar to a small pill with the current tab, the way the system tab bar does while a page scrolls; tapping the pill calls `onExpand`.
     public init(items: [NunaTabItem], trailing: NunaTabItem? = nil, trailingView: AnyView? = nil, onTrailing: (() -> Void)? = nil,
@@ -481,10 +479,17 @@ public struct NunaTabBar: View {
         self.minimized = minimized; self.onExpand = onExpand
     }
 
-    private let radius: CGFloat = 28
+    private let radius = NunaTabBar.cornerRadius
     /// The bar's height: 10% taller than the 64 pt it was. The extra height is taken from the gap under the bar, not added above it, so the
     /// top edge stays where it was and the bar grows downward (64 + 6 pt of gap = 70 pt either way).
-    private let barHeight: CGFloat = 70
+    private let barHeight = NunaTabBar.height
+
+    /// The measures of the bar and its round AI button, shared with the button that floats over pushed pages so both sit in one place.
+    public static let height: CGFloat = 70
+    public static let cornerRadius: CGFloat = 28
+    public static let sidePadding: CGFloat = 14
+    /// Negative: the bar sits into the home-indicator area.
+    public static let bottomPadding: CGFloat = -8
 
     public var body: some View {
         Group {
@@ -511,7 +516,7 @@ public struct NunaTabBar: View {
             if let trailing {
                 Button { activateTrailing(trailing) } label: {
                     glyph(trailing, size: 22).foregroundStyle(Color.white)
-                        .frame(width: 44, height: 44).background { aiSurface(cornerRadius: 22) }
+                        .frame(width: 44, height: 44).background { NunaAIButtonSurface(cornerRadius: 22) }
                 }
                 .buttonStyle(.plain).accessibilityLabel(Text(verbatim: trailing.title))
             }
@@ -539,45 +544,18 @@ public struct NunaTabBar: View {
                     }
                     .foregroundStyle(Color.white)
                     .frame(width: barHeight, height: barHeight)
-                    .background { aiSurface(cornerRadius: radius) }
+                    .background { NunaAIButtonSurface(cornerRadius: radius) }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: trailing.title))
                 .accessibilityAddTraits(selection == trailing.id ? .isSelected : [])
             }
         }
-        .padding(.horizontal, 14)
-        // Sits 8 pt into the home-indicator area.
-        .padding(.bottom, -8)
+        .padding(.horizontal, NunaTabBar.sidePadding)
+        .padding(.bottom, NunaTabBar.bottomPadding)
     }
 
-    /// The round AI button's face: the bar's own surface with a navy-to-blue glow centred on the mark, brightest right behind it and fading
-    /// outward until it is gone at the edge, so the button keeps the bar's colour and only the logo glows. The mark on it is always bright.
-    @ViewBuilder private func aiSurface(cornerRadius r: CGFloat) -> some View {
-        let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
-        ZStack {
-            surface(cornerRadius: r)
-            shape.fill(RadialGradient(colors: [Color(red: 0.22, green: 0.42, blue: 0.95).opacity(0.60), Color(red: 0.12, green: 0.18, blue: 0.55).opacity(0.38), .clear],
-                                      center: .center, startRadius: 0, endRadius: r * 1.3))
-        }
-    }
-
-    @ViewBuilder private func surface(cornerRadius r: CGFloat) -> some View {
-        let t = Double(min(max(transparency, 0), 100)) / 100
-        let shape = RoundedRectangle(cornerRadius: r, style: .continuous)
-        ZStack {
-            if glass {
-                shape.fill(.ultraThinMaterial).opacity(0.8)
-                shape.fill(NunaPalette.card.opacity(0.55 * (1 - t)))
-            } else {
-                shape.fill(NunaPalette.card)
-            }
-        }
-        .overlay(shape.fill(LinearGradient(colors: [NunaPalette.textPrimary.opacity(0.05), .clear], startPoint: .top, endPoint: .center)).allowsHitTesting(false))
-        .overlay(shape.strokeBorder(glass ? LinearGradient(colors: [NunaPalette.ink.opacity(0.28), NunaPalette.ink.opacity(0.06)], startPoint: .top, endPoint: .bottom)
-                                          : LinearGradient(colors: [NunaPalette.ink.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
-        .shadow(color: NunaPalette.shade.opacity(glass ? 0.22 : 0.35), radius: 14, y: 5)
-    }
+    private func surface(cornerRadius r: CGFloat) -> some View { NunaTabSurface(cornerRadius: r) }
 
     /// `anyaScale` is how much larger than the other glyphs her mark is drawn: her artwork has a thin ring that needs room, but inside the row of
     /// tabs she stays within the height of the others.
@@ -627,6 +605,52 @@ public struct NunaTabBar: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// The bar's ground: glass or solid, as chosen in Appearance.
+private struct NunaTabSurface: View {
+    let cornerRadius: CGFloat
+    @AppStorage(NunaTabBarPrefs.glassKey) private var glass = false
+    @AppStorage(NunaTabBarPrefs.transparencyKey) private var transparency = NunaTabBarPrefs.defaultTransparency
+
+    var body: some View {
+        let t = Double(min(max(transparency, 0), 100)) / 100
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        ZStack {
+            if glass {
+                shape.fill(.ultraThinMaterial).opacity(0.8)
+                shape.fill(NunaPalette.card.opacity(0.55 * (1 - t)))
+            } else {
+                shape.fill(NunaPalette.card)
+            }
+        }
+        .overlay(shape.fill(LinearGradient(colors: [NunaPalette.textPrimary.opacity(0.05), .clear], startPoint: .top, endPoint: .center)).allowsHitTesting(false))
+        .overlay(shape.strokeBorder(glass ? LinearGradient(colors: [NunaPalette.ink.opacity(0.28), NunaPalette.ink.opacity(0.06)], startPoint: .top, endPoint: .bottom)
+                                          : LinearGradient(colors: [NunaPalette.ink.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 1))
+        .shadow(color: NunaPalette.shade.opacity(glass ? 0.22 : 0.35), radius: 14, y: 5)
+    }
+}
+
+/// The AI button's face: a dark tile filled by a glow, violet at the upper left to teal-blue at the lower right, brightest behind the mark
+/// and fading toward the edges. The elliptical gradient scales with the tile, so it reaches the corners at every size.
+public struct NunaAIButtonSurface: View {
+    private let cornerRadius: CGFloat
+    public init(cornerRadius: CGFloat = NunaTabBar.cornerRadius) { self.cornerRadius = cornerRadius }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        ZStack {
+            NunaTabSurface(cornerRadius: cornerRadius)
+            shape.fill(LinearGradient(colors: [Color(red: 0.36, green: 0.27, blue: 0.60).opacity(0.22), Color(red: 0.14, green: 0.38, blue: 0.55).opacity(0.22)],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+            shape.fill(EllipticalGradient(stops: [
+                .init(color: Color(red: 0.36, green: 0.38, blue: 0.85).opacity(0.30), location: 0),
+                .init(color: Color(red: 0.28, green: 0.34, blue: 0.72).opacity(0.18), location: 0.45),
+                .init(color: Color(red: 0.20, green: 0.30, blue: 0.55).opacity(0.06), location: 0.78),
+                .init(color: .clear, location: 1)],
+                center: .center, startRadiusFraction: 0, endRadiusFraction: 0.72))
+        }
     }
 }
 

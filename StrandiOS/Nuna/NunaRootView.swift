@@ -63,7 +63,7 @@ struct NunaRootView: View {
     }
 
     /// Anya's button: her mark in a ring, on the same glass as the bar. It opens her sheet over the page; it is not a tab.
-    private var anyaButton: AnyView { AnyView(NunaAnyaRing(size: 34)) }
+    private var anyaButton: AnyView { AnyView(NunaAnyaRing(size: 39)) }
 
     /// What Anya reads for the tab that is open.
     private var anyaContext: String {
