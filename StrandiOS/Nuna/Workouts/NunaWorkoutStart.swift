@@ -369,7 +369,11 @@ struct NunaWorkoutStartView: View {
             Button { showPicker = true } label: {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color.white.opacity(0.11))
+                        .fill(Color.black.opacity(0.75))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .stroke(Color.gray.opacity(0.75), lineWidth: 1)
+                        }
                     Image(systemName: "magnifyingglass")
                         .font(.nuna(size: 22, weight: .regular))
                         .foregroundStyle(Color.white)
