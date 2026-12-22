@@ -50,6 +50,8 @@ struct NunaPctTrendView: View {
 
     @EnvironmentObject private var repo: Repository
     @StateObject private var history = NunaSleepHistory()
+    @Environment(\.nunaTrendEmbed) private var embed
+    @State private var openedEmbed = false
     @State private var range = 7
     @State private var page = 0
     /// The day whose bar is touched on a week or a month: its figure replaces the average at the top and the other bars step back.
@@ -83,16 +85,21 @@ struct NunaPctTrendView: View {
         let values = all.compactMap(\.value)
         let counted = excludesToday ? all.filter { !Calendar.current.isDateInToday($0.date) }.compactMap(\.value) : values
         let average: Double? = counted.isEmpty ? nil : counted.reduce(0, +) / Double(counted.count)
-        NunaDetailScreen("Trend view", centersTitle: true) {
-            nameBox
+        NunaTrendContainer {
+            if embed == nil { nameBox }
             header(average)
-            Text(verbatim: sentence(average)).font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
-                .fixedSize(horizontal: false, vertical: true).textCase(nil).padding(.horizontal, 2)
+            if embed == nil {
+                Text(verbatim: sentence(average)).font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true).textCase(nil).padding(.horizontal, 2)
+            }
             chart(all, average).padding(.top, 4)
             if excludesToday, all.contains(where: { Calendar.current.isDateInToday($0.date) }) { todayNote }
-            if showsBreakdown { NunaDaysBreakdown(title: breakdownTitle, bands: bands, values: values) }
-            if let footer { footer }
+            if embed == nil {
+                if showsBreakdown { NunaDaysBreakdown(title: breakdownTitle, bands: bands, values: values) }
+                if let footer { footer }
+            }
         }
+        .onAppear { if let embed, !openedEmbed { range = embed; openedEmbed = true } }
         .environment(\.nunaDetailSwitch, nil)
         .task(id: repo.refreshSeq) { await history.load(repo: repo) }
         // When the shared Sleep model finishes validating today's night, refresh the trend from

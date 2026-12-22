@@ -45,6 +45,8 @@ struct NunaLineTrendView: View {
     @State private var manualDays: Set<String> = []
     @State private var showTips = false
     @StateObject private var series = NunaSeriesModel()
+    @Environment(\.nunaTrendEmbed) private var embed
+    @State private var openedEmbed = false
     @State private var range = 7
     @State private var page = 0
     @State private var picked: Date?
@@ -135,10 +137,12 @@ struct NunaLineTrendView: View {
         let all = days
         let values = all.compactMap(\.value)
         let average: Double? = values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
-        NunaDetailScreen("Trend view", centersTitle: true) {
-            nameBox
+        NunaTrendContainer {
+            if embed == nil { nameBox }
             header(all, average)
-            if vo2Layout, let average {
+            if embed != nil {
+                EmptyView()
+            } else if vo2Layout, let average {
                 NunaInsightCard(text: vo2Note(average), cta: "Get personalized tips") { showTips = true }
             } else {
                 Text(verbatim: sentence(average)).font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
@@ -147,11 +151,12 @@ struct NunaLineTrendView: View {
             if vo2Layout { if range <= 30 { vo2Legend } } else if range <= 30 { legend }
             chart(all, average)
             if excludesToday { Text("Average does not include today").font(.nuna(size: 12, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).textCase(nil).padding(.horizontal, 2) }
-            if let footer { footer }
+            if embed == nil, let footer { footer }
         }
         .environment(\.nunaDetailSwitch, nil)
         .task(id: repo.refreshSeq) { await series.load(repo: repo, key: key, source: source, days: 400, also: also); await loadManual() }
         .onAppear { if !ranges.contains(range) { range = ranges.first(where: { $0 >= 30 }) ?? ranges[0] } }
+        .onAppear { if let embed, !openedEmbed { range = embed; openedEmbed = true } }
         .onReceive(NotificationCenter.default.publisher(for: .nunaManualVO2Changed)) { _ in
             guard key == NunaVO2Manual.key else { return }
             Task { await series.load(repo: repo, key: key, source: source, days: 400, also: also); await loadManual() }

@@ -48,54 +48,36 @@ struct NunaAnyaReply: View {
 
 // MARK: - Chart
 
-/// A chart Anya asked for, drawn from the readings stored on the phone. Only the metric and the window come from the reply.
+/// A chart Anya asked for, drawn by the same view as the metric's Trend view, so the two always show the same figures. Only the metric and the window
+/// come from the reply.
 struct NunaAnyaChartCard: View {
     let spec: AnyaChartSpec
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let t = spec.title { Text(verbatim: t).font(.nuna(size: 11.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary) }
-            ForEach(spec.metrics, id: \.self) { NunaAnyaMetricChart(key: $0, days: spec.days) }
-        }
-    }
-}
-
-private struct NunaAnyaMetricChart: View {
-    let key: String
-    let days: Int
-    @EnvironmentObject private var repo: Repository
-    @StateObject private var series = NunaSeriesModel()
-
-    private var metric: MetricDescriptor? {
-        MetricCatalog.metric(key: key, source: key == "weight" ? "apple-health" : "my-whoop")
-            ?? MetricCatalog.metric(key: key, source: "my-whoop")
-    }
-
-    var body: some View {
-        let pts = series.readings(days)
-        NunaCard(small: true) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(verbatim: metric?.title ?? key).font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                    Spacer()
-                    if let m = metric, let last = pts.last { Text(verbatim: m.format(last.value)).font(.nuna(size: 15, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary) }
-                }
-                if pts.count >= 2 {
-                    NunaSegmentedChart(points: pts, color: color, decimals: metric?.decimals ?? 0, band: series.typicalRange,
-                                       higherIsBetter: metric?.higherIsBetter ?? true, directional: metric?.higherIsBetter != nil, height: 190)
-                } else {
-                    Text(series.loaded ? "No data in this period" : " ").font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
-                        .frame(maxWidth: .infinity, minHeight: 80)
+            ForEach(spec.metrics, id: \.self) { key in
+                if let page = Self.trendPage(key) {
+                    NunaCard(small: true) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text(page.title).font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                            page.view(endingDaysAgo: 0)
+                                .environment(\.nunaTrendEmbed, spec.days <= 7 ? 7 : (spec.days <= 30 ? 30 : 180))
+                        }
+                    }
+                    .id("\(key)-\(spec.days)")
                 }
             }
         }
-        .task(id: repo.refreshSeq) { if let m = metric { await series.load(repo: repo, key: m.key, source: m.source, days: max(days, 30) + 30) } }
     }
 
-    private var color: Color {
-        switch metric?.category {
-        case "Strain": return NunaPalette.effort
-        case "Sleep": return NunaPalette.rest
-        default: return NunaPalette.charge
+    /// The trend page behind each key of `AnyaActions.chartMetrics`.
+    private static func trendPage(_ key: String) -> NunaTrendPage? {
+        switch key {
+        case "recovery": return .charge
+        case "strain": return .effort
+        case "sleep_performance": return .restPerformance
+        case "stress": return .stressTotal
+        default: return NunaTrendPage.forMetric(key)
         }
     }
 }

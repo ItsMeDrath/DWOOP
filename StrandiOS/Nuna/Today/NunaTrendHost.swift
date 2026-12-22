@@ -177,6 +177,31 @@ extension EnvironmentValues {
     }
 }
 
+private struct NunaTrendEmbedKey: EnvironmentKey { static let defaultValue: Int? = nil }
+
+extension EnvironmentValues {
+    /// Set when a trend page is drawn inside another screen (a WHOOP reply): the range in days to open on. The page then draws only its
+    /// figure, range switch and chart.
+    var nunaTrendEmbed: Int? {
+        get { self[NunaTrendEmbedKey.self] }
+        set { self[NunaTrendEmbedKey.self] = newValue }
+    }
+}
+
+/// A trend page's own screen, or a plain stack when the page is embedded.
+struct NunaTrendContainer<Content: View>: View {
+    @Environment(\.nunaTrendEmbed) private var embed
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if embed != nil {
+            VStack(alignment: .leading, spacing: 10) { content() }
+        } else {
+            NunaDetailScreen("Trend view", centersTitle: true) { content() }
+        }
+    }
+}
+
 /// Holds the trend page on show. Choosing another one in the dropdown swaps it in place, so the navigation stack stays one level deep.
 struct NunaTrendHost: View {
     @State private var page: NunaTrendPage

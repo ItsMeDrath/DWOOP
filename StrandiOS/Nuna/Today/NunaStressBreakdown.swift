@@ -389,6 +389,8 @@ struct NunaStressTrendView: View {
     @StateObject private var history = NunaStressHistory()
     @State private var range = 7
     @State private var pageOffset = 0
+    @Environment(\.nunaTrendEmbed) private var embed
+    @State private var openedEmbed = false
     @State private var todayResult: WhoopStress.Result?
     /// The day under the finger: its bar is lit, the others dimmed, and its three figures replace the average at the top.
     @State private var picked: Date?
@@ -442,8 +444,8 @@ struct NunaStressTrendView: View {
     var body: some View {
         let average = averageHigh(windowDays)
         let prior = range <= 30 ? averageHigh(priorDays) : nil
-        NunaDetailScreen("Trend view", centersTitle: true) {
-            NunaTrendNameBox(icon: category.icon, title: category.trendTitle)
+        NunaTrendContainer {
+            if embed == nil { NunaTrendNameBox(icon: category.icon, title: category.trendTitle) }
             HStack(alignment: .top, spacing: 12) {
                 if let picked, let zones = bars.first(where: { cal.isDate($0.date, inSameDayAs: picked) })?.zones {
                     pickedBlock(picked, zones)
@@ -479,8 +481,10 @@ struct NunaStressTrendView: View {
                 }
             }
             .padding(.horizontal, 2)
-            Text(verbatim: summary(average: average, prior: prior)).font(.nuna(size: 16, weight: .regular))
-                .foregroundStyle(NunaPalette.textPrimary).fixedSize(horizontal: false, vertical: true).textCase(nil).padding(.horizontal, 8).padding(.top, 6)
+            if embed == nil {
+                Text(verbatim: summary(average: average, prior: prior)).font(.nuna(size: 16, weight: .regular))
+                    .foregroundStyle(NunaPalette.textPrimary).fixedSize(horizontal: false, vertical: true).textCase(nil).padding(.horizontal, 8).padding(.top, 6)
+            }
             HStack { NunaStressLegend(); Spacer(minLength: 0) }.padding(.horizontal, 2).padding(.top, 6)
             if bars.isEmpty {
                 Text(history.loading ? "Working out your days…" : "No stress data in this period")
@@ -502,8 +506,9 @@ struct NunaStressTrendView: View {
                     .font(.nuna(size: 12, weight: .semibold)).fixedSize(horizontal: false, vertical: true).textCase(nil)
             }
             .foregroundStyle(NunaPalette.textSecondary).padding(.horizontal, 2).frame(maxWidth: .infinity, alignment: .leading)
-            NunaTrendInfo(kind: category == .total ? .stressTotal : (category == .nonActivity ? .stressNonActivity : .stressSleep))
+            if embed == nil { NunaTrendInfo(kind: category == .total ? .stressTotal : (category == .nonActivity ? .stressNonActivity : .stressSleep)) }
         }
+        .onAppear { if let embed, !openedEmbed { range = embed; openedEmbed = true } }
         .environment(\.nunaDetailSwitch, nil)
         .task(id: "\(repo.refreshSeq)-\(range)-\(pageOffset)") {
             let live = await StressDayCurve.whoopToday(repo: repo, now: Date())
