@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import UIKit
 import StrandDesign
 import StrandAnalytics
 import WhoopStore
@@ -337,9 +338,32 @@ struct NunaProfileView: View {
             activitySummary
         }
         .background(alignment: .top) {
-            // A warm glow behind the avatar and the header, fading out by the level cards.
-            RadialGradient(colors: [Color(red: 0.62, green: 0.30, blue: 0.28).opacity(0.6), .clear], center: UnitPoint(x: 0.5, y: 0.1), startRadius: 0, endRadius: 330)
-                .frame(height: 440).ignoresSafeArea().allowsHitTesting(false)
+            // Use the member's own photo as the source of the soft, full-width colour wash,
+            // matching the reference profile header. The avatar itself remains crisp above it.
+            Group {
+                if let data = profile.avatarImageData, let image = UIImage(data: data) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 470)
+                        .clipped()
+                        .blur(radius: 58)
+                        .overlay {
+                            LinearGradient(
+                                colors: [Color.black.opacity(0.10), Color.black.opacity(0.48), NunaPalette.canvas.opacity(0.98)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        }
+                } else {
+                    RadialGradient(colors: [Color(red: 0.62, green: 0.30, blue: 0.28).opacity(0.6), .clear],
+                                   center: UnitPoint(x: 0.5, y: 0.1), startRadius: 0, endRadius: 330)
+                        .frame(height: 440)
+                }
+            }
+            .ignoresSafeArea(edges: .top)
+            .allowsHitTesting(false)
         }
         .sheet(isPresented: $showInbox) { NunaUpdatesInbox(onClose: { showInbox = false }).nunaSheetChrome(detents: [.large]) }
         .task(id: repo.refreshSeq) {
@@ -355,23 +379,38 @@ struct NunaProfileView: View {
 
     private var avatar: some View { NunaProfileAvatar(size: 98) }
 
-    /// The updates inbox (the bell that used to sit on Today) and the way into Settings.
+    /// The LIFE wordmark opens the updates inbox; the three-line menu opens Settings.
+    /// Both original destinations remain available while matching the compact reference header.
     private var headerActions: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 7) {
             Button { showInbox = true } label: {
-                Image(systemName: "bell").font(.system(size: 20, weight: .regular)).foregroundStyle(NunaPalette.textPrimary)
-                    .frame(width: 44, height: 44)
+                Text("LIFE")
+                    .font(.nuna(size: 12, weight: .medium))
+                    .tracking(3.0)
+                    .foregroundStyle(NunaPalette.textPrimary)
+                    .padding(.leading, 10)
+                    .padding(.trailing, 8)
+                    .frame(height: 28)
+                    .background(Color.black.opacity(0.28), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .overlay(alignment: .topTrailing) {
-                        if updateStore.unreadCount > 0 { Circle().fill(NunaPalette.alert).frame(width: 9, height: 9).offset(x: -9, y: 10) }
+                        if updateStore.unreadCount > 0 {
+                            Circle().fill(NunaPalette.alert).frame(width: 7, height: 7).offset(x: 2, y: -2)
+                        }
                     }
             }
+            .buttonStyle(.plain)
             .accessibilityLabel(Text("Updates"))
             NavigationLink(value: NunaMeRoute.settings) {
-                Image(systemName: "gearshape").font(.system(size: 22, weight: .regular)).foregroundStyle(NunaPalette.textPrimary)
-                    .frame(width: 44, height: 44)
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 25, weight: .light))
+                    .foregroundStyle(NunaPalette.textPrimary)
+                    .frame(width: 30, height: 34)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).accessibilityLabel(Text("Settings"))
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Settings"))
         }
+        .padding(.trailing, 2)
     }
 
     private var identity: some View {
