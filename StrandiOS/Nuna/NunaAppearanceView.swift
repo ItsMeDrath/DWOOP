@@ -9,8 +9,8 @@ struct NunaAppearanceView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(ExperienceMode.storageKey) private var experienceRaw = ExperienceMode.nuna.rawValue
     @AppStorage(NunaTheme.storageKey) private var themeRaw = NunaTheme.Mode.dark.rawValue
-    @AppStorage(NunaThemePrefs.skinKey) private var skinRaw = NunaThemePrefs.Skin.standard.rawValue
-    @AppStorage(NunaThemePrefs.densityKey) private var densityRaw = NunaThemePrefs.Density.standard.rawValue
+    @AppStorage(NunaThemePrefs.skinKey) private var skinRaw = NunaThemePrefs.Skin.whp.rawValue
+    @AppStorage(NunaThemePrefs.densityKey) private var densityRaw = NunaThemePrefs.Density.roomy.rawValue
     @AppStorage(UnitPrefs.systemKey) private var unitSystem = UnitSystem.metric.rawValue
     @AppStorage(UnitPrefs.distanceSystemKey) private var distance = ""
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScale = EffortScale.whoop.rawValue
@@ -18,6 +18,7 @@ struct NunaAppearanceView: View {
     @AppStorage(NunaTabBarPrefs.autoHideKey) private var barAutoHide = false
     @AppStorage(NunaTabBarPrefs.glassKey) private var barGlass = false
     @AppStorage(NunaTabBarPrefs.transparencyKey) private var barTransparency = NunaTabBarPrefs.defaultTransparency
+    @AppStorage(NunaThemePrefs.boldTextKey) private var boldText = false
 
     private var experience: ExperienceMode { ExperienceMode(rawValue: experienceRaw) ?? .nuna }
 
@@ -33,11 +34,14 @@ struct NunaAppearanceView: View {
                 }
                 preview
                 skinSection
-                if skinRaw != NunaThemePrefs.Skin.whp.rawValue { themeSection }
                 densityCard
                 barCard
                 sleepChartCard
                 nunaFootnote("Haptics are under Strap automations, the Live Activity under History sync and the morning brief under Anya.")
+        }
+        .onAppear {
+            // WHP is the only supported style. Migrate installations that still have Default or Flow stored.
+            if skinRaw != NunaThemePrefs.Skin.whp.rawValue { skinRaw = NunaThemePrefs.Skin.whp.rawValue }
         }
     }
 
@@ -88,46 +92,36 @@ struct NunaAppearanceView: View {
         }
     }
 
-    /// Default (the black-and-neon Nuna look), WHP (a slate, blue-grey night look, no light mode) or Flow (a warm berry and cream look, light and dark).
+    /// WHP is the app's single supported appearance style.
     private var skinSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             nunaRuledHeader("Style")
             HStack(spacing: 12) {
-                ForEach(NunaThemePrefs.Skin.allCases) { k in
-                    let on = skinRaw == k.rawValue
-                    Button { skinRaw = k.rawValue } label: {
-                        VStack(spacing: 10) {
-                            skinThumb(k).frame(height: 78)
-                            Text(verbatim: k.displayName).font(.nuna(size: 13.5, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                        }
-                        .padding(10).frame(maxWidth: .infinity)
-                        .background(NunaPalette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(on ? NunaPalette.accent : NunaPalette.hairlineSoft, lineWidth: on ? 2 : 1))
-                    }.buttonStyle(.plain)
+                VStack(spacing: 10) {
+                    skinThumb().frame(height: 78)
+                    Text("WHP").font(.nuna(size: 13.5, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
                 }
+                .padding(10).frame(maxWidth: .infinity)
+                .background(NunaPalette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(NunaPalette.accent, lineWidth: 2))
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isSelected)
             }
-            if skinRaw == NunaThemePrefs.Skin.whp.rawValue {
-                Text("WHP is a night look only, so light and automatic are off while it is on.").font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
-            }
+            Text("WHP is a night look only, so light and automatic are off while it is on.")
+                .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true).textCase(nil)
         }
     }
 
-    private func skinThumb(_ k: NunaThemePrefs.Skin) -> some View {
-        let c: (bg: String, card: String, line: String, accent: String, muted: String)
-        switch k {
-        case .standard: c = ("#000000", "#121214", "#202024", "#00FF66", "#71717A")
-        case .whp: c = ("#0F1519", "#1B242B", "#27333B", "#7FB5E6", "#6F7C86")
-        case .flow: c = ("#FBF6F2", "#FFFFFF", "#E6D6CE", "#8A2F5C", "#9C8590")
-        }
-        let soft = k == .flow
-        return ZStack {
-            Color(hex: c.bg)
+    private func skinThumb() -> some View {
+        ZStack {
+            Color(hex: "#0F1519")
             VStack(alignment: .leading, spacing: 6) {
-                RoundedRectangle(cornerRadius: soft ? 8 : 5).fill(Color(hex: c.card)).frame(height: 26)
-                    .overlay(RoundedRectangle(cornerRadius: soft ? 8 : 5).strokeBorder(Color(hex: c.line), lineWidth: 1))
+                RoundedRectangle(cornerRadius: 5).fill(Color(hex: "#1B242B")).frame(height: 26)
+                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color(hex: "#27333B"), lineWidth: 1))
                 HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: soft ? 4 : 3).fill(Color(hex: c.accent)).frame(width: 28, height: 8)
-                    RoundedRectangle(cornerRadius: soft ? 4 : 3).fill(Color(hex: c.muted)).frame(width: 18, height: 8)
+                    RoundedRectangle(cornerRadius: 3).fill(Color(hex: "#7FB5E6")).frame(width: 28, height: 8)
+                    RoundedRectangle(cornerRadius: 3).fill(Color(hex: "#6F7C86")).frame(width: 18, height: 8)
                 }
             }.padding(9)
         }.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -183,7 +177,17 @@ struct NunaAppearanceView: View {
     private var densityCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             nunaRuledHeader("Density")
-            NunaSegmented([(value: NunaThemePrefs.Density.roomy.rawValue, title: "Roomy"), (value: NunaThemePrefs.Density.standard.rawValue, title: "Standard"), (value: NunaThemePrefs.Density.compact.rawValue, title: "Compact")], selection: $densityRaw)
+            NunaCard(small: true, padding: EdgeInsets(top: 8, leading: 18, bottom: 8, trailing: 18)) {
+                VStack(spacing: 0) {
+                    NunaSegmented([
+                        (value: NunaThemePrefs.Density.roomy.rawValue, title: "Roomy"),
+                        (value: NunaThemePrefs.Density.standard.rawValue, title: "Standard"),
+                        (value: NunaThemePrefs.Density.compact.rawValue, title: "Compact")
+                    ], selection: $densityRaw)
+                    NunaDivider()
+                    NunaToggleRow("Bold text", systemImage: "textformat", isOn: $boldText).padding(.vertical, 8)
+                }
+            }
         }
     }
 
