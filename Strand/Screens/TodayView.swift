@@ -289,7 +289,7 @@ struct TodayView: View {
         // the hydration card only renders when the feature is on AND the user has added it via CUSTOMISE.
         // It's not in the default selection, so a fresh install never shows it until both are true.
         DashboardCardPrefs.decodeEnabled(dashboardCardsRaw)
-            .filter { hydrationEnabled || $0 != .hydration }
+            .filter { $0 != .hydration }
             // Coach off means the AI is off, so the launcher card goes with the tab: leaving it on
             // Today would offer a feature the wearer has just switched off. Same gate shape as
             // hydration above, so a card they had added keeps its place and returns on re-enable.
