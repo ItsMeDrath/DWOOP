@@ -1457,6 +1457,8 @@ final class AICoachEngine: ObservableObject {
     func buildFullContext() async -> String {
         var ctx = buildContext()
         ctx += "\n\n" + (await recentWorkoutsBlock())
+        let weekly = await weeklyHistoryBlock()
+        if !weekly.isEmpty { ctx += "\n\n" + weekly }
         // iOS Coach must receive the exact daily 0–3 score rendered by StressView's StressModel,
         // never the separate Baevsky HRV diagnostic. The consent gate is the same as the other metrics.
         #if os(iOS)
@@ -1475,6 +1477,61 @@ final class AICoachEngine: ObservableObject {
             if !block.isEmpty { ctx += "\n\n" + block }
         }
         return ctx
+    }
+
+    /// One line per calendar week for the last 26 weeks, so the coach can compare now with months ago. The figures come from the same
+    /// series the Trend views read.
+    func weeklyHistoryBlock() async -> String {
+        func read(_ key: String, _ source: String = "my-whoop") async -> [String: Double] {
+            Dictionary(await repo.exploreSeries(key: key, source: source, days: 190).map { ($0.day, $0.value) },
+                       uniquingKeysWith: { _, last in last })
+        }
+        let sleep = Dictionary(repo.days.compactMap { d in d.totalSleepMin.flatMap { $0 > 0 ? (d.day, $0 / 60) : nil } },
+                               uniquingKeysWith: { _, last in last })
+        // Steps as the Steps trend view merges them: the combined count wins, the estimate only fills days with no other figure.
+        var steps = (await read("steps")).filter { $0.value > 0 }
+        for (day, v) in await read("steps", MetricCatalog.combinedStepsSource) where v > 0 { steps[day] = v }
+        for (day, v) in await read("steps_est") where v > 0 && steps[day] == nil { steps[day] = v }
+        return Self.weeklyHistorySummary(recovery: await read("recovery"), strain: await read("strain"), sleepHours: sleep,
+                                         hrv: await read("hrv"), rhr: await read("rhr"), steps: steps)
+    }
+
+    /// Pure formatter. Weeks start on Monday; a week with no readings is left out. Today's Strain and steps are left out of their
+    /// averages because both are still adding up.
+    nonisolated static func weeklyHistorySummary(recovery: [String: Double], strain: [String: Double], sleepHours: [String: Double],
+                                                 hrv: [String: Double], rhr: [String: Double], steps: [String: Double],
+                                                 now: Date = Date(), timeZone: TimeZone = .current, weeks: Int = 26) -> String {
+        var cal = Calendar(identifier: .iso8601)
+        cal.timeZone = timeZone
+        let fmt = DateFormatter()
+        fmt.calendar = Calendar(identifier: .gregorian)
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.timeZone = timeZone
+        fmt.dateFormat = "yyyy-MM-dd"
+        guard let thisWeek = cal.dateInterval(of: .weekOfYear, for: now)?.start else { return "" }
+        let today = fmt.string(from: now)
+
+        var lines: [String] = []
+        for back in 0..<weeks {
+            guard let start = cal.date(byAdding: .weekOfYear, value: -back, to: thisWeek) else { continue }
+            let keys = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: start).map { fmt.string(from: $0) } }
+                .filter { $0 <= today }
+            func mean(_ series: [String: Double], skipToday: Bool = false) -> Double? {
+                let values = keys.filter { !(skipToday && $0 == today) }.compactMap { series[$0] }
+                return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
+            }
+            let measured = keys.filter { day in [recovery, strain, sleepHours, hrv, rhr, steps].contains { $0[day] != nil } }.count
+            guard measured > 0 else { continue }
+            func whole(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))" } ?? "—" }
+            let strainText = mean(strain, skipToday: true).map { strain21($0) } ?? "—"
+            let sleepText = mean(sleepHours).map { String(format: "%.1fh", $0) } ?? "—"
+            lines.append("  week of \(keys.first ?? "")\(back == 0 ? " (this week, so far)" : ""): \(measured) days with data, "
+                         + "Recovery \(whole(mean(recovery))), Strain \(strainText), sleep \(sleepText), "
+                         + "HRV \(whole(mean(hrv)))ms, RHR \(whole(mean(rhr)))bpm, steps \(whole(mean(steps, skipToday: true)))/day")
+        }
+        guard !lines.isEmpty else { return "" }
+        return (["WEEKLY HISTORY (daily averages per Monday-to-Sunday week, newest first; a dash means NOT MEASURED; "
+                 + "treat a week with few days as weak evidence):"] + lines).joined(separator: "\n")
     }
 
     #if os(iOS)
