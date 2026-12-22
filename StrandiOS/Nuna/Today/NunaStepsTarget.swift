@@ -53,7 +53,7 @@ struct NunaStepsFooter: View {
                 Text("About steps").font(.nuna(size: 20, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil).tracking(0)
                 paragraph("Steps count the walking and moving that fills your day outside workouts. They are the simplest measure of how much you move, and they catch what heart-rate zones leave out.")
                 paragraph("In large studies of adults, more daily steps go with a lower risk of heart disease and early death. Most of the gain comes by about 7,000 to 10,000 steps a day, and every extra thousand still helps if you are below that.")
-                paragraph("Steps come from Apple Health when it is connected, otherwise from your strap's motion. If the strap's count runs high or low, adjust Step calibration in Persona. Today is left out of the average because the day is not over.")
+                paragraph("Steps come from Apple Health when it is connected, otherwise from your strap's motion. If today's count picked up steps you did not take, remove them in Persona. Today is left out of the average because the day is not over.")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

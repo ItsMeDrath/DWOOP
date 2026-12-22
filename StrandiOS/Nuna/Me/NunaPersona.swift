@@ -149,11 +149,7 @@ struct NunaPersonaView: View {
                     NunaChoiceRow("The day starts", options: [(value: DayCycleMode.sleepOnset.rawValue, title: "With main sleep"), (value: DayCycleMode.midnight.rawValue, title: "At 00:00")], selection: $dayCycleRaw)
                         .onChange(of: dayCycleRaw) { _, _ in Task { await model.intelligence.analyzeRecent(); await model.repo.refresh() } }
                 }
-                NunaSettingsCard {
-                    NunaStepRow(label: "Step calibration", value: String(format: "%.1f", locale: AppLanguage.activeLocale, profile.stepTicksPerStep), note: "Raise it if the step count runs too high",
-                                onMinus: { profile.stepTicksPerStep = ProfileStore.steppedStepScale(profile.stepTicksPerStep, up: false) },
-                                onPlus: { profile.stepTicksPerStep = ProfileStore.steppedStepScale(profile.stepTicksPerStep, up: true) })
-                }
+                NunaSettingsCard { NunaTodayStepsRow() }
             }
             NunaSettingsSection("Recovery baseline") {
                 NunaSettingsCard {
@@ -179,6 +175,106 @@ struct NunaPersonaView: View {
             }
             NunaDialogButton("Cancel", role: .cancel) {}
         } message: { Text("Recovery and your HRV baseline are learned again from tonight, which takes about 4 nights. Your history stays.") }
+    }
+}
+
+// MARK: - Today's steps
+
+/// Removes phantom steps from today's count: a tap takes off 10, holding takes off 50 a second. There is no way to add steps.
+struct NunaTodayStepsRow: View {
+    @EnvironmentObject private var repo: Repository
+    /// The day the shown figure belongs to, and the figure itself (already less what was removed).
+    @State private var day: String?
+    @State private var steps: Int?
+    @State private var repeater: Task<Void, Never>?
+    @State private var held = false
+
+    private var canRemove: Bool { (steps ?? 0) > 0 }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Today's steps").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                Text("Tap removes 10, hold removes 50 a second. Removed steps cannot be added back.")
+                    .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
+            }
+            Spacer(minLength: 6)
+            Button(action: tapped) {
+                Image(systemName: "minus").font(.nuna(size: 13, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(NunaPressReportingStyle(onPress: pressChanged))
+            .disabled(!canRemove).opacity(canRemove ? 1 : 0.35)
+            .accessibilityLabel(Text("Remove 10 steps"))
+            Text(verbatim: steps.map { nunaThousands(Double($0)) } ?? "–").font(.nuna(size: 17, weight: .bold, design: NunaType.design))
+                .foregroundStyle(NunaPalette.textPrimary).monospacedDigit().frame(minWidth: 64, alignment: .trailing)
+        }
+        .padding(.vertical, 12)
+        .task(id: repo.refreshSeq) { await load() }
+        .onDisappear { stopRepeating() }
+    }
+
+    /// The same source order as the Home tile: the strap's count, then Apple Health, then the estimate.
+    private func load() async {
+        let localKey = Repository.localDayKey(Date())
+        let row = repo.today
+        if let row, let counted = row.steps { day = row.day; steps = counted; return }
+        if let apple = await repo.appleDailyRows(days: 2).filter({ $0.day == localKey }).compactMap(\.steps).max() {
+            day = localKey; steps = apple; return
+        }
+        let key = row?.day ?? localKey
+        let estimate = await repo.exploreSeries(key: "steps_est", source: "my-whoop", days: 2).last { $0.day == key }
+        day = key; steps = estimate.map { Int($0.value.rounded()) }
+    }
+
+    private func remove() {
+        guard let day, let current = steps, current > 0 else { return }
+        let amount = min(10, current)
+        StepRemovals.add(amount, day: day)
+        steps = current - amount
+        // At zero the button turns off and may never report its release.
+        if current == amount { publish() }
+    }
+
+    /// A release after a short press. A hold has already removed its steps, so it removes nothing more here.
+    private func tapped() {
+        if held { held = false } else { remove() }
+        publish()
+    }
+
+    /// While the button stays down: after 0.4 s, 10 steps every 0.2 s (50 a second). Removals are published on release.
+    private func pressChanged(_ pressed: Bool) {
+        if pressed {
+            held = false
+            repeater?.cancel()
+            repeater = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                while !Task.isCancelled {
+                    held = true
+                    remove()
+                    try? await Task.sleep(nanoseconds: 200_000_000)
+                }
+            }
+        } else {
+            stopRepeating()
+        }
+    }
+
+    private func stopRepeating() {
+        repeater?.cancel()
+        repeater = nil
+        if held { publish() }
+    }
+
+    private func publish() { Task { await repo.refresh() } }
+}
+
+/// A plain button that also reports when it goes down and comes up.
+private struct NunaPressReportingStyle: ButtonStyle {
+    let onPress: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.onChange(of: configuration.isPressed) { _, pressed in onPress(pressed) }
     }
 }
 

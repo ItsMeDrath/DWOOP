@@ -14,7 +14,7 @@ enum NunaMeSettingsIndex {
         .init(route: .persona, title: "Day and steps", note: ""),
         .init(route: .persona, title: "Recovery baseline", note: ""),
         .init(route: .persona, title: "Waist (optional)", note: ""),
-        .init(route: .persona, title: "Step calibration", note: ""),
+        .init(route: .persona, title: "Today's steps", note: ""),
         .init(route: .zones, title: "Maximum heart rate", note: "Automatic from your age, or your own"),
         .init(route: .zones, title: "Your own zones", note: "Set where each zone starts. Turn off to return to percentages"),
         .init(route: .zones, title: "Zone starts at", note: ""),

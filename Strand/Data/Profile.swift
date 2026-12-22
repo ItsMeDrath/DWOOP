@@ -36,12 +36,9 @@ final class ProfileStore: ObservableObject {
             else { d.set(hrZoneThresholds.map(String.init).joined(separator: ","), forKey: K.hrZoneThresholds) }
         }
     }
-    /// Step-calibration divisor (#139/#132): counter ticks per real step for the @57 motion
-    /// counter. 1.0 = raw pass-through (default — no behavior change). Clamped 0.5–30.0
-    /// (WHOOP 5/MG motion-counter overcount can reach ~24×, so the ceiling has to be high).
-    @Published var stepTicksPerStep: Double {
-        didSet { d.set(min(max(stepTicksPerStep, 0.5), 30.0), forKey: K.stepScale) }
-    }
+    /// Step-calibration divisor (#139/#132): counter ticks per real step for the @57 motion counter. Fixed, not user-editable.
+    let stepTicksPerStep: Double = ProfileStore.fixedStepTicksPerStep
+    static let fixedStepTicksPerStep = 1.2
 
     // ── Steps ESTIMATE calibration (WHOOP 4.0; StepsEstimateEngine) ─────────────────────────────
     // Written by IntelligenceEngine each analytics pass from the auto-fit against phone steps, and
@@ -137,7 +134,8 @@ final class ProfileStore: ObservableObject {
         let storedThresholds = d.string(forKey: K.hrZoneThresholds)?
             .split(separator: ",").compactMap { Int($0) } ?? []
         hrZoneThresholds = Self.validZoneThresholds(storedThresholds) ? storedThresholds : []
-        stepTicksPerStep = min(max(d.object(forKey: K.stepScale) as? Double ?? 1.0, 0.5), 30.0)
+        // Kept in defaults because the score cache fingerprint reads it from there.
+        d.set(Self.fixedStepTicksPerStep, forKey: K.stepScale)
         stepsCalibrationCoefficient = d.object(forKey: K.stepsCoeff) as? Double ?? 0
         stepsCalibrationSampleDays = d.object(forKey: K.stepsSampleDays) as? Int ?? 0
         stepsCalibrationConfidence = d.object(forKey: K.stepsConfidence) as? Double ?? 0
@@ -275,31 +273,4 @@ final class ProfileStore: ObservableObject {
         cycleAwarenessApplies(sex: sex) && !hidden
     }
 
-    /// Allowed range for the step-calibration divisor (#132). 5/MG straps overcount by
-    /// up to ~24×, so the old 4.0 ceiling could never reach the truth.
-    static let stepScaleRange: ClosedRange<Double> = 0.5...30.0
-
-    /// Variable step for the calibration stepper so high values stay reachable: fine near
-    /// the 1.0 default (where most people land), coarse up at the 20s+ a 5/MG needs. A flat
-    /// 0.1 step from 0.5 to 30 would be ~295 taps — unusable.
-    /// - `< 2.0` → 0.1   (precision around the default)
-    /// - `2.0–5.0` → 0.5
-    /// - `≥ 5.0` → 1.0   (ballpark the ~24× overcount in ~19 taps)
-    static func stepScaleIncrement(for value: Double) -> Double {
-        switch value {
-        case ..<2.0: return 0.1
-        case ..<5.0: return 0.5
-        default: return 1.0
-        }
-    }
-
-    /// One increment/decrement of the calibration divisor, snapped to the increment grid and
-    /// clamped to ``stepScaleRange``. Decrement uses the increment for the *target* band so the
-    /// up/down sequence is symmetric at the band boundaries (e.g. 5.0 −1 → 4.0, 4.0 +0.5 → 4.5).
-    static func steppedStepScale(_ value: Double, up: Bool) -> Double {
-        let delta = up ? stepScaleIncrement(for: value)
-                       : stepScaleIncrement(for: value - 0.0001)
-        let next = ((value + (up ? delta : -delta)) / delta).rounded() * delta
-        return min(max(next, stepScaleRange.lowerBound), stepScaleRange.upperBound)
-    }
 }

@@ -241,6 +241,7 @@ final class Repository: ObservableObject {
     /// data load on this so they reload when fresh strap data lands , `today?.day` alone is a stable
     /// date string within a day and would freeze e.g. the Today HR trend until the date rolls over.
     @Published private(set) var refreshSeq = 0
+    private var lastStepRemovals: [String: Int] = [:]
 
     private var sleepSignatureMemo: (seq: Int, value: String)?
     /// Health Monitor auxiliary query snapshots. Kept in memory for tab changes and persisted so
@@ -1202,10 +1203,10 @@ final class Repository: ObservableObject {
             let editedDays = Self.userEditedDays(compSleep)
             return MergedCaches(
                 importedSleep: fig,
-                days: Self.mergeActivityFileSteps(
+                days: StepRemovals.apply(to: Self.mergeActivityFileSteps(
                     into: Self.mergeDaily(imported: imported, computed: computed, userEditedDays: editedDays),
                     activityFile
-                ),
+                )),
                 sleeps: Self.mergeSleep(imported: impSleep, computed: compSleep),
                 vitalRows: Self.sourceRows(imported: imported, computed: computed, apple: apple),
                 freshness: Self.computeFreshness(imported: imported, computed: computed, apple: apple,
@@ -1220,8 +1221,11 @@ final class Repository: ObservableObject {
         // loaded once, skip the re-publish and the `refreshSeq` bump entirely , assigning an equal value to
         // an @Published prop still fires objectWillChange, so the skip must cover the assignments too. This
         // is what stops the analyze-tail's burst of refresh() calls each re-firing TodayView.loadAll().
+        // A removal can touch only Apple Health or estimated steps, which none of these caches hold.
+        let removals = StepRemovals.all()
         let unchanged = loaded
             && merged.days == days
+            && removals == lastStepRemovals
             && merged.sleeps == sleeps
             && merged.importedSleep == importedSleep
             && merged.vitalRows == vitalRows
@@ -1230,6 +1234,7 @@ final class Repository: ObservableObject {
             && spo2Snapshot == spo2Estimates
         guard !unchanged else { return true }
         lastComputedRest = restSnapshot
+        lastStepRemovals = removals
         self.spo2Estimates = spo2Snapshot
 
         // One consistent publish per refresh: assign every cache, flip `loaded`, then bump `refreshSeq` so
@@ -2061,7 +2066,9 @@ final class Repository: ObservableObject {
         } else {
             pts = (try? await store.metricSeries(deviceId: source, key: key, from: from, to: to)) ?? []
         }
-        return pts.map { ($0.day, $0.value) }
+        guard StepRemovals.isStepKey(key) else { return pts.map { ($0.day, $0.value) } }
+        let removals = StepRemovals.all()
+        return pts.map { ($0.day, StepRemovals.adjusted($0.value, day: $0.day, using: removals)) }
     }
 
     /// Load the Stress Monitor's historical inputs once per successful repository refresh.
@@ -2596,7 +2603,10 @@ final class Repository: ObservableObject {
                 if let value = Self.dailyColumn(key: candidate.key, day: row) { byDay[row.day] = value }
             }
         }
-        return byDay.keys.sorted().compactMap { day in byDay[day].map { (day, $0) } }
+        let removals = StepRemovals.isStepKey(candidate.key) ? StepRemovals.all() : [:]
+        return byDay.keys.sorted().compactMap { day in
+            byDay[day].map { (day, StepRemovals.adjusted($0, day: day, using: removals)) }
+        }
     }
 
     /// The candidate (source, key) pairs to try for `key`, in precedence order, given the user's
@@ -2712,13 +2722,18 @@ final class Repository: ObservableObject {
         // Layer 2: computed metricSeries (covers sleep_performance, which has no daily column). UNION the
         // active strap's computed sibling + the canonical computed sibling (canonical first so the active
         // strap's value, applied last, wins per day).
+        let removals = StepRemovals.isStepKey(key) ? StepRemovals.all() : [:]
         for id in computedReadIds.reversed() {
-            for p in (try? await store.metricSeries(deviceId: id, key: key, from: from, to: to)) ?? [] { byDay[p.day] = p.value }
+            for p in (try? await store.metricSeries(deviceId: id, key: key, from: from, to: to)) ?? [] {
+                byDay[p.day] = StepRemovals.adjusted(p.value, day: p.day, using: removals)
+            }
         }
         // Layer 1 (highest): the imported export's metricSeries. UNION active strap + canonical (canonical
         // first so the active strap's value wins per day).
         for id in importedReadIds.reversed() {
-            for p in (try? await store.metricSeries(deviceId: id, key: key, from: from, to: to)) ?? [] { byDay[p.day] = p.value }
+            for p in (try? await store.metricSeries(deviceId: id, key: key, from: from, to: to)) ?? [] {
+                byDay[p.day] = StepRemovals.adjusted(p.value, day: p.day, using: removals)
+            }
         }
 
         // A VO₂ max typed in by hand (a lab or another device's result, iOS only) is read next to the estimate and wins for its day, so every reader
@@ -3844,10 +3859,18 @@ final class Repository: ObservableObject {
     func appleDailyRows(days: Int = 4000) async -> [AppleDaily] {
         guard let store = await ensureStore() else { return [] }
         let now = Date()
-        return (try? await store.appleDaily(
+        let rows = (try? await store.appleDaily(
             deviceId: "apple-health",
             from: Self.dayString(now.addingTimeInterval(-Double(days) * 86_400)),
             to: Self.dayString(now.addingTimeInterval(86_400)))) ?? []
+        let removals = StepRemovals.all()
+        guard !removals.isEmpty else { return rows }
+        return rows.map { row in
+            guard let steps = row.steps, removals[row.day] != nil else { return row }
+            return AppleDaily(day: row.day, steps: StepRemovals.adjusted(steps, day: row.day, using: removals),
+                              activeKcal: row.activeKcal, basalKcal: row.basalKcal, vo2max: row.vo2max,
+                              avgHr: row.avgHr, maxHr: row.maxHr, walkingHr: row.walkingHr, weightKg: row.weightKg)
+        }
     }
 
     /// #833/v7.7.2 (Apple Health per-source freeze): the SHARED heavy-load seam behind `AppleHealthView.load()`.
