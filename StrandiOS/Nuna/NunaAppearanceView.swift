@@ -24,7 +24,7 @@ struct NunaAppearanceView: View {
 
     var body: some View {
         NunaDetailScreen("Appearance") {
-                Text("Choose light or dark and adjust the app's spacing. Colour and type follow the app's design guide.")
+                Text("WHP is the app's night appearance. Adjust spacing and text weight to suit your preference.")
                     .font(.nuna(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 experienceCard
                 NunaCard(small: true, padding: EdgeInsets(top: 4, leading: 18, bottom: 4, trailing: 18)) {
