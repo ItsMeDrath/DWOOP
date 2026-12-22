@@ -22,8 +22,9 @@ struct NunaRootView: View {
     @AppStorage("noop.coachEnabled") private var coachEnabled = true
     /// The theme choices. The palette reads them from UserDefaults, so a change rebuilds the tabs (the navigation paths are kept).
     @AppStorage(NunaTheme.storageKey) private var themeRaw = NunaTheme.Mode.dark.rawValue
-    @AppStorage(NunaThemePrefs.densityKey) private var densityRaw = NunaThemePrefs.Density.standard.rawValue
-    @AppStorage(NunaThemePrefs.skinKey) private var skinRaw = NunaThemePrefs.Skin.standard.rawValue
+    @AppStorage(NunaThemePrefs.densityKey) private var densityRaw = NunaThemePrefs.Density.roomy.rawValue
+    @AppStorage(NunaThemePrefs.skinKey) private var skinRaw = NunaThemePrefs.Skin.whp.rawValue
+    @AppStorage(NunaThemePrefs.boldTextKey) private var boldText = false
 
     init(homeScreenQuickActionsEnabled: Bool) {
         self.homeScreenQuickActionsEnabled = homeScreenQuickActionsEnabled
