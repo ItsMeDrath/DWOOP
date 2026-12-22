@@ -346,7 +346,7 @@ struct NunaProfileView: View {
                         .resizable()
                         .scaledToFill()
                         .frame(maxWidth: .infinity)
-                        .frame(height: 470)
+                        .frame(height: 620)
                         .clipped()
                         .blur(radius: 58)
                         .overlay {
@@ -359,7 +359,7 @@ struct NunaProfileView: View {
                 } else {
                     RadialGradient(colors: [Color(red: 0.62, green: 0.30, blue: 0.28).opacity(0.6), .clear],
                                    center: UnitPoint(x: 0.5, y: 0.1), startRadius: 0, endRadius: 330)
-                        .frame(height: 440)
+                        .frame(height: 590)
                 }
             }
             .ignoresSafeArea(edges: .top)
