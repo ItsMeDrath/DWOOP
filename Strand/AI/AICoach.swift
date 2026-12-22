@@ -1486,8 +1486,8 @@ final class AICoachEngine: ObservableObject {
             Dictionary(await repo.exploreSeries(key: key, source: source, days: 190).map { ($0.day, $0.value) },
                        uniquingKeysWith: { _, last in last })
         }
-        let sleep = Dictionary(repo.days.compactMap { d in d.totalSleepMin.flatMap { $0 > 0 ? (d.day, $0 / 60) : nil } },
-                               uniquingKeysWith: { _, last in last })
+        var sleep: [String: Double] = [:]
+        for d in repo.days { if let minutes = d.totalSleepMin, minutes > 0 { sleep[d.day] = minutes / 60 } }
         // Steps as the Steps trend view merges them: the combined count wins, the estimate only fills days with no other figure.
         var steps = (await read("steps")).filter { $0.value > 0 }
         for (day, v) in await read("steps", MetricCatalog.combinedStepsSource) where v > 0 { steps[day] = v }
@@ -1523,7 +1523,7 @@ final class AICoachEngine: ObservableObject {
             let measured = keys.filter { day in [recovery, strain, sleepHours, hrv, rhr, steps].contains { $0[day] != nil } }.count
             guard measured > 0 else { continue }
             func whole(_ v: Double?) -> String { v.map { "\(Int($0.rounded()))" } ?? "—" }
-            let strainText = mean(strain, skipToday: true).map { strain21($0) } ?? "—"
+            let strainText = mean(strain, skipToday: true).map { Self.strain21($0) } ?? "—"
             let sleepText = mean(sleepHours).map { String(format: "%.1fh", $0) } ?? "—"
             lines.append("  week of \(keys.first ?? "")\(back == 0 ? " (this week, so far)" : ""): \(measured) days with data, "
                          + "Recovery \(whole(mean(recovery))), Strain \(strainText), sleep \(sleepText), "
