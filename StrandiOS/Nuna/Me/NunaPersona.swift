@@ -195,22 +195,29 @@ struct NunaTodayStepsRow: View {
     private var canRemove: Bool { (steps ?? 0) > 0 }
 
     var body: some View {
-        HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Today's steps").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
                 Text("Tap removes 10, hold removes 50 a second. Removed steps cannot be added back.")
                     .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
             }
-            Spacer(minLength: 6)
-            Button(action: tapped) {
-                Image(systemName: "minus").font(.nuna(size: 13, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            // The button on the left, the count on the right.
+            HStack(spacing: 10) {
+                Button(action: tapped) {
+                    Image(systemName: "minus").font(.nuna(size: 22, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                        .frame(width: 56, height: 56)
+                        .background(Color.white.opacity(0.10), in: Circle())
+                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(NunaPressReportingStyle(onPress: pressChanged))
+                .disabled(!canRemove).opacity(canRemove ? 1 : 0.35)
+                .accessibilityLabel(Text("Remove 10 steps"))
+                Spacer(minLength: 6)
+                // A day with nothing counted yet reads 0, not a dash that looks like a second minus.
+                Text(verbatim: nunaThousands(Double(steps ?? 0))).font(.nuna(size: 28, weight: .bold, design: NunaType.design))
+                    .foregroundStyle(NunaPalette.textPrimary).monospacedDigit()
             }
-            .buttonStyle(NunaPressReportingStyle(onPress: pressChanged))
-            .disabled(!canRemove).opacity(canRemove ? 1 : 0.35)
-            .accessibilityLabel(Text("Remove 10 steps"))
-            Text(verbatim: steps.map { nunaThousands(Double($0)) } ?? "–").font(.nuna(size: 17, weight: .bold, design: NunaType.design))
-                .foregroundStyle(NunaPalette.textPrimary).monospacedDigit().frame(minWidth: 64, alignment: .trailing)
         }
         .padding(.vertical, 12)
         .task(id: repo.refreshSeq) { await load() }
