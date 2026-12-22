@@ -16,9 +16,6 @@ struct NunaImportView: View {
 
     @State private var showingImporter = false
     @State private var importTarget: ImportTarget = .whoop
-    @State private var nutritionImporting = false
-    @State private var nutritionSummary: String?
-    @State private var nutritionFailed = false
     @State private var liftingImporting = false
     @State private var liftingSummary: String?
     @State private var liftingFailed = false
@@ -32,7 +29,7 @@ struct NunaImportView: View {
     @State private var confirmDeleteAppleHealth = false
     @State private var appleHealthDeletedSummary: String?
 
-    private var busy: Bool { model.hasActiveImport || nutritionImporting || liftingImporting || activityFileImporting || wearableImporting || appleHealthDeleting }
+    private var busy: Bool { model.hasActiveImport || liftingImporting || activityFileImporting || wearableImporting || appleHealthDeleting }
 
     var body: some View {
         NunaDetailScreen("Import data") {
@@ -48,8 +45,6 @@ struct NunaImportView: View {
                 }.buttonStyle(.plain).disabled(busy)
                 if let s = appleHealthDeletedSummary { Text(verbatim: s).font(.nuna(size: 13, weight: .semibold)).foregroundStyle(NunaPalette.charge) }
             }
-            card("Nutrition (.csv)", "fork.knife", "Daily totals from a Cronometer or MacroFactor CSV: calories in, protein, carbs and fat.",
-                 button: nutritionImporting ? "Importing…" : "Choose .csv", working: nutritionImporting, target: .nutrition, result: nutritionSummary, failed: nutritionFailed, footer: nil)
             card("Lifting log (Hevy or Liftosaur)", "dumbbell", "A Hevy CSV or a Liftosaur JSON. Each workout becomes a strength session with a volume estimate.",
                  button: liftingImporting ? "Importing…" : "Choose the export", working: liftingImporting, target: .lifting, result: liftingSummary, failed: liftingFailed, footer: nil)
             card("Workout file (GPX, TCX, FIT)", "map", "One workout from any brand: route, distance, heart rate and time.",
@@ -121,8 +116,6 @@ struct NunaImportView: View {
             model.importAppleHealth(url: url)
         case .xiaomi:
             model.importXiaomi(url: url)
-        case .nutrition:
-            importNutrition(url: url)
         case .lifting:
             importLifting(url: url)
         case .activityFile:
@@ -139,54 +132,6 @@ struct NunaImportView: View {
     /// The Android twin logs the same shape from DataSourcesScreen.runImport via ble.externalLog.
     private func logImport(_ line: String) {
         live.append(log: "[\(AppModel.logTimeFormatter.string(from: Date()))] Import \(line)")
-    }
-
-    /// Parse a daily-nutrition CSV and upsert it into the metric-series store under the
-    /// dedicated "nutrition-csv" source, then refresh so Explore/Insights see the new keys.
-    private func importNutrition(url: URL) {
-        nutritionImporting = true
-        nutritionSummary = nil
-        nutritionFailed = false
-        Task {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try Data(contentsOf: url)
-                let result = NutritionCsvImporter.parse(data: data)
-                guard result.importedDays > 0 else {
-                    nutritionSummary = String(localized: "No usable rows found. Check the file has a date column (yyyy-MM-dd) and daily totals.")
-                    nutritionFailed = true
-                    logImport("Nutrition CSV: no usable rows (\(result.skippedRows) skipped)")
-                    nutritionImporting = false
-                    return
-                }
-                guard let store = await repo.storeHandle() else {
-                    nutritionSummary = String(localized: "Couldn't open the local store.")
-                    nutritionFailed = true
-                    nutritionImporting = false
-                    return
-                }
-                let points = result.metricPoints.map { MetricPoint(day: $0.day, key: $0.key, value: $0.value) }
-                try await store.upsertMetricSeries(points, deviceId: NutritionCsvImporter.sourceId)
-                await repo.refresh()
-                var msg = String(localized: "Imported \(result.importedDays) days (\(points.count) values)")
-                if let a = result.earliestDay, let b = result.latestDay, a != b { msg += " · \(a)-\(b)" }
-                if result.skippedRows > 0 {
-                    // Whole-phrase variants per count; the separator stays outside the localized key.
-                    msg += " · " + (result.skippedRows == 1
-                                    ? String(localized: "1 row skipped")
-                                    : String(localized: "\(result.skippedRows) rows skipped"))
-                }
-                nutritionSummary = msg
-                nutritionFailed = false
-                logImport("Nutrition CSV: \(result.importedDays) days, \(points.count) values, \(result.skippedRows) rejected")
-            } catch {
-                nutritionSummary = String(localized: "Import failed: \(error.localizedDescription)")
-                nutritionFailed = true
-                logImport("Nutrition CSV failed: \(error.localizedDescription)")
-            }
-            nutritionImporting = false
-        }
     }
 
     /// Parse a Hevy CSV / Liftosaur JSON lifting export and upsert each workout as a Strength session
@@ -508,7 +453,6 @@ struct NunaImportView: View {
         case whoop
         case appleHealth
         case xiaomi
-        case nutrition
         case lifting
         case activityFile
         case wearable
@@ -540,8 +484,6 @@ struct NunaImportView: View {
                 #else
                 return [.zip, db]
                 #endif
-            case .nutrition:
-                return [.commaSeparatedText, .plainText]
             case .lifting:
                 // Hevy exports .csv, Liftosaur exports .json — accept both (plus plain text, since some
                 // share sheets type a .csv as text/plain). The importer sniffs the actual format.
