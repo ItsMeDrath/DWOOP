@@ -12,8 +12,6 @@ struct NunaQuickAction: Identifiable, Hashable {
         case me(NunaMeRoute)
         case workout(NunaWorkoutRoute)
         case metric(String)
-        /// Opens Add food for today.
-        case foodAdd
     }
     let id: String
     let title: String
@@ -33,8 +31,6 @@ enum NunaQuickActions {
         .init(id: "journal", title: "Journal", icon: NunaIcons.journal, group: "Log", kind: .route(.journal)),
         .init(id: "mood", title: "Mood", icon: "face.smiling", group: "Log", kind: .today(.mood)),
         .init(id: "weight", title: "Weight", icon: NunaIcons.weight, group: "Log", kind: .today(.weight)),
-        .init(id: "logFood", title: "Log food", icon: "fork.knife", group: "Log", kind: .foodAdd),
-        .init(id: "nutrition", title: "Nutrition", icon: "fork.knife", group: "Log", kind: .today(.nutrition)),
         .init(id: "cycle", title: "Menstrual cycle", icon: NunaIcons.cycle, group: "Log", kind: .today(.cycle)),
         // Train
         .init(id: "start", title: "Start session", icon: "play", group: "Train", kind: .route(.activeWorkout)),
