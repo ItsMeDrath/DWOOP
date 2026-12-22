@@ -152,7 +152,7 @@ enum DashboardCard: String, CaseIterable, Identifiable {
     ]
 
     /// Canonical order used to list the disabled remainder in the editor.
-    static let canonicalOrder: [DashboardCard] = allCases
+    static let canonicalOrder: [DashboardCard] = allCases.filter { $0 != .hydration }
 }
 
 /// Display-only persistence for the "Your cards" dashboard selection. Holds an ORDERED list of the enabled
@@ -218,7 +218,7 @@ enum DashboardCardPrefs {
         var seen = Set<DashboardCard>()
         var result: [DashboardCard] = []
         for token in ids {
-            if let c = DashboardCard(rawValue: token), seen.insert(c).inserted {
+            if let c = DashboardCard(rawValue: token), c != .hydration, seen.insert(c).inserted {
                 result.append(c)
             }
         }
