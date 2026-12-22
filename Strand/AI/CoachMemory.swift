@@ -61,40 +61,44 @@ enum CoachMemoryExtractor {
     static func extract(from message: String) -> (title: String, detail: String, category: CoachMemoryCategory)? {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.count >= 6, text.count <= 280 else { return nil }
-        let lower = text.lowercased()
+        // The iPhone keyboard types a curly apostrophe; the cues are written with a straight one.
+        let lower = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
 
         // 1) Explicit "remember this" directive (highest signal) — strip the cue for a cleaner title.
-        let rememberCues = ["ingat kalau", "ingat bahwa", "ingatlah", "tolong ingat", "catat kalau",
-                            "catat bahwa", "simpan bahwa", "remember that", "please remember", "note that"]
-        for cue in rememberCues where lower.contains(cue) {
+        let rememberCues = ["remember that", "please remember", "note that"]
+        for cue in rememberCues where has(cue, in: lower) {
             let captured = after(cue, in: text) ?? text
             return (summaryTitle(captured), captured, .note)
         }
 
         // 2) Coaching preferences.
-        let prefCues = ["lebih suka", "lebih memilih", "aku suka", "saya suka", "prefer", "panggil aku",
-                        "panggil saya", "gunakan bahasa", "pakai bahasa", "tolong selalu", "selalu gunakan",
-                        "jangan pernah", "tolong jangan"]
-        if prefCues.contains(where: { lower.contains($0) }) {
+        let prefCues = ["prefer", "i like", "call me", "please always", "always use", "please don't",
+                        "don't ever", "never suggest", "never tell"]
+        if prefCues.contains(where: { has($0, in: lower) }) {
             return (summaryTitle(text), text, .preference)
         }
 
         // 3) Goals.
-        let goalCues = ["target", "aku mau", "saya mau", "aku ingin", "saya ingin", "pengen", "pengin",
-                        "goal", "mau capai", "ingin capai", "aim for", "minimum pace", "mau lari",
-                        "turun berat", "naik berat"]
-        if goalCues.contains(where: { lower.contains($0) }) {
+        let goalCues = ["goal", "target", "aim for", "aiming for", "i want to", "i'm trying to",
+                        "i am trying to", "lose weight", "gain weight"]
+        if goalCues.contains(where: { has($0, in: lower) }) {
             return (summaryTitle(text), text, .goal)
         }
 
-        // 4) Events (a date/time cue).
-        let eventCues = ["besok", "lusa", "minggu depan", "tanggal", "pukul", " jam ", "senin", "selasa",
-                         "rabu", "kamis", "jumat", "sabtu", "januari", "februari", "maret", "april", "mei",
-                         "juni", "juli", "agustus", "september", "oktober", "november", "desember"]
-        if eventCues.contains(where: { lower.contains($0) }) {
+        // 4) Events (a date/time cue). "may" and "march" are ordinary words too, so they need "in" or "on".
+        let eventCues = ["tomorrow", "tonight", "next week", "next month", "this weekend", "next weekend",
+                         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+                         "january", "february", "april", "june", "july", "august", "september",
+                         "october", "november", "december", "in march", "on march", "in may", "on may"]
+        if eventCues.contains(where: { has($0, in: lower) }) {
             return (summaryTitle(text), text, .event)
         }
         return nil
+    }
+
+    /// Whole words only, so "target" is not found inside "targeted" or "june" inside "juneau".
+    private static func has(_ cue: String, in text: String) -> Bool {
+        text.range(of: "\\b" + NSRegularExpression.escapedPattern(for: cue) + "\\b", options: .regularExpression) != nil
     }
 
     /// First ~8 words (≤ 60 chars) of `text`, trailing punctuation trimmed, first letter capitalised.
