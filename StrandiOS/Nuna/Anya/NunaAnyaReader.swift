@@ -30,7 +30,7 @@ struct NunaAnyaQuestion: Equatable, Identifiable {
 
 /// The modules Anya appears in (docs/nuna/mockups/AnyaMap.dc.html).
 enum NunaAnyaModule: String, Equatable {
-    case today, health, trends, sleep, workouts, nutrition, device, breathing
+    case today, health, trends, sleep, workouts, device, breathing
 
     init(context: String) {
         let c = context.lowercased()
@@ -39,7 +39,6 @@ enum NunaAnyaModule: String, Equatable {
         else if c.contains("trend") { self = .trends }
         else if c.contains("workout") || c.contains("effort") || c.contains("strain") || c.contains("training") { self = .workouts }
         else if c.contains("health") || c.contains("stress") || c.contains("warning") || c.contains("hrv") || c.contains("heart") || c.contains("oxygen") || c.contains("respir") || c.contains("weight") || c.contains("body") { self = .health }
-        else if c.contains("nutrition") || c.contains("water") || c.contains("calor") { self = .nutrition }
         else if c.contains("device") || c.contains("battery") || c.contains("strap") { self = .device }
         else { self = .today }
     }
@@ -47,7 +46,7 @@ enum NunaAnyaModule: String, Equatable {
     var title: LocalizedStringKey {
         switch self {
         case .today: return "Today"; case .health: return "Health"; case .trends: return "Trends"; case .sleep: return "Sleep"
-        case .workouts: return "Workouts"; case .nutrition: return "Nutrition"; case .device: return "Devices"; case .breathing: return "Breathing"
+        case .workouts: return "Workouts"; case .device: return "Devices"; case .breathing: return "Breathing"
         }
     }
 }
@@ -70,7 +69,6 @@ enum NunaAnyaReader {
         if context.lowercased() == "strain" { return await strain(repo: repo, profile: profile, scale: scale) }
         let module = NunaAnyaModule(context: context)
         switch module {
-        case .nutrition: return await nutrition(repo: repo, profile: profile)
         case .today, .device: return await today(module, repo: repo, profile: profile, scale: scale)
         case .sleep: return await sleep(repo: repo, profile: profile)
         case .health: return await health(repo: repo, profile: profile)
@@ -211,12 +209,10 @@ enum NunaAnyaReader {
     /// Each part is left out when there is nothing behind it.
     private static func body(repo: Repository, profile: ProfileStore, scale: EffortScale) async -> NunaAnyaRead? {
         func f(_ v: Double, _ d: Int = 1) -> String { String(format: "%.\(d)f", locale: AppLanguage.activeLocale, v) }
-        let weightS = NunaSeriesModel(), fatS = NunaSeriesModel(), leanS = NunaSeriesModel(), kcalS = NunaSeriesModel(), proteinS = NunaSeriesModel()
+        let weightS = NunaSeriesModel(), fatS = NunaSeriesModel(), leanS = NunaSeriesModel()
         await weightS.load(repo: repo, key: "weight", source: "apple-health", days: 60, also: nunaManualSource)
         await fatS.load(repo: repo, key: "body_fat", source: "apple-health", days: 60)
         await leanS.load(repo: repo, key: "lean_mass", source: "apple-health", days: 60)
-        await kcalS.load(repo: repo, key: "calories_in", source: "nutrition-csv", days: 30)
-        await proteinS.load(repo: repo, key: "protein_g", source: "nutrition-csv", days: 30)
         let training = NunaWorkoutsModel()
         await training.load(repo: repo)
 
@@ -262,11 +258,6 @@ enum NunaAnyaReader {
             detail.append(String(localized: "Training load ratio \(f(ratio, 2)), \(word)."))
             read.append("Training load"); vals["loadRatio"] = ratio
         }
-        if let kcal = kcalS.latest?.value {
-            var line = String(localized: "Nutrition: \(Int(kcal.rounded())) kcal in")
-            if let p = proteinS.latest?.value { line += String(localized: ", \(Int(p.rounded())) g protein") }
-            detail.append(line + "."); read.append("Nutrition"); vals["kcalIn"] = kcal
-        }
         guard !head.isEmpty else { return nil }
         let h = head.joined(separator: ", ")
         return remembering(NunaAnyaRead(headline: String(h.prefix(1)).uppercased() + String(h.dropFirst()),
@@ -277,62 +268,7 @@ enum NunaAnyaReader {
     private static var bodyQuestions: [NunaAnyaQuestion] {
         [NunaAnyaQuestion(title: String(localized: "Is my weight trend healthy?"), prompt: "Look at my weight, BMI and waist to height ratio and tell me neutrally what the trend says."),
          NunaAnyaQuestion(title: String(localized: "Review my training load"), prompt: "Review my training this week and my training load ratio. Am I doing too much or too little?"),
-         NunaAnyaQuestion(title: String(localized: "What does my nutrition show?"), prompt: "Look at my nutrition and my training and tell me one thing to adjust.")]
-    }
-
-    // MARK: Nutrition
-
-    /// Today's food read against the plan: calories and macros so far, the week, the weight trend and what the body spends. Every figure is stored data;
-    /// parts without data are left out, and with nothing eaten and no plan there is no read.
-    @MainActor private static func nutrition(repo: Repository, profile: ProfileStore) async -> NunaAnyaRead? {
-        func n(_ v: Double) -> String { String(format: "%.0f", locale: AppLanguage.activeLocale, v) }
-        let d = UserDefaults.standard
-        let today = Repository.localDayKey(Date())
-        let food = await NunaFoodStore.day(today, repo: repo)
-        let intake = await NunaFoodStore.intakeByDay(days: 14, repo: repo)
-        var eaten = intake[today] ?? 0
-        if !food.entries.isEmpty { eaten = food.kcal }
-        let plan = d.bool(forKey: NunaNutritionPrefs.hasPlan) ? d.double(forKey: NunaNutritionPrefs.targetKcal) : 0
-        var head: [String] = [], detail: [String] = [], read: [String] = [], vals: [String: Double] = [:]
-
-        if plan > 0 {
-            let weights = await NunaFoodStore.weights(days: 120, repo: repo)
-            let kg = NutritionMath.trend(weights).last?.kg ?? (profile.weightKg > 0 ? profile.weightKg : 70)
-            let m = NutritionMath.macroTargets(kcal: plan, weightKg: kg, proteinPerKg: d.object(forKey: NunaNutritionPrefs.proteinPerKg) as? Double ?? NunaNutritionPrefs.defaultProteinPerKg,
-                                               fatShare: d.object(forKey: NunaNutritionPrefs.fatShare) as? Double ?? NunaNutritionPrefs.defaultFatShare)
-            let left = plan - eaten
-            head.append(left >= 0 ? String(localized: "\(n(eaten)) of \(n(plan)) kcal eaten, \(n(left)) left") : String(localized: "\(n(eaten)) of \(n(plan)) kcal eaten, \(n(-left)) over"))
-            if !food.entries.isEmpty {
-                detail.append(String(localized: "Protein \(n(food.proteinG)) of \(n(m.proteinG)) g, carbs \(n(food.carbsG)) of \(n(m.carbsG)) g, fat \(n(food.fatG)) of \(n(m.fatG)) g."))
-                vals["protein"] = food.proteinG
-            }
-            read.append("Daily target"); vals["target"] = plan
-        } else if eaten > 0 {
-            head.append(String(localized: "\(n(eaten)) kcal eaten today"))
-            if !food.entries.isEmpty { detail.append(String(localized: "Protein \(n(food.proteinG)) g, carbs \(n(food.carbsG)) g, fat \(n(food.fatG)) g. Set a plan in Strategy to get a daily target.")) }
-        }
-        guard !head.isEmpty else { return nil }
-        vals["kcal"] = eaten; read.append("Food diary")
-
-        let others = intake.filter { $0.key != today && $0.value > 0 }
-        if others.count >= 3 {
-            let avg = others.values.reduce(0, +) / Double(others.count)
-            detail.append(String(localized: "On the \(others.count) earlier days logged in the last two weeks you averaged \(n(avg)) kcal."))
-        }
-        let weights = NutritionMath.trend(await NunaFoodStore.weights(days: 60, repo: repo))
-        if let last = weights.last, let first = weights.first(where: { (NutritionMath.dayIndex(last.day) ?? 0) - (NutritionMath.dayIndex($0.day) ?? 0) <= 28 }),
-           first.day != last.day {
-            let diff = last.kg - first.kg
-            detail.append(abs(diff) < 0.1 ? String(localized: "Trend weight \(String(format: "%.1f", locale: AppLanguage.activeLocale, last.kg)) kg, steady.")
-                          : String(localized: "Trend weight \(String(format: "%.1f", locale: AppLanguage.activeLocale, last.kg)) kg, \(diff < 0 ? String(localized: "down") : String(localized: "up")) \(String(format: "%.1f", locale: AppLanguage.activeLocale, abs(diff))) kg in four weeks."))
-            read.append("Weight")
-        }
-        if let burn = NunaFoodStore.maintenance(intake: await NunaFoodStore.intakeByDay(days: 30, repo: repo), weights: await NunaFoodStore.weights(days: 120, repo: repo), profile: profile) {
-            detail.append(burn.source == .foodAndWeight ? String(localized: "Your body spends about \(n(burn.kcal)) kcal a day, worked out from your food and weight.")
-                          : String(localized: "Your body spends roughly \(n(burn.kcal)) kcal a day, a rough figure from your profile for now."))
-        }
-        return remembering(NunaAnyaRead(headline: String(head[0].prefix(1)).uppercased() + String(head[0].dropFirst()), detail: detail.isEmpty ? nil : detail.joined(separator: " "),
-                                        read: read, module: .nutrition, questions: questions(.nutrition)), values: vals)
+]
     }
 
     // MARK: Trends
@@ -489,10 +425,6 @@ enum NunaAnyaReader {
             return [NunaAnyaQuestion(title: String(localized: "Today's recommendation"), prompt: "Recommend the best workout for today using my Recovery, Strain, Sleep and recent workouts."),
                     NunaAnyaQuestion(title: String(localized: "Plan this week"), prompt: "Plan my training for this week from my current load and recovery."),
                     NunaAnyaQuestion(title: String(localized: "Recover faster"), prompt: "What helps me recover faster after my recent sessions?")]
-        case .nutrition:
-            return [NunaAnyaQuestion(title: String(localized: "How is my day going?"), prompt: "Look at what I have eaten today against my target and macros and tell me what to do for the rest of the day."),
-                    NunaAnyaQuestion(title: String(localized: "Dinner suggestion"), prompt: "Suggest what to eat tonight given what I have eaten today, my target and today's activity."),
-                    NunaAnyaQuestion(title: String(localized: "How much protein do I need?"), prompt: "How much protein should I aim for, given my training and my weight?")]
         case .breathing:
             return [NunaAnyaQuestion(title: String(localized: "Which exercise fits me now?"), prompt: "Which breathing exercise fits me right now? Use my live heart rate, HRV, stress and Recovery, and what worked in my earlier breathing sessions."),
                     NunaAnyaQuestion(title: String(localized: "How did my last sessions go?"), prompt: "How did my recent breathing sessions go? Look at the HRV and heart rate change in each and tell me what is working."),
