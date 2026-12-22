@@ -64,7 +64,7 @@ struct NunaQuickMenu: View {
 }
 
 /// Carries out the shortcut that was picked. A page is pushed onto the Today stack, like any page opened from the menu; only Breathing (a
-/// full-screen exercise) and Add food (a form) come up over it. It stays in place, out of sight, so what a shortcut opens is not torn down
+/// full-screen exercise) comes up over it. It stays in place, out of sight, so what a shortcut opens is not torn down
 /// with the menu that offered it.
 struct NunaQuickRunner: View {
     @Binding var action: NunaQuickAction?
@@ -74,7 +74,6 @@ struct NunaQuickRunner: View {
     @Environment(\.nunaPushMe) private var pushMe
     @Environment(\.nunaPushWorkout) private var pushWorkout
     @State private var breathing = false
-    @State private var addingFood = false
 
     var body: some View {
         Color.clear.frame(width: 0, height: 0)
@@ -82,9 +81,6 @@ struct NunaQuickRunner: View {
                 guard let a else { return }
                 action = nil
                 run(a)
-            }
-            .sheet(isPresented: $addingFood) {
-                NunaFoodAddSheet(day: Repository.localDayKey(Date()), meal: NunaMeal.suggested()).nunaSheetChrome(detents: [.large])
             }
             .sheet(isPresented: $breathing) {
                 NavigationStack { NunaBreathView().toolbar(.hidden, for: .navigationBar) }
@@ -123,7 +119,6 @@ struct NunaQuickRunner: View {
         case .today(let r): pushToday(r)
         case .me(let r): pushMe(r)
         case .workout(let r): pushWorkout(r)
-        case .foodAdd: addingFood = true
         case .metric(let key):
             if let m = MetricCatalog.metric(key: key, source: "my-whoop") { pushToday(.metric(m)) }
         }
