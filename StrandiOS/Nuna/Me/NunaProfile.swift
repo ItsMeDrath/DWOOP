@@ -346,7 +346,9 @@ struct NunaProfileView: View {
                         .resizable()
                         .scaledToFill()
                         .frame(maxWidth: .infinity)
-                        .frame(height: 620)
+                        // Keep the profile photo wash visible across the full device screen,
+                        // continuing below the Member Since divider instead of ending mid-page.
+                        .frame(height: UIScreen.main.bounds.height + 80)
                         .clipped()
                         .blur(radius: 58)
                         .overlay {
@@ -359,7 +361,7 @@ struct NunaProfileView: View {
                 } else {
                     RadialGradient(colors: [Color(red: 0.62, green: 0.30, blue: 0.28).opacity(0.6), .clear],
                                    center: UnitPoint(x: 0.5, y: 0.1), startRadius: 0, endRadius: 330)
-                        .frame(height: 590)
+                        .frame(height: UIScreen.main.bounds.height + 80)
                 }
             }
             .ignoresSafeArea(edges: .top)
