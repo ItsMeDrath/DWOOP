@@ -105,9 +105,6 @@ extension NunaTodayView {
                 // The card reads as Sleep performance: the score of the night on show, with the night before under it.
                 made = (model.rest.map { String(format: "%.0f%%", locale: AppLanguage.activeLocale, $0) }, NunaRowTarget(kind: .nuna(.trend(.restPerformance))), "met:sleep-performance", NunaPalette.restText)
             case .calories:    made = (num(model.calories), desc("energy_kcal"), "met:calories", nil)
-            case .hydration:
-                guard hydrationEnabled else { return nil }
-                made = (nil, NunaRowTarget(kind: .nuna(.hydration)), "drop.fill", NunaPalette.effortText)
             case .weight:
                 // The latest reading (Apple Health or one added on the Weight page), else the weight in the profile.
                 made = (num(ex["weight"] ?? (profile.weightKg > 0 ? profile.weightKg : nil), 1), NunaRowTarget(kind: .nuna(.trend(.weight))), "met:weight", nil)
@@ -117,7 +114,7 @@ extension NunaTodayView {
                 made = (nil, NunaRowTarget(kind: .coach), NunaGlyph.anya, nil)
             }
             guard let target = made.1 else { return nil }
-            // Every figure with a value is compared with the one before it; a card with no value (hydration, Anya) has nothing to compare.
+            // Every figure with a value is compared with the one before it; Anya has no numeric comparison.
             func cmp(_ current: Double?, _ previous: Double?, _ decimals: Int = 0, good: Bool?, format: ((Double) -> String)? = nil) -> NunaTrend? {
                 NunaTrend.make(current: current, previous: previous, decimals: decimals, upIsGood: good, format: format)
             }
@@ -138,7 +135,7 @@ extension NunaTodayView {
             case .sleep:
                 trend = cmp(model.rest, earlier(history.performance, before: dayKeyNow), good: true, format: { String(format: "%.0f%%", locale: AppLanguage.activeLocale, $0) })
             case .weight: trend = cmp(ex["weight"] ?? (profile.weightKg > 0 ? profile.weightKg : nil), ex["weight"] == nil ? nil : model.previous["weight"], 1, good: nil)
-            case .stepsAverage30, .hydration, .coupled, .coach: trend = nil
+            case .stepsAverage30, .coupled, .coach: trend = nil
             }
             return NunaLinkRow(id: card.rawValue, title: card == .sleep ? String(localized: "Sleep performance") : card.title, subtitle: card.subtitle, value: made.0,
                                icon: card.nunaIcon, tint: made.3, target: target, trend: trend)
