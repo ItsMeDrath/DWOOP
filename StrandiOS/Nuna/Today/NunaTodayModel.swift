@@ -538,7 +538,7 @@ final class NunaTodayModel: ObservableObject {
         let bodyAgeTask = Task { await repo.exploreSeries(key: "body_age", source: "my-whoop", days: 60) }
         let vo2Task = Task { await repo.exploreSeries(key: "vo2max_est", source: "my-whoop", days: 60) }
         let skinTask = Task { await repo.exploreSeries(key: "skin_temp", source: "my-whoop", days: 60) }
-        let weightsTask = Task { await repo.exploreSeries(key: "weight", source: "apple-health", days: 90) }
+        let weightsTask = Task { await repo.exploreSeries(key: "weight", source: "apple-health", days: 30) }
         // These four bounded histories determine the Health monitor's personal ranges.
         // Load them with the other Home reads so the snapshot barrier includes the monitor.
         let monitorHrvTask = Task { await repo.exploreSeries(key: "hrv", source: "my-whoop", days: 30) }
