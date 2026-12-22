@@ -129,6 +129,8 @@ public enum NunaThemePrefs {
 
     public static let densityKey = "nuna.density"
     public static let skinKey = "nuna.skin"
+    public static let boldTextKey = "nuna.boldText"
+    public static var boldText: Bool { UserDefaults.standard.bool(forKey: boldTextKey) }
 
     /// Which palette the app wears. Default is the black-and-neon Nuna look (light, dark or automatic); WHP is a slate,
     /// blue-grey night look in the style of the WHOOP app and is dark only; Flow is a warm berry and cream look (Fraunces and Plus Jakarta Sans,
@@ -139,7 +141,7 @@ public enum NunaThemePrefs {
         public var displayName: String { switch self { case .standard: return "Default"; case .whp: return "WHP"; case .flow: return "Flow" } }
     }
 
-    public static var skin: Skin { Skin(rawValue: UserDefaults.standard.string(forKey: skinKey) ?? "") ?? .standard }
+    public static var skin: Skin { Skin(rawValue: UserDefaults.standard.string(forKey: skinKey) ?? "") ?? .whp }
 
     public enum Density: String, CaseIterable, Identifiable {
         case roomy, standard, compact
@@ -147,7 +149,7 @@ public enum NunaThemePrefs {
         public var factor: CGFloat { switch self { case .roomy: return 1.15; case .standard: return 1; case .compact: return 0.85 } }
     }
 
-    public static var density: Density { Density(rawValue: UserDefaults.standard.string(forKey: densityKey) ?? "") ?? .standard }
+    public static var density: Density { Density(rawValue: UserDefaults.standard.string(forKey: densityKey) ?? "") ?? .roomy }
     public static var accent: Accent.Type { Accent.self }
 }
 
@@ -235,6 +237,7 @@ enum NunaWHPFont {
 
     /// Proxima Nova Regular or Semibold at exactly `size`; the usual path (`font`) when the files are not in the app.
     static func words(size: CGFloat, semibold: Bool) -> Font {
+        if NunaThemePrefs.boldText { return strong(size: size) }
         if proximaOK { return .custom(semibold ? "ProximaNova-Semibold" : "ProximaNova-Regular", size: size) }
         return font(size: size / 0.93, weight: semibold ? .semibold : .regular, design: .default)
     }
@@ -263,7 +266,8 @@ enum NunaWHPFont {
             // and up); small labels and headlines are Semibold, set apart by their capitals and 10% spacing. Words are set 7% smaller than the
             // sizes the screens ask for, which were drawn for a wider face.
             let w: Font.Weight
-            if (weight == .heavy || weight == .black || weight == .bold) && size >= 20 { w = .heavy }
+            if NunaThemePrefs.boldText { w = .heavy }
+            else if (weight == .heavy || weight == .black || weight == .bold) && size >= 20 { w = .heavy }
             else if weight == .regular && size < 12 { w = .regular }
             else { w = .semibold }
             return .custom(proxima[w] ?? "ProximaNova-Semibold", size: (size * 0.93 * 2).rounded() / 2)
@@ -272,9 +276,9 @@ enum NunaWHPFont {
         var pt = size
         switch size {
         case 24...: w = .bold
-        case 16..<24: w = weight == .regular ? .regular : .semibold; pt = (size * 0.92).rounded()
-        case 13..<16: w = (weight == .heavy || weight == .black || weight == .bold) ? .semibold : .regular
-        default: w = weight == .regular ? .regular : .medium
+        case 16..<24: w = weight == .regular ? (NunaThemePrefs.boldText ? .bold : .regular) : .semibold; pt = (size * 0.92).rounded()
+        case 13..<16: w = NunaThemePrefs.boldText ? .bold : ((weight == .heavy || weight == .black || weight == .bold) ? .semibold : .regular)
+        default: w = NunaThemePrefs.boldText ? .semibold : (weight == .regular ? .regular : .medium)
         }
         // Montserrat runs wider than Proxima Nova, so its words are set about 8% smaller to keep the same line lengths.
         return montserratOK ? montserrat(size: (pt * 0.92 * 2).rounded() / 2, weight: w) : .system(size: pt, weight: w, design: .default)
