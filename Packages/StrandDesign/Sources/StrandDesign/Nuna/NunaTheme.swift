@@ -141,7 +141,7 @@ public enum NunaThemePrefs {
         public var displayName: String { switch self { case .standard: return "Default"; case .whp: return "WHP"; case .flow: return "Flow" } }
     }
 
-    public static var skin: Skin { Skin(rawValue: UserDefaults.standard.string(forKey: skinKey) ?? "") ?? .whp }
+    public static var skin: Skin { .whp }
 
     public enum Density: String, CaseIterable, Identifiable {
         case roomy, standard, compact
