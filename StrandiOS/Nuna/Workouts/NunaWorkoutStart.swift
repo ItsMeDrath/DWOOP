@@ -1784,6 +1784,7 @@ struct NunaLiveWorkoutView: View {
             target: band,
             midMark: false,
             marker: mark,
+            markerExtraWidth: 0,
             size: size * 1.05,
             lineWidth: stroke
         ) {
