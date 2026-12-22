@@ -110,6 +110,8 @@ struct NunaDetailScreen<Content: View>: View {
     private var pinnedBand: AnyView?
     /// False for a page that fills the screen and keeps its parts in place, one of which (a log) scrolls inside itself.
     private var scrollsPage = true
+    /// A colour wash from the top of the screen, between the backdrop and the page (the profile's glow).
+    private var wash: AnyView?
     let content: Content
     init(_ title: LocalizedStringKey, titleSymbol: String? = nil, subtitle: String? = nil, titleActivity: String? = nil, onAnya: (() -> Void)? = nil, trailing: AnyView? = nil, centersTitle: Bool = false, showsBack: Bool = true, onBack: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title; self.titleSymbol = titleSymbol; self.subtitle = subtitle; self.titleActivity = titleActivity; self.onAnya = onAnya; self.trailing = trailing; self.centersTitle = centersTitle; self.showsBack = showsBack; self.onBack = onBack; self.content = content()
@@ -125,7 +127,8 @@ struct NunaDetailScreen<Content: View>: View {
                     pinnedBand.padding(.horizontal, NunaSpacing.screenH).padding(.top, 14).padding(.bottom, 6)
                 }
             }
-            .background(NunaBackdrop(top: true))
+            // With a wash the bar stays clear, so the colour runs unbroken up to the top of the screen.
+            .background { if wash == nil { NunaBackdrop(top: true) } }
             if scrollsPage {
                 ScrollView {
                     VStack(spacing: NunaSpacing.section) {
@@ -146,6 +149,7 @@ struct NunaDetailScreen<Content: View>: View {
                 .frame(maxHeight: .infinity, alignment: .top)
             }
         }
+        .background(alignment: .top) { wash?.ignoresSafeArea(edges: .top).allowsHitTesting(false) }
         .background(NunaBackdrop())
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -156,6 +160,13 @@ extension NunaDetailScreen {
     func fillsScreen() -> NunaDetailScreen {
         var copy = self
         copy.scrollsPage = false
+        return copy
+    }
+
+    /// Draws `view` from the top of the screen, behind the header and the page.
+    func washed<Wash: View>(@ViewBuilder _ view: () -> Wash) -> NunaDetailScreen {
+        var copy = self
+        copy.wash = AnyView(view())
         return copy
     }
 

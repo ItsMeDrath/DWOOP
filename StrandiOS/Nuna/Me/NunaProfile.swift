@@ -270,12 +270,48 @@ struct NunaAchievementBadge: View {
 
 // MARK: - Profile
 
+/// The glow behind the top of the profile, in the colour of the member's own picture, fading out before the lower cards.
+private struct NunaProfileGlow: View {
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            LinearGradient(stops: [.init(color: color.opacity(0.55), location: 0), .init(color: color.opacity(0.28), location: 0.5),
+                                   .init(color: color.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [color.opacity(0.55), color.opacity(0)], center: UnitPoint(x: 0.5, y: 0.18), startRadius: 0, endRadius: 260)
+        }
+        .frame(maxWidth: .infinity).frame(height: 520)
+    }
+
+    /// The picture's average colour, lifted so that a dark or dull photo still shows. Without a picture, the initials circle's coral.
+    static func color(from data: Data?) -> Color {
+        let fallback = Color(red: 1, green: 0.45, blue: 0.35)
+        guard let data, let image = UIImage(data: data)?.cgImage else { return fallback }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let drawn = pixel.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return true
+        }
+        guard drawn else { return fallback }
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        UIColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+            .getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        // A nearly grey picture has no hue to speak of, so it keeps a grey glow.
+        let lifted = saturation < 0.08 ? saturation : min(max(saturation * 1.6, 0.45), 0.85)
+        return Color(hue: Double(hue), saturation: Double(lifted), brightness: Double(min(max(brightness, 0.6), 0.85)))
+    }
+}
+
 /// My Account: who the profile is, its level, what the days add up to. The numbers are worked out here from the stored days and saved workouts.
 struct NunaProfileView: View {
     @EnvironmentObject private var profile: ProfileStore
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var router: NavRouter
     @EnvironmentObject private var updateStore: UpdateStore
+    @State private var glowColor = Color.clear
     @State private var showInbox = false
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.whoop.rawValue
     @State private var workouts: [WorkoutRow] = []
@@ -337,35 +373,8 @@ struct NunaProfileView: View {
             highlights
             activitySummary
         }
-        .background(alignment: .top) {
-            // Use the member's own photo as the source of the soft, full-width colour wash,
-            // matching the reference profile header. The avatar itself remains crisp above it.
-            Group {
-                if let data = profile.avatarImageData, let image = UIImage(data: data) {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                        .frame(maxWidth: .infinity)
-                        // End the profile photo wash at the Member Since divider (the red line in the reference).
-                        .frame(height: 290)
-                        .clipped()
-                        .blur(radius: 58)
-                        .overlay {
-                            LinearGradient(
-                                colors: [Color.black.opacity(0.10), Color.black.opacity(0.48), NunaPalette.canvas.opacity(0.98)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        }
-                } else {
-                    RadialGradient(colors: [Color(red: 0.62, green: 0.30, blue: 0.28).opacity(0.6), .clear],
-                                   center: UnitPoint(x: 0.5, y: 0.1), startRadius: 0, endRadius: 330)
-                        .frame(height: 290)
-                }
-            }
-            .ignoresSafeArea(edges: .top)
-            .allowsHitTesting(false)
-        }
+        .washed { NunaProfileGlow(color: glowColor) }
+        .task(id: profile.avatarImageData) { glowColor = NunaProfileGlow.color(from: profile.avatarImageData) }
         .sheet(isPresented: $showInbox) { NunaUpdatesInbox(onClose: { showInbox = false }).nunaSheetChrome(detents: [.large]) }
         .task(id: repo.refreshSeq) {
             // The WHOOP Age card first: it used to wait for the workouts and a sleep load over the whole history.
