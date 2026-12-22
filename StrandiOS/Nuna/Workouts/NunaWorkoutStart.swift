@@ -369,7 +369,7 @@ struct NunaWorkoutStartView: View {
             Button { showPicker = true } label: {
                 ZStack {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(Color.black.opacity(0.65))
+                        .fill(Color.black.opacity(0.40))
                         .overlay {
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 .stroke(Color.gray.opacity(0.75), lineWidth: 1)
