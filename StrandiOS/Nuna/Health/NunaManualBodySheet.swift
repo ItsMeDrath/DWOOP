@@ -12,7 +12,6 @@ extension Notification.Name {
 /// so a typed pair never disagrees with the third. Readings are kept under the manual source, next to the ones Apple Health brings.
 struct NunaManualBodySheet: View {
     let initialWeightKg: Double?
-    let initialFat: Double?
 
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
@@ -103,9 +102,6 @@ struct NunaManualBodySheet: View {
         .preferredColorScheme(NunaTheme.colorScheme)
         .presentationDragIndicator(.visible)
         .onAppear(perform: fill)
-        .onChange(of: weightText) { _, _ in if focus == .weight { fromWeightOrFat() } }
-        .onChange(of: fatText) { _, _ in if focus == .fat { fromWeightOrFat() } }
-        .onChange(of: leanText) { _, _ in if focus == .lean { fromLean() } }
         .onChange(of: useLbs) { old, new in convert(from: old, to: new) }
     }
 
@@ -162,21 +158,10 @@ struct NunaManualBodySheet: View {
 
     // MARK: Behaviour
 
-    /// Starts from the latest readings, with lean mass worked out from them.
+    /// Prefill only the current weight. Body-fat and lean-mass fields stay empty so a weight-only
+    /// entry does not create new readings for metrics the user did not measure again.
     private func fill() {
         if let w = initialWeightKg { weightText = show(w) }
-        if let f = initialFat { fatText = fmt(f) }
-        if let w = initialWeightKg, let f = initialFat { leanText = show(w * (1 - f / 100)) }
-    }
-
-    private func fromWeightOrFat() {
-        guard let w = weightKg, let f = fat, weightOK, fatOK else { return }
-        leanText = show(w * (1 - f / 100))
-    }
-
-    private func fromLean() {
-        guard let w = weightKg, let l = leanKg, weightOK, l > 0, l <= w else { return }
-        fatText = fmt((1 - l / w) * 100)
     }
 
     /// The figures on show change with the unit; what they stand for does not.
@@ -222,7 +207,7 @@ struct NunaBodyRows: View {
             NavigationLink { NunaBodyRecordingsView() } label: { row("list.bullet", "See all recordings") }.buttonStyle(.plain)
         }
         .sheet(isPresented: $showAdd) {
-            NunaManualBodySheet(initialWeightKg: weightS.latest?.value, initialFat: fatS.latest?.value)
+            NunaManualBodySheet(initialWeightKg: weightS.latest?.value)
         }
         .task(id: repo.refreshSeq) { await load() }
         .onReceive(NotificationCenter.default.publisher(for: .nunaBodyMeasurementChanged)) { _ in Task { await load() } }
