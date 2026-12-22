@@ -24,7 +24,7 @@ struct NunaAppearanceView: View {
 
     var body: some View {
         NunaDetailScreen("Appearance") {
-                Text("WHP is the app's night appearance. Adjust spacing and text weight to suit your preference.")
+                Text("Adjust spacing and text weight to suit your preference.")
                     .font(.nuna(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 experienceCard
                 NunaCard(small: true, padding: EdgeInsets(top: 4, leading: 18, bottom: 4, trailing: 18)) {
@@ -33,7 +33,6 @@ struct NunaAppearanceView: View {
                     }
                 }
                 preview
-                skinSection
                 densityCard
                 barCard
                 sleepChartCard
@@ -90,41 +89,6 @@ struct NunaAppearanceView: View {
                 }
             }
         }
-    }
-
-    /// WHP is the app's single supported appearance style.
-    private var skinSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            nunaRuledHeader("Style")
-            HStack(spacing: 12) {
-                VStack(spacing: 10) {
-                    skinThumb().frame(height: 78)
-                    Text("WHP").font(.nuna(size: 13.5, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                }
-                .padding(10).frame(maxWidth: .infinity)
-                .background(NunaPalette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(NunaPalette.accent, lineWidth: 2))
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isSelected)
-            }
-            Text("WHP is a night look only, so light and automatic are off while it is on.")
-                .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary)
-                .fixedSize(horizontal: false, vertical: true).textCase(nil)
-        }
-    }
-
-    private func skinThumb() -> some View {
-        ZStack {
-            Color(hex: "#0F1519")
-            VStack(alignment: .leading, spacing: 6) {
-                RoundedRectangle(cornerRadius: 5).fill(Color(hex: "#1B242B")).frame(height: 26)
-                    .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color(hex: "#27333B"), lineWidth: 1))
-                HStack(spacing: 6) {
-                    RoundedRectangle(cornerRadius: 3).fill(Color(hex: "#7FB5E6")).frame(width: 28, height: 8)
-                    RoundedRectangle(cornerRadius: 3).fill(Color(hex: "#6F7C86")).frame(width: 18, height: 8)
-                }
-            }.padding(9)
-        }.clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private var themeSection: some View {
