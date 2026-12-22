@@ -598,7 +598,7 @@ final class IntelligenceEngine: ObservableObject {
             let days = BodyAgeHistory.rollingDays(endingOn: saturday).compactMap { dailies[$0] }
             guard days.count >= BodyAgeHistory.minDays else { continue }
             let data = await VitalityWeekReader.read(
-                repo: repo, days: days, age: profile.age, sex: profile.sex, waistCm: profile.waistCm, vo2Estimate: estimates[saturday])
+                repo: repo, days: StepRemovals.apply(to: days), age: profile.age, sex: profile.sex, waistCm: profile.waistCm, vo2Estimate: estimates[saturday])
             weeks.append((saturday, data))
         }
         let rows = BodyAgeHistory.points(weeks).flatMap {
@@ -2689,7 +2689,8 @@ final class IntelligenceEngine: ObservableObject {
         var bodyAgeByDay: [String: DailyMetric] = [:]
         for d in bodyAgeDaily { bodyAgeByDay[d.day] = d }
         for d in dailies where d.day >= bodyAgeFrom && d.day <= newestDay { bodyAgeByDay[d.day] = d }
-        let bodyAgeDays = Array(bodyAgeByDay.values.sorted { $0.day < $1.day }.suffix(30))
+        // Stored and freshly scored rows both carry the counted steps, so hand-removed ones come off here.
+        let bodyAgeDays = StepRemovals.apply(to: Array(bodyAgeByDay.values.sorted { $0.day < $1.day }.suffix(30)))
         let vWeek = await VitalityWeekReader.read(
             repo: repo, days: bodyAgeDays, age: profile.age, sex: profile.sex, waistCm: profile.waistCm,
             vo2Estimate: faPts.first(where: { $0.key == "vo2max_est" })?.value)

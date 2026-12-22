@@ -183,6 +183,9 @@ struct NunaPersonaView: View {
 /// Removes phantom steps from today's count: a tap takes off 10, holding takes off 50 a second. There is no way to add steps.
 struct NunaTodayStepsRow: View {
     @EnvironmentObject private var repo: Repository
+    @EnvironmentObject private var model: AppModel
+    /// Set by a removal, so Body Age is worked out again on the way out.
+    @State private var removed = false
     /// The day the shown figure belongs to, and the figure itself (already less what was removed).
     @State private var day: String?
     @State private var steps: Int?
@@ -211,7 +214,12 @@ struct NunaTodayStepsRow: View {
         }
         .padding(.vertical, 12)
         .task(id: repo.refreshSeq) { await load() }
-        .onDisappear { stopRepeating() }
+        .onDisappear {
+            stopRepeating()
+            guard removed else { return }
+            removed = false
+            Task { await model.intelligence.analyzeRecent(); await model.repo.refresh() }
+        }
     }
 
     /// The same source order as the Home tile: the strap's count, then Apple Health, then the estimate.
@@ -231,6 +239,7 @@ struct NunaTodayStepsRow: View {
         guard let day, let current = steps, current > 0 else { return }
         let amount = min(10, current)
         StepRemovals.add(amount, day: day)
+        removed = true
         steps = current - amount
         // At zero the button turns off and may never report its release.
         if current == amount { publish() }
