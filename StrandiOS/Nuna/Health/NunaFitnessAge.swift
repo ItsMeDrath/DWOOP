@@ -122,7 +122,7 @@ struct NunaFitnessAgeView: View {
                     }
                 }
                 .frame(width: 380, height: 380)
-                .position(x: UIScreen.main.bounds.width / 2, y: lerp(60 + 60 + 4 + 148.5, 139))
+                .position(x: UIScreen.main.bounds.width / 2, y: lerp(60 + 60 + 4 + 135.25, 139))
                 .allowsHitTesting(false)
                 .accessibilityHidden(collapse > 0.5)
             }
@@ -160,7 +160,7 @@ struct NunaFitnessAgeView: View {
     private var topBar: some View {
         ZStack {
             VStack(spacing: 3) {
-                Text("Healthspan").font(.nuna(size: 21, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
+                Text("Healthspan").font(.nuna(size: 31.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
                 if bodyAge != nil {
                     Text(verbatim: "Next update in \(daysUntilNextUpdate) days").font(.nuna(size: 10.5, weight: .semibold)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                     Text(verbatim: latestRange).font(.nuna(size: 11.5, weight: .semibold)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
