@@ -92,8 +92,11 @@ struct NunaBatteryGauge: View {
     let model: String
     let estimate: String?
 
-    /// Uses the WHOOP recovery red / yellow / green colours and the same 0–33 / 34–66 / 67–100 bands as the recovery score.
-    private var tint: Color { (pct ?? 100) <= 33 ? StrandPalette.recovery000 : ((pct ?? 100) <= 66 ? StrandPalette.recovery055 : StrandPalette.recovery100) }
+    /// Uses the WHOOP recovery colours: green at 50–100%, yellow at 21–49%, and red at 0–20%.
+    private var tint: Color {
+        let level = pct ?? 100
+        return level >= 50 ? StrandPalette.recovery100 : (level >= 21 ? StrandPalette.recovery055 : StrandPalette.recovery000)
+    }
     private let barHeight: CGFloat = 187.5
 
     var body: some View {
