@@ -21,7 +21,7 @@ public enum NunaScoreStyle {
     }
 
     /// The Strain ring: one flat blue at every level, matched to the WHOOP ring.
-    public static var effortRing: Color { Color(hex: "#558FD9") }
+    public static var effortRing: Color { Color(hex: "#0093E7") }
 
     /// Effort on the stored 0-100 axis: dark blue below 33, blue below 66, light blue above.
     public static func effortColor(_ stored: Double) -> Color {
