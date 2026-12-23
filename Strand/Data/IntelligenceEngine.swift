@@ -2684,21 +2684,24 @@ final class IntelligenceEngine: ObservableObject {
         // the existing break-even values stay in their original units. The same reader feeds the Health
         // screen and age page. Rebuild old history first so every stored point uses this same window.
         await rebuildBodyAgeHistoryIfNeeded(newestDay: newestDay)
-        let bodyAgeFrom = BodyAgeHistory.addDays(newestDay, -29) ?? newestDay
-        let bodyAgeDaily = await repo.dailyMetrics(fromDay: bodyAgeFrom, toDay: newestDay)
+        // The week's figure holds from Saturday to Saturday: its window ends on the Friday, the same one the WHOOP Age screens read.
+        let bodyAgeWeek = IntelligenceEngine.saturdayKey(onOrBefore: newestDay)
+        let friday = BodyAgeHistory.addDays(bodyAgeWeek, -1) ?? newestDay
+        let bodyAgeFrom = BodyAgeHistory.addDays(friday, -29) ?? friday
+        let bodyAgeDaily = await repo.dailyMetrics(fromDay: bodyAgeFrom, toDay: friday)
         var bodyAgeByDay: [String: DailyMetric] = [:]
         for d in bodyAgeDaily { bodyAgeByDay[d.day] = d }
-        for d in dailies where d.day >= bodyAgeFrom && d.day <= newestDay { bodyAgeByDay[d.day] = d }
+        for d in dailies where d.day >= bodyAgeFrom && d.day <= friday { bodyAgeByDay[d.day] = d }
         // Stored and freshly scored rows both carry the counted steps, so hand-removed ones come off here.
         let bodyAgeDays = StepRemovals.apply(to: Array(bodyAgeByDay.values.sorted { $0.day < $1.day }.suffix(30)))
         let vWeek = await VitalityWeekReader.read(
             repo: repo, days: bodyAgeDays, age: profile.age, sex: profile.sex, waistCm: profile.waistCm,
-            vo2Estimate: faPts.first(where: { $0.key == "vo2max_est" })?.value)
+            vo2Estimate: (await repo.exploreSeries(key: "vo2max_est", source: "my-whoop", days: 400)).last { $0.day < bodyAgeWeek }?.value
+                ?? faPts.first(where: { $0.key == "vo2max_est" })?.value)
         if let vRes = VitalityEngine.compute(VitalityEngine.weeklyInputs(vWeek)) {
-            let satKey = IntelligenceEngine.saturdayKey(onOrBefore: newestDay)
             _ = try? await store.upsertMetricSeries([
-                MetricPoint(day: satKey, key: "vitality", value: vRes.vitality),
-                MetricPoint(day: satKey, key: "body_age", value: vRes.bodyAge),
+                MetricPoint(day: bodyAgeWeek, key: "vitality", value: vRes.vitality),
+                MetricPoint(day: bodyAgeWeek, key: "body_age", value: vRes.bodyAge),
             ], deviceId: computedId)
         }
 
