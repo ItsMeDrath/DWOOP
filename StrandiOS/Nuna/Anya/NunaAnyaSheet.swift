@@ -1,5 +1,7 @@
 #if os(iOS)
 import SwiftUI
+import Speech
+import AVFoundation
 import StrandDesign
 import StrandAnalytics
 
@@ -85,6 +87,8 @@ struct NunaAnyaSheet: View {
     @State private var turns: [ChatMessage] = []
     @State private var draft = ""
     @State private var sending = false
+    @StateObject private var speechInput = NunaAnyaSpeechInput()
+    @State private var speechBaseDraft = ""
     @FocusState private var focused: Bool
     /// 1 helpful, -1 not helpful, 0 none: for the line on show (floating style).
     @State private var feedback = 0
@@ -121,6 +125,11 @@ struct NunaAnyaSheet: View {
         }
         .presentationDetents(floating ? [.large] : [.medium, .large]).presentationDragIndicator(.visible)
         .preferredColorScheme(floating ? .dark : NunaTheme.colorScheme)
+        .alert("Voice input", isPresented: $speechInput.showError) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(speechInput.errorMessage ?? "Voice input couldn't start.")
+        }
         .task(id: "\(context)|\(metric?.key ?? "")") {
             read = await NunaAnyaReader.read(context: context, metric: metric, repo: repo, profile: profile, scale: UnitPrefs.resolveEffortScale(effortScaleRaw))
             // The questions stay the screen's; the line and the signals are the card's.
@@ -540,6 +549,29 @@ extension NunaAnyaSheet {
                 TextField("", text: $draft, prompt: Text("Ask WHOOP anything").foregroundStyle(.white.opacity(0.45)), axis: .vertical)
                     .font(NunaAnyaType.input).lineLimit(1...3).focused($focused).tint(NunaAnyaWing.colors[0])
                     .disabled(!coach.isConfigured).onSubmit { submit() }
+                Button {
+                    if speechInput.isRecording {
+                        speechInput.stop()
+                    } else {
+                        focused = false
+                        speechBaseDraft = draft
+                        speechInput.start { transcript in
+                            let prefix = speechBaseDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                            draft = prefix.isEmpty ? transcript : prefix + " " + transcript
+                        }
+                    }
+                } label: {
+                    Image(systemName: speechInput.isRecording ? "stop.fill" : "mic.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(speechInput.isRecording ? NunaAnyaWing.colors[0] : .white.opacity(0.78))
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!coach.isConfigured || !speechInput.isSupported || sending)
+                .opacity((!coach.isConfigured || !speechInput.isSupported) ? 0.35 : 1)
+                .accessibilityLabel(Text(speechInput.isRecording ? "Stop voice input" : "Start voice input"))
+                .accessibilityHint(Text("Speech is transcribed on this iPhone into the message field. Review it before sending."))
                 let empty = draft.trimmingCharacters(in: .whitespaces).isEmpty
                 Button { submit() } label: {
                     Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(NunaAnyaWing.ink)
@@ -645,3 +677,109 @@ extension NunaAnyaSheet {
 
 private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
 #endif
+
+
+/// Offline speech-to-text for the floating WHOOP AI composer. Audio is never sent to a server:
+/// recognition is enabled only when the current iOS locale supports on-device processing.
+@MainActor
+private final class NunaAnyaSpeechInput: ObservableObject {
+    @Published private(set) var isRecording = false
+    @Published private(set) var isSupported = SFSpeechRecognizer(locale: Locale.current)?.supportsOnDeviceRecognition == true
+    @Published var showError = false
+    @Published var errorMessage: String?
+
+    private let engine = AVAudioEngine()
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var recognitionTask: SFSpeechRecognitionTask?
+    private var recognizer = SFSpeechRecognizer(locale: Locale.current)
+
+    func start(onTranscript: @escaping (String) -> Void) {
+        guard !isRecording else { return }
+        guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
+            fail("On-device speech recognition isn't available for the current language on this iPhone.")
+            return
+        }
+        Task {
+            let speechStatus = await requestSpeechPermission()
+            guard speechStatus == .authorized else {
+                fail("Allow Speech Recognition for WHOOP in Settings to use voice input.")
+                return
+            }
+            let micAllowed = await requestMicrophonePermission()
+            guard micAllowed else {
+                fail("Allow microphone access for WHOOP in Settings to use voice input.")
+                return
+            }
+            beginRecognition(onTranscript: onTranscript)
+        }
+    }
+
+    func stop() {
+        guard isRecording || engine.isRunning else { return }
+        if engine.isRunning {
+            engine.stop()
+            engine.inputNode.removeTap(onBus: 0)
+        }
+        request?.endAudio()
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        request = nil
+        isRecording = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func beginRecognition(onTranscript: @escaping (String) -> Void) {
+        guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
+            fail("On-device speech recognition isn't available right now.")
+            return
+        }
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
+            try session.setActive(true)
+
+            let audioRequest = SFSpeechAudioBufferRecognitionRequest()
+            audioRequest.shouldReportPartialResults = true
+            audioRequest.requiresOnDeviceRecognition = true
+            request = audioRequest
+
+            let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+                audioRequest.append(buffer)
+            }
+            engine.prepare()
+            try engine.start()
+            isRecording = true
+
+            recognitionTask = recognizer.recognitionTask(with: audioRequest) { [weak self] result, error in
+                let transcript = result?.bestTranscription.formattedString
+                let finished = result?.isFinal == true || error != nil
+                Task { @MainActor in
+                    if let transcript { onTranscript(transcript) }
+                    if finished { self?.stop() }
+                }
+            }
+        } catch {
+            stop()
+            fail("Voice input couldn't start: \(error.localizedDescription)")
+        }
+    }
+
+    private func requestSpeechPermission() async -> SFSpeechRecognizerAuthorizationStatus {
+        await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
+        }
+    }
+
+    private func requestMicrophonePermission() async -> Bool {
+        await withCheckedContinuation { continuation in
+            AVAudioSession.sharedInstance().requestRecordPermission { continuation.resume(returning: $0) }
+        }
+    }
+
+    private func fail(_ message: String) {
+        errorMessage = message
+        showError = true
+    }
+}
