@@ -529,8 +529,10 @@ struct NunaLiveCameraView: View {
                     Circle().strokeBorder(.white, lineWidth: 4).frame(width: 72, height: 72)
                     if camera.recordingSince != nil {
                         RoundedRectangle(cornerRadius: 6).fill(NunaPalette.alert).frame(width: 30, height: 30)
+                        WhoopMonogram().fill(.white).frame(width: 19, height: 14)
                     } else {
                         Circle().fill(videoMode ? NunaPalette.alert : .white).frame(width: 58, height: 58)
+                        WhoopMonogram().fill(videoMode ? .white : .black).frame(width: 25, height: 19)
                     }
                 }
             }
