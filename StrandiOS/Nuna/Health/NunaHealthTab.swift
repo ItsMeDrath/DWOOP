@@ -88,7 +88,7 @@ struct NunaFitnessAgeSummary: View {
                 empty
             }
             NavigationLink(value: NunaTodayRoute.fitnessAge) {
-                Text("Go to WHOOP Age").font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase)
+                Text("Go to Healthspan").font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase)
                     .foregroundStyle(NunaPalette.textPrimary).frame(maxWidth: .infinity).frame(height: 52)
                     .background(NunaPalette.glassStrong, in: RoundedRectangle(cornerRadius: NunaRadius.card, style: .continuous))
             }
