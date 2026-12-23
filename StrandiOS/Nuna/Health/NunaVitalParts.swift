@@ -294,9 +294,9 @@ struct NunaFitnessOrb<Center: View>: View {
                         center: c, startRadius: 0, endRadius: base * 1.08))
                     ctx.stroke(shapePath, with: .color(tint.opacity(0.95)), lineWidth: 1.8)
                     for sp in NunaOrbField.sparks {
-                        // Each bubble lives 2 to 3 seconds: it pops up, travels out to the edge while turning clockwise, fades, and is born
+                        // Each bubble lives 3 to 4 seconds: it pops up, travels out to the edge while turning clockwise, fades, and is born
                         // again at another angle.
-                        let life = 2 + min(max((sp.speed - 0.6) / 2.2, 0), 1)
+                        let life = 3 + min(max((sp.speed - 0.6) / 2.2, 0), 1)
                         let beat = time / life + sp.phase / (2 * .pi)
                         let cycle = beat.rounded(.down)
                         let progress = beat - cycle
