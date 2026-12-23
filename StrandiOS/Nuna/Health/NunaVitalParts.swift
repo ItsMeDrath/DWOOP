@@ -233,7 +233,7 @@ private enum NunaOrbField {
 }
 
 /// The fitness-age orb, as on the reference: an amorphous blob that slowly changes shape, a black heart with the colour gathering towards a thin bright rim, and a
-/// field of small sparks along the rim that drift and twinkle, the number in its middle. The colour says which way the comparison goes (amber older, blue about the
+/// field of small bubbles that pop up inside and travel out to the rim, turning clockwise, the number in its middle. The colour says which way the comparison goes (amber older, blue about the
 /// same, green younger). The shape and the sparks stand still when Reduce Motion is on. Pure decoration around one stored number.
 struct NunaFitnessOrb<Center: View>: View {
     let tint: Color
@@ -294,13 +294,25 @@ struct NunaFitnessOrb<Center: View>: View {
                         center: c, startRadius: 0, endRadius: base * 1.08))
                     ctx.stroke(shapePath, with: .color(tint.opacity(0.95)), lineWidth: 1.8)
                     for sp in NunaOrbField.sparks {
-                        let a = sp.angle + time * sp.drift
+                        // Each bubble lives 2 to 3 seconds: it pops up, travels out to the edge while turning clockwise, fades, and is born
+                        // again at another angle.
+                        let life = 2 + min(max((sp.speed - 0.6) / 2.2, 0), 1)
+                        let beat = time / life + sp.phase / (2 * .pi)
+                        let cycle = beat.rounded(.down)
+                        let progress = beat - cycle
+                        // Four in five start in the dark heart, the rest close to the edge. Every one only ever moves outwards.
+                        let pick = (sp.alpha - 0.5) * 2
+                        let start = pick < 0.8 ? 0.08 + 0.52 * (pick / 0.8) : 0.70 + 0.18 * ((pick - 0.8) / 0.2)
+                        // On a canvas (y downwards) a growing angle turns clockwise: about 20 degrees a second.
+                        let turn = (time * 0.35).truncatingRemainder(dividingBy: 2 * .pi)
+                        let a = sp.angle + (cycle * 2.39996).truncatingRemainder(dividingBy: 2 * .pi) + turn
                         let edge = base * (1 + Self.wobble(a, time, shape))
-                        let r = edge * (0.34 + 0.63 * sp.depth)
+                        let r = edge * (start + (0.97 - start) * progress)
                         let pt = CGPoint(x: c.x + CGFloat(cos(a) * r), y: c.y + CGFloat(sin(a) * r))
-                        let twinkle = still ? 0.85 : 0.5 + 0.5 * sin(time * sp.speed + sp.phase)
-                        let alpha = min(sp.alpha * twinkle * (0.45 + 0.55 * sp.depth), 1)
-                        let d = CGFloat(sp.size) * min(sz.width, 330) / 330
+                        // Quick to appear, slower to fade at the edge.
+                        let shown = min(progress / 0.15, 1) * min((1 - progress) / 0.25, 1)
+                        let alpha = min(sp.alpha * shown, 1)
+                        let d = CGFloat(sp.size * (0.4 + 0.6 * min(progress / 0.2, 1))) * min(sz.width, 330) / 330
                         if sp.size > 2.6 {
                             let h = d * 2.8
                             ctx.fill(Path(ellipseIn: CGRect(x: pt.x - h / 2, y: pt.y - h / 2, width: h, height: h)), with: .color(tint.opacity(alpha * 0.32)))
