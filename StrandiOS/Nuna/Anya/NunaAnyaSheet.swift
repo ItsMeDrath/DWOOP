@@ -103,6 +103,8 @@ private final class NunaAnyaVoiceInput: ObservableObject {
         finishAudioCapture()
     }
 
+    func clearError() { errorMessage = nil }
+
     private func finishAudioCapture() {
         if engine.isRunning { engine.stop() }
         engine.inputNode.removeTap(onBus: 0)
@@ -485,6 +487,15 @@ extension NunaAnyaSheet {
         }
         .background(LinearGradient(colors: [Self.sky, Self.ink, Self.ink], startPoint: .topLeading, endPoint: .bottom).ignoresSafeArea())
         .foregroundStyle(.white).textCase(nil)
+        .onDisappear { voiceInput.stop() }
+        .alert("Voice input", isPresented: Binding(
+            get: { voiceInput.errorMessage != nil },
+            set: { if !$0 { voiceInput.clearError() } }
+        )) {
+            Button("OK") { voiceInput.clearError() }
+        } message: {
+            Text(voiceInput.errorMessage ?? "")
+        }
     }
 
     private var floatingHeader: some View {
