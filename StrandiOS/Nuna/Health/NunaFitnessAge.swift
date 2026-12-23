@@ -47,6 +47,7 @@ struct NunaFitnessAgeView: View {
     @State private var opened: Set<String> = []
     @State private var showInfo = false
     @State private var showWaist = false
+    @Namespace private var orbNamespace
 
     private func date(_ day: String) -> Date? { Self.dayParser.date(from: day) }
 
@@ -72,6 +73,14 @@ struct NunaFitnessAgeView: View {
 
     /// How much of the page's own header has taken over from the big one: 0 at the top, 1 once the big figure has scrolled away.
     private var collapse: Double { min(max(Double((scrollY - 200) / 140), 0), 1) }
+
+    /// The next weekly Healthspan refresh is every Saturday; on Saturday the following refresh is seven days away.
+    private var daysUntilNextUpdate: Int {
+        let calendar = Calendar.current
+        let weekday = calendar.component(.weekday, from: Date()) // Sunday = 1, Saturday = 7
+        let days = (7 - weekday + 7) % 7
+        return days == 0 ? 7 : days
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -134,8 +143,9 @@ struct NunaFitnessAgeView: View {
     private var topBar: some View {
         ZStack {
             VStack(spacing: 3) {
-                Text("WHOOP Age").font(.nuna(size: 14, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
+                Text("Healthspan").font(.nuna(size: 14, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
                 if bodyAge != nil {
+                    Text(verbatim: "Next update in \(daysUntilNextUpdate) days").font(.nuna(size: 10.5, weight: .semibold)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                     Text(verbatim: latestRange).font(.nuna(size: 11.5, weight: .semibold)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                 }
             }
@@ -170,6 +180,8 @@ struct NunaFitnessAgeView: View {
                     NunaFitnessOrbCenter(value: bodyAge, gap: nil, numberSize: 30, captionSize: 10.5, showsGap: false)
                 }
             }
+                .matchedGeometryEffect(id: "healthspan-orb", in: orbNamespace, isSource: collapse >= 0.5)
+                .animation(.linear(duration: 0.12), value: collapse)
                 .frame(width: 130, height: 130)
             VStack(spacing: 3) {
                 Text(verbatim: pace.map { String(format: "%.1fx", locale: AppLanguage.activeLocale, $0.pace) } ?? "–").font(.nuna(size: 32, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
@@ -198,6 +210,8 @@ struct NunaFitnessAgeView: View {
                     }
                 }
             }
+            .matchedGeometryEffect(id: "healthspan-orb", in: orbNamespace, isSource: collapse < 0.5)
+            .animation(.linear(duration: 0.12), value: collapse)
             .padding(.top, 4)
     }
 
