@@ -2,6 +2,117 @@
 import SwiftUI
 import StrandDesign
 import StrandAnalytics
+import AVFoundation
+import Speech
+
+/// On-device speech input for the floating WHOOP AI composer. Audio is never sent to a
+/// recognition server: recognition is enabled only when the current locale supports it.
+@MainActor
+private final class NunaAnyaVoiceInput: ObservableObject {
+    @Published private(set) var isRecording = false
+    @Published private(set) var transcript = ""
+    @Published private(set) var errorMessage: String?
+
+    private let engine = AVAudioEngine()
+    private let recognizer = SFSpeechRecognizer(locale: Locale.current)
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var recognitionTask: SFSpeechRecognitionTask?
+    private var onTranscript: ((String) -> Void)?
+
+    func toggle(onTranscript: @escaping (String) -> Void) {
+        if isRecording {
+            stop()
+        } else {
+            self.onTranscript = onTranscript
+            Task { await start() }
+        }
+    }
+
+    private func start() async {
+        guard let recognizer, recognizer.isAvailable else {
+            errorMessage = String(localized: "Speech recognition is unavailable for this language right now.")
+            return
+        }
+        guard recognizer.supportsOnDeviceRecognition else {
+            errorMessage = String(localized: "On-device speech recognition is not supported for this language.")
+            return
+        }
+
+        let speechAllowed = await withCheckedContinuation { continuation in
+            SFSpeechRecognizer.requestAuthorization { status in
+                continuation.resume(returning: status == .authorized)
+            }
+        }
+        guard speechAllowed else {
+            errorMessage = String(localized: "Allow Speech Recognition in Settings to use voice input.")
+            return
+        }
+
+        let microphoneAllowed = await withCheckedContinuation { continuation in
+            AVAudioSession.sharedInstance().requestRecordPermission { allowed in
+                continuation.resume(returning: allowed)
+            }
+        }
+        guard microphoneAllowed else {
+            errorMessage = String(localized: "Allow microphone access in Settings to use voice input.")
+            return
+        }
+
+        do {
+            errorMessage = nil
+            transcript = ""
+            let audioSession = AVAudioSession.sharedInstance()
+            try audioSession.setCategory(.record, mode: .measurement, options: [.duckOthers])
+            try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
+
+            let speechRequest = SFSpeechAudioBufferRecognitionRequest()
+            speechRequest.shouldReportPartialResults = true
+            speechRequest.requiresOnDeviceRecognition = true
+            request = speechRequest
+
+            let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+                speechRequest.append(buffer)
+            }
+
+            recognitionTask = recognizer.recognitionTask(with: speechRequest) { [weak self] result, error in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    if let result {
+                        self.transcript = result.bestTranscription.formattedString
+                        self.onTranscript?(self.transcript)
+                    }
+                    if error != nil || result?.isFinal == true {
+                        self.finishAudioCapture()
+                    }
+                }
+            }
+
+            engine.prepare()
+            try engine.start()
+            isRecording = true
+        } catch {
+            finishAudioCapture()
+            errorMessage = String(localized: "Couldn't start voice input. Please try again.")
+        }
+    }
+
+    func stop() {
+        request?.endAudio()
+        finishAudioCapture()
+    }
+
+    private func finishAudioCapture() {
+        if engine.isRunning { engine.stop() }
+        engine.inputNode.removeTap(onBus: 0)
+        request = nil
+        recognitionTask?.finish()
+        recognitionTask = nil
+        isRecording = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+}
 
 /// The sheet every Anya card and header button opens (AnyaSheet*.dc). The top is always the local read: a line that cites
 /// its figures, computed on this iPhone. A provider adds a short explanation only after it is connected and data access is
@@ -85,6 +196,8 @@ struct NunaAnyaSheet: View {
     @State private var turns: [ChatMessage] = []
     @State private var draft = ""
     @State private var sending = false
+    @StateObject private var voiceInput = NunaAnyaVoiceInput()
+    @State private var voiceBaseDraft = ""
     @FocusState private var focused: Bool
     /// 1 helpful, -1 not helpful, 0 none: for the line on show (floating style).
     @State private var feedback = 0
@@ -541,6 +654,25 @@ extension NunaAnyaSheet {
                     .font(NunaAnyaType.input).lineLimit(1...3).focused($focused).tint(NunaAnyaWing.colors[0])
                     .disabled(!coach.isConfigured).onSubmit { submit() }
                 let empty = draft.trimmingCharacters(in: .whitespaces).isEmpty
+                Button {
+                    if !voiceInput.isRecording {
+                        focused = false
+                        voiceBaseDraft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                    voiceInput.toggle { spoken in
+                        let parts = [voiceBaseDraft, spoken].filter { !$0.isEmpty }
+                        draft = parts.joined(separator: voiceBaseDraft.isEmpty ? "" : " ")
+                    }
+                } label: {
+                    Image(systemName: voiceInput.isRecording ? "stop.circle.fill" : "mic.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(voiceInput.isRecording ? Color.red : .white.opacity(0.82))
+                        .frame(width: 34, height: 34)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!coach.isConfigured || sending)
+                .accessibilityLabel(Text(voiceInput.isRecording ? "Stop voice input" : "Start voice input"))
                 Button { submit() } label: {
                     Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(NunaAnyaWing.ink)
                         .frame(width: 34, height: 34).background(NunaAnyaWing.gradient, in: Circle())
@@ -550,8 +682,17 @@ extension NunaAnyaSheet {
             .padding(.leading, 20).padding(.trailing, 9).frame(minHeight: 52)
             .background(LinearGradient(colors: [Color.white.opacity(0.07), Color.white.opacity(0.03)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(NunaAnyaWing.gradient.opacity(0.8), lineWidth: 1))
+            .overlay(alignment: .topLeading) {
+                if voiceInput.isRecording {
+                    Text("Listening…").font(.nuna(size: 10, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.7)).offset(y: -17)
+                }
+            }
         }
         .padding(.horizontal, 20).padding(.bottom, 12)
+        .onChange(of: voiceInput.errorMessage) { _, message in
+            if let message { print("WHOOP voice input: \\(message)") }
+        }
     }
 }
 
