@@ -642,7 +642,7 @@ struct NunaProfileView: View {
 
     private func ring(_ value: String, fraction: Double, color: Color, label: LocalizedStringKey) -> some View {
         VStack(spacing: 10) {
-            NunaRingGauge(fraction: min(max(fraction, 0), 1), color: color, size: 72, lineWidth: 4.5) {
+            NunaRingGauge(fraction: min(max(fraction, 0), 1), color: color, size: 72, lineWidth: 5.4) {
                 Text(verbatim: value).font(.nunaBoldFigure(size: 21)).foregroundStyle(NunaPalette.textPrimary).minimumScaleFactor(0.6).lineLimit(1)
             }
             Text(label).font(.nuna(size: 14, weight: .regular)).foregroundStyle(NunaPalette.textPrimary).textCase(nil).multilineTextAlignment(.center)
