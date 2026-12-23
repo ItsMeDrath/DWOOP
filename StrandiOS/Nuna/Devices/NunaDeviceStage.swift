@@ -94,31 +94,31 @@ struct NunaBatteryGauge: View {
 
     /// Red at 10% or less, yellow up to 30%, green above. The WHOOP app showed yellow at 22% to 24% (the PHMN bar was green there): the exact limit is not
     /// published, so 30% is the nearest round figure that covers what was seen, and not an official one.
-    private var tint: Color { (pct ?? 100) <= 10 ? NunaPalette.alert : ((pct ?? 100) <= 30 ? NunaPalette.warning : NunaPalette.charge) }
-    private let barHeight: CGFloat = 250
+    private var tint: Color { (pct ?? 100) <= 33 ? StrandPalette.recovery000 : ((pct ?? 100) <= 66 ? StrandPalette.recovery055 : StrandPalette.recovery100) }
+    private let barHeight: CGFloat = 187.5
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .trailing, spacing: 4) {
                 if let pct {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(verbatim: "\(Int(pct.rounded()))").font(.nuna(size: 58, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
+                        Text(verbatim: "\(Int(pct.rounded()))").font(.nuna(size: 43.5, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                             .contentTransition(.numericText())
-                        Text("%").font(.nuna(size: 24, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                        Text("%").font(.nuna(size: 18, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
                     }
                 } else {
                     Text(verbatim: "–").font(.nuna(size: 58, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textMuted)
                 }
-                Text(verbatim: model).font(.nuna(size: 12.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
+                Text(verbatim: model).font(.nuna(size: 9.375, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                 if let estimate {
-                    Text(verbatim: estimate).font(.nuna(size: 12, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
+                    Text(verbatim: estimate).font(.nuna(size: 9, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
                 }
             }
             VStack(spacing: 4) {
                 if charging { NunaChargeFlow().transition(.opacity) }
                 ZStack(alignment: .bottom) {
-                    Capsule().fill(NunaPalette.ink.opacity(0.10)).frame(width: 6, height: barHeight)
-                    Capsule().fill(tint).frame(width: 6, height: max(6, barHeight * CGFloat((pct ?? 0) / 100)))
+                    Capsule().fill(NunaPalette.ink.opacity(0.10)).frame(width: 4.5, height: barHeight)
+                    Capsule().fill(tint).frame(width: 4.5, height: max(4.5, barHeight * CGFloat((pct ?? 0) / 100)))
                         .animation(.easeOut(duration: 0.6), value: pct)
                 }
             }
