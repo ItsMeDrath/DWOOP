@@ -568,7 +568,7 @@ extension NunaAnyaSheet {
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
-                .disabled(!coach.isConfigured || !speechInput.isSupported || sending)
+                .disabled(!coach.isConfigured || !speechInput.isSupported || speechInput.isStarting || sending)
                 .opacity((!coach.isConfigured || !speechInput.isSupported) ? 0.35 : 1)
                 .accessibilityLabel(Text(speechInput.isRecording ? "Stop voice input" : "Start voice input"))
                 .accessibilityHint(Text("Speech is transcribed on this iPhone into the message field. Review it before sending."))
@@ -684,6 +684,7 @@ private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
 @MainActor
 private final class NunaAnyaSpeechInput: ObservableObject {
     @Published private(set) var isRecording = false
+    @Published private(set) var isStarting = false
     @Published private(set) var isSupported = SFSpeechRecognizer(locale: Locale.current)?.supportsOnDeviceRecognition == true
     @Published var showError = false
     @Published var errorMessage: String?
@@ -694,12 +695,14 @@ private final class NunaAnyaSpeechInput: ObservableObject {
     private var recognizer = SFSpeechRecognizer(locale: Locale.current)
 
     func start(onTranscript: @escaping (String) -> Void) {
-        guard !isRecording else { return }
+        guard !isRecording, !isStarting else { return }
         guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
             fail("On-device speech recognition isn't available for the current language on this iPhone.")
             return
         }
+        isStarting = true
         Task {
+            defer { isStarting = false }
             let speechStatus = await requestSpeechPermission()
             guard speechStatus == .authorized else {
                 fail("Allow Speech Recognition for WHOOP in Settings to use voice input.")
@@ -721,7 +724,7 @@ private final class NunaAnyaSpeechInput: ObservableObject {
             engine.inputNode.removeTap(onBus: 0)
         }
         request?.endAudio()
-        recognitionTask?.cancel()
+        recognitionTask?.finish()
         recognitionTask = nil
         request = nil
         isRecording = false
