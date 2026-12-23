@@ -545,10 +545,7 @@ extension NunaAnyaSheet {
                     .frame(width: 52, height: 52).background(Color.white.opacity(0.10), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
             .buttonStyle(.plain).accessibilityLabel(Text("More"))
-            HStack(spacing: 8) {
-                TextField("", text: $draft, prompt: Text("Ask WHOOP anything").foregroundStyle(.white.opacity(0.45)), axis: .vertical)
-                    .font(NunaAnyaType.input).lineLimit(1...3).focused($focused).tint(NunaAnyaWing.colors[0])
-                    .disabled(!coach.isConfigured).onSubmit { submit() }
+            HStack(spacing: 10) {
                 Button {
                     if speechInput.isRecording {
                         speechInput.stop()
@@ -572,6 +569,9 @@ extension NunaAnyaSheet {
                 .opacity((!coach.isConfigured || !speechInput.isSupported) ? 0.35 : 1)
                 .accessibilityLabel(Text(speechInput.isRecording ? "Stop voice input" : "Start voice input"))
                 .accessibilityHint(Text("Speech is transcribed on this iPhone into the message field. Review it before sending."))
+                TextField("", text: $draft, prompt: Text("Ask WHOOP anything").foregroundStyle(.white.opacity(0.45)), axis: .vertical)
+                    .font(NunaAnyaType.input).lineLimit(1...3).focused($focused).tint(NunaAnyaWing.colors[0])
+                    .disabled(!coach.isConfigured).onSubmit { submit() }
                 let empty = draft.trimmingCharacters(in: .whitespaces).isEmpty
                 Button { submit() } label: {
                     Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(NunaAnyaWing.ink)
@@ -579,7 +579,7 @@ extension NunaAnyaSheet {
                 }
                 .buttonStyle(.plain).disabled(empty || sending || !coach.isConfigured).opacity(empty ? 0 : 1)
             }
-            .padding(.leading, 20).padding(.trailing, 9).frame(minHeight: 52)
+            .padding(.leading, 10).padding(.trailing, 9).frame(minHeight: 52)
             .background(LinearGradient(colors: [Color.white.opacity(0.07), Color.white.opacity(0.03)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(NunaAnyaWing.gradient.opacity(0.8), lineWidth: 1))
         }
