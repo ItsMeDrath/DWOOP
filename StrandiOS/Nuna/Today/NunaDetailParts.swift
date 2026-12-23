@@ -96,6 +96,18 @@ struct NunaDetailHeader: View {
 }
 
 /// Header + scroll + background for the Today detail screens.
+/// How far a washed page has scrolled, in points. Only the wash observes it, so scrolling does not redraw the page.
+private final class NunaWashScroll: ObservableObject {
+    @Published var y: CGFloat = 0
+}
+
+/// Carries the wash up with the page, so the colour belongs to the top of the page and leaves the screen with it.
+private struct NunaScrollingWash: View {
+    @ObservedObject var scroll: NunaWashScroll
+    let wash: AnyView
+    var body: some View { wash.offset(y: -scroll.y) }
+}
+
 struct NunaDetailScreen<Content: View>: View {
     let title: LocalizedStringKey
     var titleSymbol: String?
@@ -110,8 +122,9 @@ struct NunaDetailScreen<Content: View>: View {
     private var pinnedBand: AnyView?
     /// False for a page that fills the screen and keeps its parts in place, one of which (a log) scrolls inside itself.
     private var scrollsPage = true
-    /// A colour wash from the top of the screen, between the backdrop and the page (the profile's glow).
+    /// A colour wash from the top of the page, between the backdrop and the page (the profile's glow). It scrolls with the page.
     private var wash: AnyView?
+    @State private var washScroll = NunaWashScroll()
     let content: Content
     init(_ title: LocalizedStringKey, titleSymbol: String? = nil, subtitle: String? = nil, titleActivity: String? = nil, onAnya: (() -> Void)? = nil, trailing: AnyView? = nil, centersTitle: Bool = false, showsBack: Bool = true, onBack: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title; self.titleSymbol = titleSymbol; self.subtitle = subtitle; self.titleActivity = titleActivity; self.onAnya = onAnya; self.trailing = trailing; self.centersTitle = centersTitle; self.showsBack = showsBack; self.onBack = onBack; self.content = content()
@@ -137,6 +150,13 @@ struct NunaDetailScreen<Content: View>: View {
                     .padding(.horizontal, NunaSpacing.screenH)
                     .padding(.top, 8)
                     .padding(.bottom, 120)
+                    .background {
+                        if wash != nil {
+                            NunaScrollOffsetReader { [washScroll] y in
+                                if washScroll.y != y { washScroll.y = y }
+                            }
+                        }
+                    }
                 }
                 .scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
             } else {
@@ -149,7 +169,9 @@ struct NunaDetailScreen<Content: View>: View {
                 .frame(maxHeight: .infinity, alignment: .top)
             }
         }
-        .background(alignment: .top) { wash?.ignoresSafeArea(edges: .top).allowsHitTesting(false) }
+        .background(alignment: .top) {
+            if let wash { NunaScrollingWash(scroll: washScroll, wash: wash).ignoresSafeArea(edges: .top).allowsHitTesting(false) }
+        }
         .background(NunaBackdrop())
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -163,7 +185,7 @@ extension NunaDetailScreen {
         return copy
     }
 
-    /// Draws `view` from the top of the screen, behind the header and the page.
+    /// Draws `view` from the top of the screen, behind the header and the page, and scrolls it away with the page.
     func washed<Wash: View>(@ViewBuilder _ view: () -> Wash) -> NunaDetailScreen {
         var copy = self
         copy.wash = AnyView(view())
