@@ -88,7 +88,6 @@ struct NunaAnyaSheet: View {
     @State private var draft = ""
     @State private var sending = false
     @StateObject private var speechInput = NunaAnyaSpeechInput()
-    @State private var speechBaseDraft = ""
     @FocusState private var focused: Bool
     /// 1 helpful, -1 not helpful, 0 none: for the line on show (floating style).
     @State private var feedback = 0
@@ -294,7 +293,7 @@ struct NunaAnyaSheet: View {
             ForEach(turns) { t in
                 if t.role == .user {
                     HStack { Spacer(minLength: 40)
-                        Text(verbatim: t.text).font(NunaAnyaType.asked).foregroundStyle(NunaPalette.onAccent).padding(.horizontal, 14).padding(.vertical, 9).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous)) }
+                        Text(verbatim: t.text).font(NunaAnyaType.asked).foregroundStyle(NunaPalette.textPrimary).padding(.horizontal, 14).padding(.vertical, 9).background(NunaAnyaBubble.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous)) }
                 } else {
                     NunaAnyaReply(text: t.text, font: NunaAnyaType.reply, lineSpacing: NunaAnyaType.replySpacing, question: question(before: t)).textCase(nil).frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -308,21 +307,27 @@ struct NunaAnyaSheet: View {
             TextField("", text: $draft, prompt: Text(coach.isConfigured ? "Ask a follow-up" : "Connect WHOOP to ask").foregroundStyle(NunaPalette.textMuted), axis: .vertical)
                 .font(NunaAnyaType.input).foregroundStyle(NunaPalette.textPrimary).lineLimit(1...3).focused($focused)
                 .padding(.leading, 16).padding(.vertical, 12).disabled(!coach.isConfigured).onSubmit { submit() }
-            Button { submit() } label: {
-                Image(systemName: "arrow.up").font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.onAccent).frame(width: 38, height: 38).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.iconButton, style: .continuous))
-            }.buttonStyle(.plain).disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty || sending || !coach.isConfigured)
-                .opacity(draft.trimmingCharacters(in: .whitespaces).isEmpty ? 0.4 : 1).padding(.trailing, 5)
+            composerButton.padding(.trailing, 5)
         }
         .frame(minHeight: 48).background(NunaPalette.field, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous)).overlay(RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous).strokeBorder(NunaPalette.hairline, lineWidth: 1))
     }
 
-    // MARK: Actions
+    private var composerButton: some View {
+        NunaAnyaComposerButton(isRecording: speechInput.isRecording, hasText: !draft.trimmingCharacters(in: .whitespaces).isEmpty,
+                               canRecord: coach.isConfigured && speechInput.isSupported && !speechInput.isStarting && !sending,
+                               canSend: coach.isConfigured && !sending) {
+            focused = false
+            let base = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            speechInput.start { draft = base.isEmpty ? $0 : base + " " + $0 }
+        } stop: { speechInput.stop() } send: { submit() }
+    }
 
     // MARK: Actions
 
     private func submit() {
         let q = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
+        speechInput.discard()
         draft = ""; focused = false
         Task { await ask(q, shown: q) }
     }
@@ -461,8 +466,8 @@ extension NunaAnyaSheet {
         ForEach(turns) { t in
             if t.role == .user {
                 HStack { Spacer(minLength: 56)
-                    Text(verbatim: t.text).font(NunaAnyaType.asked).foregroundStyle(NunaAnyaWing.ink)
-                        .padding(.horizontal, 16).padding(.vertical, 10).background(NunaAnyaWing.gradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    Text(verbatim: t.text).font(NunaAnyaType.asked).foregroundStyle(.white)
+                        .padding(.horizontal, 16).padding(.vertical, 10).background(NunaAnyaBubble.fill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
             } else {
                 VStack(alignment: .leading, spacing: 14) {
@@ -546,40 +551,12 @@ extension NunaAnyaSheet {
             }
             .buttonStyle(.plain).accessibilityLabel(Text("More"))
             HStack(spacing: 10) {
-                Button {
-                    if speechInput.isRecording {
-                        speechInput.stop()
-                    } else {
-                        focused = false
-                        speechBaseDraft = draft
-                        speechInput.start { transcript in
-                            let prefix = speechBaseDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                            draft = prefix.isEmpty ? transcript : prefix + " " + transcript
-                        }
-                    }
-                } label: {
-                    Image(systemName: speechInput.isRecording ? "stop.fill" : "mic.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(speechInput.isRecording ? NunaAnyaWing.colors[0] : .white.opacity(0.78))
-                        .frame(width: 34, height: 34)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!coach.isConfigured || !speechInput.isSupported || speechInput.isStarting || sending)
-                .opacity((!coach.isConfigured || !speechInput.isSupported) ? 0.35 : 1)
-                .accessibilityLabel(Text(speechInput.isRecording ? "Stop voice input" : "Start voice input"))
-                .accessibilityHint(Text("Speech is transcribed on this iPhone into the message field. Review it before sending."))
                 TextField("", text: $draft, prompt: Text("Ask WHOOP anything").foregroundStyle(.white.opacity(0.45)), axis: .vertical)
                     .font(NunaAnyaType.input).lineLimit(1...3).focused($focused).tint(NunaAnyaWing.colors[0])
                     .disabled(!coach.isConfigured).onSubmit { submit() }
-                let empty = draft.trimmingCharacters(in: .whitespaces).isEmpty
-                Button { submit() } label: {
-                    Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(NunaAnyaWing.ink)
-                        .frame(width: 34, height: 34).background(NunaAnyaWing.gradient, in: Circle())
-                }
-                .buttonStyle(.plain).disabled(empty || sending || !coach.isConfigured).opacity(empty ? 0 : 1)
+                composerButton
             }
-            .padding(.leading, 10).padding(.trailing, 9).frame(minHeight: 52)
+            .padding(.leading, 16).padding(.trailing, 9).frame(minHeight: 52)
             .background(LinearGradient(colors: [Color.white.opacity(0.07), Color.white.opacity(0.03)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(NunaAnyaWing.gradient.opacity(0.8), lineWidth: 1))
         }
@@ -679,10 +656,42 @@ private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
 #endif
 
 
-/// Offline speech-to-text for the floating WHOOP AI composer. Audio is never sent to a server:
+/// The gray behind a message the person sent.
+enum NunaAnyaBubble {
+    static let fill = Color.gray.opacity(0.28)
+}
+
+/// The one button at the end of a WHOOP AI composer: a microphone while the box is empty, a square while listening, then send.
+struct NunaAnyaComposerButton: View {
+    let isRecording: Bool
+    let hasText: Bool
+    let canRecord: Bool
+    let canSend: Bool
+    let start: () -> Void
+    let stop: () -> Void
+    let send: () -> Void
+
+    var body: some View {
+        let filled = isRecording || hasText
+        Button { if isRecording { stop() } else if hasText { send() } else { start() } } label: {
+            Image(systemName: isRecording ? "stop.fill" : (hasText ? "arrow.up" : "mic.fill"))
+                .font(.system(size: isRecording ? 13 : 16, weight: .bold))
+                .foregroundStyle(filled ? NunaAnyaWing.ink : NunaPalette.textPrimary)
+                .frame(width: 36, height: 36)
+                .background { if filled { Circle().fill(NunaAnyaWing.gradient) } }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isRecording && !(hasText ? canSend : canRecord))
+        .opacity(isRecording || (hasText ? canSend : canRecord) ? 1 : 0.35)
+        .accessibilityLabel(Text(isRecording ? "Stop voice input" : (hasText ? "Send" : "Start voice input")))
+    }
+}
+
+/// Offline speech-to-text for the WHOOP AI composers. Audio is never sent to a server:
 /// recognition is enabled only when the current iOS locale supports on-device processing.
 @MainActor
-private final class NunaAnyaSpeechInput: ObservableObject {
+final class NunaAnyaSpeechInput: ObservableObject {
     @Published private(set) var isRecording = false
     @Published private(set) var isStarting = false
     @Published private(set) var isSupported = SFSpeechRecognizer(locale: Locale.current)?.supportsOnDeviceRecognition == true
@@ -693,6 +702,8 @@ private final class NunaAnyaSpeechInput: ObservableObject {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
     private var recognizer = SFSpeechRecognizer(locale: Locale.current)
+    /// Which recording a late transcript belongs to, so words from an old one never land in the box again.
+    private var session = 0
 
     func start(onTranscript: @escaping (String) -> Void) {
         guard !isRecording, !isStarting else { return }
@@ -731,15 +742,21 @@ private final class NunaAnyaSpeechInput: ObservableObject {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+    /// Stops and drops whatever is still being transcribed, for a message that has been sent.
+    func discard() {
+        stop()
+        session += 1
+    }
+
     private func beginRecognition(onTranscript: @escaping (String) -> Void) {
         guard let recognizer, recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
             fail("On-device speech recognition isn't available right now.")
             return
         }
         do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.record, mode: .measurement, options: [.duckOthers])
-            try session.setActive(true)
+            let audio = AVAudioSession.sharedInstance()
+            try audio.setCategory(.record, mode: .measurement, options: [.duckOthers])
+            try audio.setActive(true)
 
             let audioRequest = SFSpeechAudioBufferRecognitionRequest()
             audioRequest.shouldReportPartialResults = true
@@ -755,12 +772,15 @@ private final class NunaAnyaSpeechInput: ObservableObject {
             try engine.start()
             isRecording = true
 
+            self.session += 1
+            let current = self.session
             recognitionTask = recognizer.recognitionTask(with: audioRequest) { [weak self] result, error in
                 let transcript = result?.bestTranscription.formattedString
                 let finished = result?.isFinal == true || error != nil
                 Task { @MainActor in
+                    guard let self, self.session == current else { return }
                     if let transcript { onTranscript(transcript) }
-                    if finished { self?.stop() }
+                    if finished { self.stop() }
                 }
             }
         } catch {

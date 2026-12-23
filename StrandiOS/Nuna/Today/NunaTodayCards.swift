@@ -256,12 +256,12 @@ extension EnvironmentValues {
     }
 }
 
-/// Anya's colours, taken from her wings: light teal, teal and deep teal.
+/// The WHOOP AI gradient, sampled from the coach logo: violet through blue to sky.
 enum NunaAnyaWing {
-    static let colors = [Color(red: 0.44, green: 0.90, blue: 0.83), Color(red: 0.15, green: 0.65, blue: 0.62), Color(red: 0.11, green: 0.56, blue: 0.53)]
+    static let colors = [Color(hex: "#7E75FC"), Color(hex: "#6C99FD"), Color(hex: "#56C1FD")]
     static var gradient: LinearGradient { LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing) }
-    /// Dark ink for text on the gradient.
-    static let ink = Color(red: 0.02, green: 0.13, blue: 0.12)
+    /// Text and glyphs on the gradient.
+    static let ink = Color.white
 }
 
 extension View {
@@ -270,7 +270,7 @@ extension View {
         self.padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(LinearGradient(colors: [Color(red: 0.44, green: 0.90, blue: 0.83), Color(red: 0.15, green: 0.65, blue: 0.62), Color(red: 0.11, green: 0.56, blue: 0.53)],
+                .strokeBorder(LinearGradient(colors: NunaAnyaWing.colors,
                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5))
     }
 }
@@ -376,7 +376,7 @@ struct NunaAnyaCard: View {
     }
 
     /// The wing colours, light to deep, for the outline and the link.
-    private static let wing = [Color(red: 0.44, green: 0.90, blue: 0.83), Color(red: 0.15, green: 0.65, blue: 0.62), Color(red: 0.11, green: 0.56, blue: 0.53)]
+    private static let wing = NunaAnyaWing.colors
 
     /// A note in its own outline: the words, then "Learn more with WHOOP" with an arrow. No icon and no fill; the outline fades from the light
     /// wing teal to the deep one.

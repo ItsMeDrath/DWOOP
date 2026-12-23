@@ -164,7 +164,7 @@ struct NunaAnyaInstructionsView: View {
             if t.isEmpty { UserDefaults.standard.removeObject(forKey: AICoachEngine.extraInstructionsKey) } else { UserDefaults.standard.set(t, forKey: AICoachEngine.extraInstructionsKey) }
             dismiss()
         } label: {
-            Text("Save").font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.onAccent).padding(.horizontal, 20).frame(height: 44).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
+            Text("Save").font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaAnyaWing.ink).padding(.horizontal, 20).frame(height: 44).background(NunaAnyaWing.gradient, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
         }.buttonStyle(.plain)
     }
 

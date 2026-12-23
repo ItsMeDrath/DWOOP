@@ -124,8 +124,8 @@ struct NunaAnyaProgramCard: View {
                 } else {
                     Button { Task { await save() } } label: {
                         Text(spec.days.count > 1 ? String(localized: "Save \(spec.days.count) programs") : String(localized: "Save as program"))
-                            .font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.onAccent).frame(maxWidth: .infinity).frame(height: 46)
-                            .background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
+                            .font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaAnyaWing.ink).frame(maxWidth: .infinity).frame(height: 46)
+                            .background(NunaAnyaWing.gradient, in: RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
                     }.buttonStyle(.plain).disabled(saving).opacity(saving ? 0.5 : 1)
                 }
             }
@@ -200,8 +200,8 @@ struct NunaAnyaWorkoutCard: View {
                     router.plannedSession = .init(title: spec.title, minutes: spec.minutes, zone: spec.zone ?? 2, sport: spec.sport)
                     router.requestedDestination = .activeWorkout
                 } label: {
-                    Text("Start").font(.nuna(size: 14.5, weight: .bold)).foregroundStyle(NunaPalette.onAccent).padding(.horizontal, 18).frame(height: 42)
-                        .background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
+                    Text("Start").font(.nuna(size: 14.5, weight: .bold)).foregroundStyle(NunaAnyaWing.ink).padding(.horizontal, 18).frame(height: 42)
+                        .background(NunaAnyaWing.gradient, in: RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
                 }.buttonStyle(.plain)
             }
         }
@@ -267,8 +267,8 @@ struct NunaAnyaLabCard: View {
                     }
                 } else {
                     Button { Task { await save() } } label: {
-                        Text(String(localized: "Save \(chosen.count) to Lab Book")).font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.onAccent).frame(maxWidth: .infinity).frame(height: 46)
-                            .background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
+                        Text(String(localized: "Save \(chosen.count) to Lab Book")).font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaAnyaWing.ink).frame(maxWidth: .infinity).frame(height: 46)
+                            .background(NunaAnyaWing.gradient, in: RoundedRectangle(cornerRadius: NunaRadius.button, style: .continuous))
                     }.buttonStyle(.plain).disabled(saving || chosen.isEmpty).opacity(saving || chosen.isEmpty ? 0.5 : 1)
                     Text("Nothing is saved until you tap Save. Check each value against your report.").font(.nuna(size: 12, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 }

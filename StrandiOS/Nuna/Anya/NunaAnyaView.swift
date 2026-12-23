@@ -78,7 +78,7 @@ struct NunaAnyaView: View {
     @EnvironmentObject private var router: NavRouter
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.whoop.rawValue
     @StateObject private var memory = CoachMemoryStore()
-    @StateObject private var voice = CoachVoiceInput()
+    @StateObject private var speechInput = NunaAnyaSpeechInput()
     /// The weather and air, when they are on: Anya's tab shows what she reads from them.
     @ObservedObject private var environment = EnvironmentStore.shared
     @State private var keyboardUp = false
@@ -91,7 +91,6 @@ struct NunaAnyaView: View {
     @State private var photoItem: PhotosPickerItem?
     @State private var attachment: Attachment?
     @State private var attachmentError: String?
-    @State private var showVoice = false
 
     enum Attachment {
         case image(name: String, base64: String)
@@ -146,10 +145,10 @@ struct NunaAnyaView: View {
         .alert("Couldn't attach file", isPresented: Binding(get: { attachmentError != nil }, set: { if !$0 { attachmentError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(verbatim: attachmentError ?? "") }
-        .sheet(isPresented: $showVoice) { NunaAnyaVoiceSheet(voice: voice) { text in
-            showVoice = false
-            if !text.isEmpty { send(text) }
-        } }
+        .alert("Voice input", isPresented: $speechInput.showError) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(verbatim: speechInput.errorMessage ?? "Voice input couldn't start.") }
+        .onDisappear { speechInput.discard() }
     }
 
     // MARK: Header
@@ -207,8 +206,8 @@ struct NunaAnyaView: View {
                     Text("WHOOP uses the AI provider you choose. Your key stays in the Keychain on this iPhone, and nothing is sent until you allow it and ask a question.")
                         .font(.nuna(size: 14.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                     NavigationLink(value: NunaAnyaRoute.connect) {
-                        Text("Choose a provider").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.onAccent)
-                            .frame(maxWidth: .infinity).frame(height: 52).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
+                        Text("Choose a provider").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaAnyaWing.ink)
+                            .frame(maxWidth: .infinity).frame(height: 52).background(NunaAnyaWing.gradient, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
                     }.buttonStyle(.plain)
                 }
             }
@@ -239,8 +238,8 @@ struct NunaAnyaView: View {
                             Text(verbatim: reading.headline).font(.nuna(size: 18, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                             if let d = reading.detail { Text(verbatim: d).font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil) }
                             NavigationLink(value: NunaAnyaRoute.plan) {
-                                Text("Build today's plan").font(.nuna(size: 13.5, weight: .heavy)).foregroundStyle(NunaPalette.onAccent)
-                                    .padding(.horizontal, 20).frame(height: 40).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
+                                Text("Build today's plan").font(.nuna(size: 13.5, weight: .heavy)).foregroundStyle(NunaAnyaWing.ink)
+                                    .padding(.horizontal, 20).frame(height: 40).background(NunaAnyaWing.gradient, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
                             }.buttonStyle(.plain)
                         }
                     }
@@ -351,8 +350,8 @@ struct NunaAnyaView: View {
         case .user:
             HStack {
                 Spacer(minLength: 56)
-                Text(verbatim: m.text).font(NunaAnyaType.asked).foregroundStyle(NunaPalette.onAccent).textSelection(.enabled)
-                    .padding(.horizontal, 16).padding(.vertical, 11).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                Text(verbatim: m.text).font(NunaAnyaType.asked).foregroundStyle(NunaPalette.textPrimary).textSelection(.enabled)
+                    .padding(.horizontal, 16).padding(.vertical, 11).background(NunaAnyaBubble.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
         case .assistant:
             VStack(alignment: .leading, spacing: 10) {
@@ -436,14 +435,14 @@ struct NunaAnyaView: View {
                         .focused($focused).padding(.leading, 16).padding(.vertical, 12).onSubmit { send(draft) }
                     if coach.sending {
                         ProgressView().controlSize(.small).tint(NunaPalette.textSecondary).frame(width: 40, height: 40)
-                    } else if !hasContent {
-                        Button { showVoice = true } label: {
-                            Image(systemName: "mic.fill").font(.nuna(size: 16, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).frame(width: 40, height: 40)
-                        }.buttonStyle(.plain).accessibilityLabel(Text("Ask out loud"))
                     } else {
-                        Button { send(draft) } label: {
-                            Image(systemName: "arrow.up").font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.onAccent).frame(width: 38, height: 38).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.iconButton, style: .continuous))
-                        }.buttonStyle(.plain).accessibilityLabel(Text("Send")).padding(.trailing, 5)
+                        NunaAnyaComposerButton(isRecording: speechInput.isRecording, hasText: hasContent,
+                                               canRecord: speechInput.isSupported && !speechInput.isStarting, canSend: true) {
+                            focused = false
+                            let base = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                            speechInput.start { draft = base.isEmpty ? $0 : base + " " + $0 }
+                        } stop: { speechInput.stop() } send: { send(draft) }
+                            .padding(.trailing, 6)
                     }
                 }
                 .frame(minHeight: 48).background(NunaPalette.field, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous)).overlay(RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous).strokeBorder(NunaPalette.hairline, lineWidth: 1))
@@ -460,6 +459,7 @@ struct NunaAnyaView: View {
     private func send(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (!trimmed.isEmpty || attachment != nil), !coach.sending else { return }
+        speechInput.discard()
         var prompt = trimmed
         switch attachment {
         case .image:
@@ -523,55 +523,6 @@ struct NunaAnyaView: View {
     }
 }
 
-// MARK: - Voice (AnyaVoice.dc)
-
-/// Listening sheet: the words appear as they are recognised, on this iPhone, and nothing is sent until Send.
-struct NunaAnyaVoiceSheet: View {
-    @ObservedObject var voice: CoachVoiceInput
-    let onFinish: (String) -> Void
-    @State private var text = ""
-    @State private var started = false
-
-    var body: some View {
-        VStack(spacing: 22) {
-            Spacer(minLength: 10)
-            ZStack {
-                Circle().fill(NunaPalette.glassStrong).frame(width: 96, height: 96)
-                Image(systemName: voice.isRecording ? "waveform" : "mic.fill").font(.nuna(size: 34, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
-                    .symbolEffect(.variableColor.iterative, isActive: voice.isRecording)
-            }
-            Text(voice.isRecording ? "Listening" : "Paused").font(.nuna(size: 22, weight: .heavy, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
-            ScrollView {
-                Text(verbatim: text.isEmpty ? (voice.statusMessage ?? String(localized: "Say what you want to ask")) : text)
-                    .font(.nuna(size: 20, weight: .semibold)).foregroundStyle(text.isEmpty ? NunaPalette.textMuted : NunaPalette.textPrimary)
-                    .multilineTextAlignment(.center).frame(maxWidth: .infinity)
-            }.frame(maxHeight: 200)
-            Text("Recognised on this iPhone. Your voice is not sent anywhere.").font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).textCase(nil).multilineTextAlignment(.center)
-            Spacer()
-            HStack(spacing: 12) {
-                Button { voice.stopTranscribing { _ in }; onFinish("") } label: {
-                    Text("Cancel").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).frame(maxWidth: .infinity).frame(height: 54).background(NunaPalette.glassStrong, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
-                }.buttonStyle(.plain)
-                Button { voice.stopTranscribing { final in onFinish(final.isEmpty ? text : final) } } label: {
-                    Text("Send").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.onAccent).frame(maxWidth: .infinity).frame(height: 54).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
-                }.buttonStyle(.plain).disabled(text.isEmpty).opacity(text.isEmpty ? 0.4 : 1)
-            }
-        }
-        .padding(.horizontal, NunaSpacing.screenH).padding(.bottom, 20)
-        .background(NunaBackdrop())
-        .presentationDetents([.medium, .large]).preferredColorScheme(NunaTheme.colorScheme)
-        .task {
-            guard !started else { return }
-            started = true
-            if voice.authorization == .notDetermined {
-                voice.requestAuthorization { state in if state == .authorized { voice.startTranscribing { text = $0 } } }
-            } else {
-                voice.startTranscribing { text = $0 }
-            }
-        }
-        .onDisappear { if voice.isRecording { voice.stopTranscribing { _ in } } }
-    }
-}
 private extension String { var nilIfEmpty: String? { isEmpty ? nil : self } }
 
 extension NunaAnyaView {

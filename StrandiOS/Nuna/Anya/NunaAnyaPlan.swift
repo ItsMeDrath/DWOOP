@@ -145,7 +145,7 @@ struct NunaAnyaPlanView: View {
                 HStack { nunaTrendsCap("Heart-rate zones"); Spacer(); Text(verbatim: String(localized: "Max \(Int(zones.maxHR)) bpm")).font(.nuna(size: 12, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil) }
                 HStack(spacing: 4) {
                     ForEach(zones.zones, id: \.number) { z in
-                        RoundedRectangle(cornerRadius: 6).fill(z.number == plan.mainZone ? NunaPalette.accent : NunaPalette.ink.opacity(0.12)).frame(height: 14)
+                        RoundedRectangle(cornerRadius: 6).fill(z.number == plan.mainZone ? AnyShapeStyle(NunaAnyaWing.gradient) : AnyShapeStyle(NunaPalette.ink.opacity(0.12))).frame(height: 14)
                     }
                 }
                 HStack { ForEach(zones.zones, id: \.number) { z in
@@ -185,7 +185,7 @@ struct NunaAnyaPlanView: View {
                 router.plannedSession = .init(title: NunaDayPlanResult(plan: plan, charge: charge, yesterdayEffort: nil, band: nil).title, minutes: plan.totalMinutes, zone: plan.mainZone)
                 router.requestedDestination = .activeWorkout
             } label: {
-                Text("Start session").font(.nuna(size: 17, weight: .bold)).foregroundStyle(NunaPalette.onAccent).frame(maxWidth: .infinity).frame(height: 56).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
+                Text("Start session").font(.nuna(size: 17, weight: .bold)).foregroundStyle(NunaAnyaWing.ink).frame(maxWidth: .infinity).frame(height: 56).background(NunaAnyaWing.gradient, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
             }.buttonStyle(.plain)
             if coach.isConfigured {
                 Button {
