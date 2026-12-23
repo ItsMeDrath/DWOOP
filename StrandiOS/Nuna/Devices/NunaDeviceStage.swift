@@ -92,8 +92,7 @@ struct NunaBatteryGauge: View {
     let model: String
     let estimate: String?
 
-    /// Red at 10% or less, yellow up to 30%, green above. The WHOOP app showed yellow at 22% to 24% (the PHMN bar was green there): the exact limit is not
-    /// published, so 30% is the nearest round figure that covers what was seen, and not an official one.
+    /// Uses the WHOOP recovery red / yellow / green colours and the same 0–33 / 34–66 / 67–100 bands as the recovery score.
     private var tint: Color { (pct ?? 100) <= 33 ? StrandPalette.recovery000 : ((pct ?? 100) <= 66 ? StrandPalette.recovery055 : StrandPalette.recovery100) }
     private let barHeight: CGFloat = 187.5
 
@@ -107,7 +106,7 @@ struct NunaBatteryGauge: View {
                         Text("%").font(.nuna(size: 18, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
                     }
                 } else {
-                    Text(verbatim: "–").font(.nuna(size: 58, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textMuted)
+                    Text(verbatim: "–").font(.nuna(size: 43.5, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textMuted)
                 }
                 Text(verbatim: model).font(.nuna(size: 9.375, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                 if let estimate {
