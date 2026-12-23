@@ -37,6 +37,7 @@ struct NunaStrapArt: View {
             }
             .blur(radius: active ? 0 : 5)
             .opacity(active ? 1 : 0.7)
+            .offset(x: -3)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .animation(.easeInOut(duration: 0.18), value: active)
             .accessibilityHidden(true)
