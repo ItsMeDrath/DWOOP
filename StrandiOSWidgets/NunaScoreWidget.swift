@@ -67,8 +67,8 @@ private struct NunaScoreView: View {
     private var charge: Int? { s.recovery }
 
     // The ring colours are the app's (`NunaScoreStyle`): Effort runs dark to light blue with the day's aim marked, Rest is coloured by band.
-    private var effortColor: Color { s.effort.map { NunaScoreStyle.effortColor(Double($0)) } ?? NunaPalette.textMuted }
-    private var effortGradient: [Color]? { s.effort.map { NunaScoreStyle.effortGradient(Double($0)) } }
+    private var effortColor: Color { s.effort == nil ? NunaPalette.textMuted : NunaScoreStyle.effortRing }
+    private var effortGradient: [Color]? { nil }
     private var effortTarget: ClosedRange<Double>? { NunaScoreStyle.effortTarget(charge: charge.map(Double.init)) }
     private var restColor: Color { s.rest.map { NunaScoreStyle.restColor(Double($0)) } ?? NunaPalette.textMuted }
     private var restTextColor: Color { s.rest.map { NunaScoreStyle.restTextColor(Double($0)) } ?? NunaPalette.textMuted }

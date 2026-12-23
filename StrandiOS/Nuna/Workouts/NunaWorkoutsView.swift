@@ -208,7 +208,7 @@ struct NunaWorkoutsView: View {
                     }
                     HStack(alignment: .top, spacing: 0) {
                         loadRing("Cardio", UnitFormatter.effortAggregateDisplay(cardio.last ?? 0, scale: scale), "", (cardio.last ?? 0) / max(cardio.max() ?? 1, 1),
-                                 NunaPalette.effort, TrendInsights.loadRatio(blocks: cardio).map(TrendInsights.loadBand), NunaPalette.effortText)
+                                 NunaScoreStyle.effortRing, TrendInsights.loadRatio(blocks: cardio).map(TrendInsights.loadBand), NunaPalette.effortText)
                         loadRing("Strength", volume.last.map { $0 >= 1000 ? String(format: "%.1f", locale: AppLanguage.activeLocale, $0 / 1000) : NunaTrendsFormat.num($0) } ?? "–",
                                  (volume.last ?? 0) >= 1000 ? "k" : "", (volume.last ?? 0) / max(volume.max() ?? 1, 1),
                                  NunaPalette.textPrimary, TrendInsights.loadRatio(blocks: volume).map(TrendInsights.loadBand), NunaPalette.textPrimary)

@@ -182,9 +182,9 @@ struct NunaScoreRings: View {
         case .effort:
             let text = effort.map { UnitFormatter.effortDisplay($0, scale: effortScale) } ?? "–"
             let state: LocalizedStringKey = effort.map { $0 < 33 ? "Light" : ($0 < 66 ? "Moderate" : "High") } ?? "No data"
-            return RingValues(fraction: (effort ?? 0) / 100, color: effort.map(nunaEffortColor) ?? NunaPalette.effortModerate, textColor: effort.map(nunaEffortTextColor) ?? NunaPalette.effortModerate,
+            return RingValues(fraction: (effort ?? 0) / 100, color: NunaScoreStyle.effortRing, textColor: effort.map(nunaEffortTextColor) ?? NunaPalette.effortModerate,
                               number: text, unit: "", label: "Strain", state: state, route: HeroRingMetric.effort,
-                              gradient: effort.map(nunaEffortRingColors), target: nunaEffortTargetFractions(charge: charge.pct))
+                              target: nunaEffortTargetFractions(charge: charge.pct))
         case .rest:
             let state: LocalizedStringKey = rest.map(nunaRestWord) ?? "No data"
             return RingValues(fraction: (rest ?? 0) / 100, color: NunaRestChart.steel, textColor: NunaRestChart.steel,

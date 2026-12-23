@@ -48,10 +48,10 @@ private struct PHMNRingsWidgetView: View {
         snapshot.recovery.map { NunaScoreStyle.chargeColor(Double($0)) } ?? StrandPalette.textTertiary
     }
     private var strainColor: Color {
-        snapshot.effort.map { NunaScoreStyle.effortColor(Double($0)) } ?? StrandPalette.textTertiary
+        snapshot.effort == nil ? StrandPalette.textTertiary : NunaScoreStyle.effortRing
     }
     private var strainGradient: [Color]? {
-        snapshot.effort.map { NunaScoreStyle.effortGradient(Double($0)) }
+        nil
     }
     private var effortText: String {
         snapshot.effortDisplay ?? snapshot.effort.map(String.init) ?? "—"

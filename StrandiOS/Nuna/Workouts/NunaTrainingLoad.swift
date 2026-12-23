@@ -74,7 +74,7 @@ struct NunaTrainingLoadView: View {
                 VStack(spacing: 16) {
                     HStack { nunaTrendsCap("Last 7 days"); Spacer(); if let band { NunaChip(bandName(band), color: band == .optimal ? NunaPalette.charge : NunaPalette.warning) } }
                     HStack(alignment: .top, spacing: 0) {
-                        ringColumn("Cardio", UnitFormatter.effortAggregateDisplay(cardio.last ?? 0, scale: scale), "", (cardio.last ?? 0) / cTop, NunaPalette.effort, cBand, NunaPalette.effortText)
+                        ringColumn("Cardio", UnitFormatter.effortAggregateDisplay(cardio.last ?? 0, scale: scale), "", (cardio.last ?? 0) / cTop, NunaScoreStyle.effortRing, cBand, NunaPalette.effortText)
                         ringColumn("Strength", vol.last.map { $0 >= 1000 ? String(format: "%.1f", locale: AppLanguage.activeLocale, $0 / 1000) : NunaTrendsFormat.num($0) } ?? "–", (vol.last ?? 0) >= 1000 ? "k" : "",
                                    (vol.last ?? 0) / vTop, NunaPalette.textPrimary, vBand, NunaPalette.textPrimary)
                     }

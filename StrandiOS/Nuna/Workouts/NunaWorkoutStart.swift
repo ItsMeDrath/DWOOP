@@ -1779,8 +1779,7 @@ struct NunaLiveWorkoutView: View {
         // The ring is 5% larger than `size`; the figure, wordmark and label inside stay sized by `size`.
         return NunaRingGauge(
             fraction: fraction,
-            color: nunaEffortColor(w.liveStrain),
-            gradient: nunaEffortRingColors(w.liveStrain),
+            color: NunaScoreStyle.effortRing,
             target: band,
             midMark: false,
             marker: mark,

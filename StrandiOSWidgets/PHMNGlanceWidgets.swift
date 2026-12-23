@@ -23,8 +23,8 @@ private struct GlanceData {
     let s: WidgetSnapshot
     var recovery: Double? { s.recovery.map(Double.init) }
     var recoveryColor: Color { s.recovery.map { NunaScoreStyle.chargeColor(Double($0)) } ?? Glance.muted }
-    var strainColor: Color { s.effort.map { NunaScoreStyle.effortColor(Double($0)) } ?? Glance.muted }
-    var strainGradient: [Color]? { s.effort.map { NunaScoreStyle.effortGradient(Double($0)) } }
+    var strainColor: Color { s.effort == nil ? Glance.muted : NunaScoreStyle.effortRing }
+    var strainGradient: [Color]? { nil }
     var strainText: String { s.effortDisplay ?? s.effort.map(String.init) ?? "–" }
     var sleepFraction: Double { s.rest.map { Double($0) / 100 } ?? 0 }
     var recoveryFraction: Double { s.recovery.map { Double($0) / 100 } ?? 0 }

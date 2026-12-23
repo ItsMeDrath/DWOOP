@@ -617,7 +617,7 @@ struct NunaProfileView: View {
                 HStack(alignment: .top, spacing: 4) {
                     ring(bestSleep.map { "\(Int($0.rounded()))%" } ?? "–", fraction: (bestSleep ?? 0) / 100, color: NunaPalette.restText, label: "Best Sleep")
                     ring(peakRecovery.map { "\(Int($0.rounded()))%" } ?? "–", fraction: (peakRecovery ?? 0) / 100, color: peakRecovery.map(nunaChargeColor) ?? NunaPalette.charge, label: "Peak Recovery")
-                    ring(maxStrain.map { UnitFormatter.effortDisplay($0, scale: scale) } ?? "–", fraction: (maxStrain ?? 0) / 100, color: NunaPalette.effortModerate, label: "Max Strain")
+                    ring(maxStrain.map { UnitFormatter.effortDisplay($0, scale: scale) } ?? "–", fraction: (maxStrain ?? 0) / 100, color: NunaScoreStyle.effortRing, label: "Max Strain")
                 }
                 ruled("Streaks")
                 HStack(alignment: .top, spacing: 0) {

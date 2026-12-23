@@ -138,7 +138,7 @@ struct NunaTrendsView: View {
                     .fixedSize(horizontal: false, vertical: true).textCase(nil)
                 HStack(alignment: .top, spacing: 0) {
                     ring(.charge, "Recovery", c.now.map { $0 / 100 }, NunaTrendsFormat.num(c.now), "%", c.now.map(nunaChargeColor) ?? NunaPalette.scoreHigh, nil, delta(c.now, c.before), suffix: String(localized: "points"), upGood: true)
-                    ring(.effort, "Strain", e.now.map { $0 / 100 }, e.now.map { UnitFormatter.effortDisplay($0, scale: scale) } ?? "–", "", e.now.map(nunaEffortColor) ?? NunaPalette.effortModerate, e.now.map(nunaEffortRingColors),
+                    ring(.effort, "Strain", e.now.map { $0 / 100 }, e.now.map { UnitFormatter.effortDisplay($0, scale: scale) } ?? "–", "", NunaScoreStyle.effortRing, nil,
                          delta(e.now, e.before).map { UnitFormatter.effortValue($0, scale: scale) }, suffix: "", upGood: nil)
                     ring(.rest, "Sleep", r.now.map { $0 / 100 }, NunaTrendsFormat.num(r.now), "%", r.now.map(nunaRestColor) ?? NunaScoreStyle.restSeries, nil, delta(r.now, r.before), suffix: String(localized: "points"), upGood: true)
                 }

@@ -75,7 +75,7 @@ struct NunaScoringGuideView: View {
                     NunaCard {
                         VStack(alignment: .leading, spacing: 14) {
                             HStack(spacing: 16) {
-                                NunaRingGauge(fraction: s.sampleFraction, color: color(s), size: 76, lineWidth: 8) {
+                                NunaRingGauge(fraction: s.sampleFraction, color: s == .effort ? NunaScoreStyle.effortRing : color(s), size: 76, lineWidth: 8) {
                                     Text(verbatim: s.sampleNumber).font(.nuna(size: 22, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                                 }
                                 VStack(alignment: .leading, spacing: 6) {

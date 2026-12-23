@@ -77,7 +77,7 @@ private struct NunaLiveCameraOverlay: View {
                     ZStack {
                         Circle().stroke(.white.opacity(0.25), lineWidth: 4)
                         Circle().trim(from: 0, to: min(max(reading.strain / 100, 0), 1))
-                            .stroke(nunaEffortColor(reading.strain), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                            .stroke(NunaScoreStyle.effortRing, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         number(String(format: "%.1f", locale: AppLanguage.activeLocale, reading.strain * UnitFormatter.effortScaleFactor), size: 20)
                     }

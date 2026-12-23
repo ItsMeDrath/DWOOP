@@ -50,7 +50,7 @@ struct WatchGlanceView: View {
                           color: StrandPalette.chargeColor)
                 ScoreRing(label: String(localized: "Strain"), value: snap.effort,
                           calibrating: snap.effortCalibrating || stale,
-                          color: StrandPalette.effortColor)
+                          color: NunaScoreStyle.effortRing)
                 ScoreRing(label: String(localized: "Sleep"), value: snap.rest,
                           calibrating: snap.restCalibrating || stale,
                           color: StrandPalette.restColor)
