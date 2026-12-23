@@ -47,7 +47,6 @@ struct NunaFitnessAgeView: View {
     @State private var opened: Set<String> = []
     @State private var showInfo = false
     @State private var showWaist = false
-    @Namespace private var orbNamespace
 
     private func date(_ day: String) -> Date? { Self.dayParser.date(from: day) }
 
@@ -72,7 +71,10 @@ struct NunaFitnessAgeView: View {
     // MARK: Body
 
     /// How much of the page's own header has taken over from the big one: 0 at the top, 1 once the big figure has scrolled away.
-    private var collapse: Double { min(max(Double((scrollY - 200) / 140), 0), 1) }
+    private var collapse: Double { min(max(Double((scrollY - 120) / 300), 0), 1) }
+    private func lerp(_ start: CGFloat, _ end: CGFloat) -> CGFloat {
+        start + (end - start) * CGFloat(collapse)
+    }
 
     /// The next weekly Healthspan refresh is every Saturday; on Saturday the following refresh is seven days away.
     private var daysUntilNextUpdate: Int {
@@ -108,7 +110,23 @@ struct NunaFitnessAgeView: View {
                 if #unavailable(iOS 18.0) { scrollY = (restY ?? y) - y }
             }
             .scrollIndicators(.hidden)
-            if bodyAge != nil { compactHeader.opacity(collapse).allowsHitTesting(false) }
+            if bodyAge != nil {
+                compactHeader.opacity(collapse).allowsHitTesting(false)
+                // One continuously-resizing orb follows the same scroll progress as the dashboard rings.
+                // Its centre travels from the hero's on-screen position into the compact header slot.
+                NunaFitnessOrb(tint: tint, size: lerp(380, 130), irregularity: orbShape) {
+                    if let age = bodyAge, age < 18 {
+                        Text("<18").font(.nuna(size: lerp(48, 30), weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
+                    } else {
+                        NunaFitnessOrbCenter(value: bodyAge, gap: gap, numberSize: lerp(48, 30), captionSize: lerp(13, 10.5), showsGap: collapse < 0.72)
+                    }
+                }
+                .frame(width: 380, height: 380)
+                .scaleEffect(lerp(1, 130 / 380))
+                .position(x: UIScreen.main.bounds.width / 2, y: lerp(60 + 60 + 4 + 175, 139))
+                .allowsHitTesting(false)
+                .accessibilityHidden(collapse > 0.5)
+            }
             topBar
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -172,17 +190,7 @@ struct NunaFitnessAgeView: View {
                 Text(verbatim: gap.map { String(abs($0)) } ?? "–").font(.nuna(size: 32, weight: .bold, design: NunaType.design)).foregroundStyle(NunaFitnessAgeTone.tint(gap: gap)).textCase(nil)
                 Text(gapCaption).font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaFitnessAgeTone.tint(gap: gap))
             }.frame(maxWidth: .infinity)
-            // Drawn larger than the room it takes, so its glow is not cut off at the edge of the drawing.
-            NunaFitnessOrb(tint: tint, size: 170, irregularity: orbShape) {
-                if let age = bodyAge, age < 18 {
-                    Text("<18").font(.nuna(size: 30, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
-                } else {
-                    NunaFitnessOrbCenter(value: bodyAge, gap: nil, numberSize: 30, captionSize: 10.5, showsGap: false)
-                }
-            }
-                .matchedGeometryEffect(id: "healthspan-orb", in: orbNamespace, isSource: collapse >= 0.5)
-                .animation(.linear(duration: 0.12), value: collapse)
-                .frame(width: 130, height: 130)
+            Color.clear.frame(width: 130, height: 130)
             VStack(spacing: 3) {
                 Text(verbatim: pace.map { String(format: "%.1fx", locale: AppLanguage.activeLocale, $0.pace) } ?? "–").font(.nuna(size: 32, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
                 Text("Pace of aging").font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
@@ -201,18 +209,8 @@ struct NunaFitnessAgeView: View {
     private var hero: some View {
         // Drawn over a room as wide as the page, so an orb a little wider than the page does not widen the page.
         Color.clear.frame(maxWidth: .infinity).frame(height: 350)
-            .overlay {
-                NunaFitnessOrb(tint: tint, size: 380, irregularity: orbShape) {
-                    if let age = bodyAge, age < 18 {
-                        Text("<18").font(.nuna(size: 48, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
-                    } else {
-                        NunaFitnessOrbCenter(value: bodyAge, gap: gap, numberSize: 48)
-                    }
-                }
-            }
-            .matchedGeometryEffect(id: "healthspan-orb", in: orbNamespace, isSource: collapse < 0.5)
-            .animation(.linear(duration: 0.12), value: collapse)
             .padding(.top, 4)
+            .opacity(1 - collapse)
     }
 
     // MARK: Pace of aging
