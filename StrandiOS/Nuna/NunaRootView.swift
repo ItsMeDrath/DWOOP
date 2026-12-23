@@ -46,6 +46,7 @@ struct NunaRootView: View {
     @State private var routed: NavRouter.Destination?
     /// The Journal fills the screen, as on the reference, instead of rising as a sheet.
     @State private var journalOpen = false
+    @State private var heartRateOpen = false
     /// While the keyboard is up the tab bar steps aside: it floats over the content, so above a keyboard it would sit on top of whatever is being typed.
     @State private var keyboardUp = false
     /// "Hide bar when scrolling": the bar steps down while the page is scrolled and returns on the way back (same preference as the Default design).
@@ -175,6 +176,7 @@ struct NunaRootView: View {
         .sheet(isPresented: $showDevices) { sheetStack { NunaDevicesView() } }
         .sheet(isPresented: $showAnya) { NunaAnyaSheet(context: anyaContext, floating: true) }
         .sheet(item: $routed) { dest in sheetStack { destinationView(dest) } }
+        .fullScreenCover(isPresented: $heartRateOpen) { NunaHRFullScreen { heartRateOpen = false } }
         .fullScreenCover(isPresented: $journalOpen) {
             NavigationStack { NunaJournalView().nunaTodayDestinations().nunaMeDestinations() }.preferredColorScheme(NunaTheme.colorScheme)
         }
@@ -284,13 +286,17 @@ struct NunaRootView: View {
     // MARK: Router
 
     /// A widget asked for one metric: switch to Today and push its detail. Charge, Effort and Rest open their own screens (the metric host
-    /// swaps in the right one); heart rate opens the live screen.
+    /// swaps in the right one); heart rate opens the landscape chart.
     private func openMetric(_ key: String?) {
         guard let key else { return }
         defer { router.pendingMetricKey = nil }
+        // The heart rate opens the landscape chart over whatever is showing (a moment later, so a launch from the widget has a screen to open over).
+        if key == "heartrate" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { heartRateOpen = true }
+            return
+        }
         let route: NunaTodayRoute?
         switch key {
-        case "heartrate": route = .deepTimeline
         case "steps":
             route = MetricCatalog.todayStepsMetric(hasMeasuredSteps: true).map { .metric($0) }
         default:
