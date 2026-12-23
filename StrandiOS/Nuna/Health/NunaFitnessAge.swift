@@ -160,7 +160,7 @@ struct NunaFitnessAgeView: View {
     private var topBar: some View {
         ZStack {
             VStack(spacing: 3) {
-                Text("Healthspan").font(.nuna(size: 31.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
+                Text("Healthspan").font(.nuna(size: 23.625, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
                 if bodyAge != nil {
                     Text(verbatim: "Next update in \(daysUntilNextUpdate) days").font(.nuna(size: 10.5, weight: .semibold)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                     Text(verbatim: latestRange).font(.nuna(size: 11.5, weight: .semibold)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
