@@ -463,7 +463,7 @@ struct NunaProfileView: View {
             }.buttonStyle(.plain)
             Button { router.pendingMetricKey = "body_age" } label: {
                 profileCard(title: "WHOOP Age", subtitle: whoopAgeSubtitle,
-                            chevron: true) {
+                            subtitleColor: whoopAge == nil || whoopAgeGap == nil ? nil : NunaFitnessAgeTone.tint(gap: whoopAgeGap), chevron: true) {
                     NunaFitnessOrb(tint: NunaFitnessAgeTone.tint(gap: whoopAgeGap), size: 66) {
                         // Only the number inside the orb; the card's own title names it and the line below says how far it is from the calendar age.
                         NunaFitnessOrbCenter(value: whoopAge, gap: nil, numberSize: 24, showsGap: false, showsCaption: false)
@@ -476,12 +476,12 @@ struct NunaProfileView: View {
         }
     }
 
-    private func profileCard<Art: View>(title: LocalizedStringKey, subtitle: String, chevron: Bool, @ViewBuilder art: () -> Art) -> some View {
+    private func profileCard<Art: View>(title: LocalizedStringKey, subtitle: String, subtitleColor: Color? = nil, chevron: Bool, @ViewBuilder art: () -> Art) -> some View {
         VStack(spacing: 10) {
             HStack { Spacer(); if chevron { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary) } }.frame(height: 14)
             art()
             Text(title).font(.nuna(size: 13.5, weight: .heavy)).tracking(nunaTrackingLabel * 1.3).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary).padding(.top, 6)
-            Text(verbatim: subtitle).font(.nuna(size: 13.5, weight: .regular)).foregroundStyle(NunaPalette.textSecondary).textCase(nil).multilineTextAlignment(.center)
+            Text(verbatim: subtitle).font(.nuna(size: 13.5, weight: .regular)).foregroundStyle(subtitleColor ?? NunaPalette.textSecondary).textCase(nil).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }

@@ -159,8 +159,8 @@ struct NunaFitnessAgeView: View {
     private var compactHeader: some View {
         HStack(alignment: .center) {
             VStack(spacing: 3) {
-                Text(verbatim: gap.map { String(abs($0)) } ?? "–").font(.nuna(size: 32, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.restLight).textCase(nil)
-                Text(gapCaption).font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
+                Text(verbatim: gap.map { String(abs($0)) } ?? "–").font(.nuna(size: 32, weight: .bold, design: NunaType.design)).foregroundStyle(NunaFitnessAgeTone.tint(gap: gap)).textCase(nil)
+                Text(gapCaption).font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaFitnessAgeTone.tint(gap: gap))
             }.frame(maxWidth: .infinity)
             // Drawn larger than the room it takes, so its glow is not cut off at the edge of the drawing.
             NunaFitnessOrb(tint: tint, size: 170, irregularity: orbShape) {

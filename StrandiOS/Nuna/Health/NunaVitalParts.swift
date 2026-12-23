@@ -347,7 +347,7 @@ struct NunaPaceGlyph: View {
     }
 }
 
-/// What the orb says in its middle: the fitness age large, its name small and grey, and how far it is from the calendar age in the pale blue of the reference.
+/// What the orb says in its middle: the fitness age large, its name small and grey, and how far it is from the calendar age in the orb's own colour.
 struct NunaFitnessOrbCenter: View {
     let value: Double?
     /// Calendar age minus fitness age, in whole years; positive is younger. nil leaves the line out.
@@ -367,7 +367,7 @@ struct NunaFitnessOrbCenter: View {
             }
             if showsGap, let gap {
                 Group { if gap == 0 { Text("About your age") } else { Text(nunaYearsGap(gap)) } }
-                    .font(.nuna(size: 16, weight: .medium)).foregroundStyle(NunaPalette.restLight).textCase(nil).padding(.top, 2)
+                    .font(.nuna(size: 16, weight: .medium)).foregroundStyle(NunaFitnessAgeTone.tint(gap: gap)).textCase(nil).padding(.top, 2)
             }
         }
     }
