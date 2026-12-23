@@ -114,7 +114,7 @@ struct NunaFitnessAgeView: View {
                 compactHeader.opacity(collapse).allowsHitTesting(false)
                 // One continuously-resizing orb follows the same scroll progress as the dashboard rings.
                 // Its centre travels from the hero's on-screen position into the compact header slot.
-                NunaFitnessOrb(tint: tint, size: lerp(380, 130), irregularity: orbShape) {
+                NunaFitnessOrb(tint: tint, size: lerp(380, 170), irregularity: orbShape) {
                     if let age = bodyAge, age < 18 {
                         Text("<18").font(.nuna(size: lerp(48, 30), weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
                     } else {
@@ -122,7 +122,6 @@ struct NunaFitnessAgeView: View {
                     }
                 }
                 .frame(width: 380, height: 380)
-                .scaleEffect(lerp(1, 130 / 380))
                 .position(x: UIScreen.main.bounds.width / 2, y: lerp(60 + 60 + 4 + 175, 139))
                 .allowsHitTesting(false)
                 .accessibilityHidden(collapse > 0.5)
