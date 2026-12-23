@@ -603,7 +603,12 @@ struct NunaTodayView: View {
     }
 
     private var customizeButton: some View {
-        NunaAddCard("Add or arrange cards") { withAnimation(.easeInOut(duration: 0.2)) { editing = true } }
+        Button { withAnimation(.easeInOut(duration: 0.2)) { editing = true } } label: {
+            Image("WHOOPLifeWordmark").resizable().scaledToFit().frame(width: 170)
+                .frame(maxWidth: .infinity, minHeight: 64).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Add or arrange cards"))
     }
 
     // MARK: Edit mode
