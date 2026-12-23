@@ -273,13 +273,13 @@ struct NunaFitnessOrb<Center: View>: View {
             ZStack {
                 Canvas { ctx, sz in
                     let c = CGPoint(x: sz.width / 2, y: sz.height / 2)
-                    // The blob fills most of the room; the glow takes the rest.
+                    // The blob fills most of the room; the dark shadow around its edge takes the rest.
                     let base = min(sz.width, sz.height) / 2 * 0.78
                     let shapePath = Self.outline(center: c, radius: base, time: time, shape: shape)
                     ctx.drawLayer { l in
                         l.addFilter(.blur(radius: base * 0.07))
-                        l.stroke(shapePath, with: .color(tint.opacity(0.55)), lineWidth: base * 0.05)
-                        l.fill(shapePath, with: .color(tint.opacity(0.10)))
+                        l.stroke(shapePath, with: .color(.black.opacity(0.75)), lineWidth: base * 0.12)
+                        l.fill(shapePath, with: .color(.black.opacity(0.45)))
                     }
                     // The heart carries the figure in the text colour, so it is dark on a dark theme and light on a light one. The colour only gathers
                     // towards the rim, where it is brightest along the outline.
