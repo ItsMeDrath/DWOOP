@@ -100,14 +100,15 @@ struct NunaScoreRings: View {
                 ringView(v, size: size)
                 // The name with a chevron after it: the ring opens its page. Gone by a third of the way.
                 HStack(spacing: 4) {
-                    Text(verbatim: englishName(kind)).font(.nuna(size: 13, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase)
+                    Text(verbatim: englishName(kind)).font(.nunaStrong(size: 13)).tracking(nunaTrackingLabel).textCase(.uppercase)
                     Image(systemName: "chevron.right").font(.nuna(size: 9.5, weight: .heavy))
+                        .foregroundStyle(NunaPalette.textSecondary)
                 }
                 .foregroundStyle(NunaPalette.textPrimary)
                 .opacity(Double(max(0, 1 - t / 0.35)))
                 .accessibilityHidden(t > 0.35)
                 // The name beside the small ring, in over the last quarter.
-                Text(verbatim: englishName(kind)).font(.nuna(size: 13, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase)
+                Text(verbatim: englishName(kind)).font(.nunaStrong(size: 13)).tracking(nunaTrackingLabel).textCase(.uppercase)
                     .foregroundStyle(NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
                     .opacity(Double(min(max((t - 0.75) / 0.25, 0), 1)))
                     .accessibilityHidden(t < 0.75)
@@ -128,7 +129,7 @@ struct NunaScoreRings: View {
     private func numberSize(_ ringSize: CGFloat) -> CGFloat { max(ringSize * 0.27, 31 * min(ringSize / 92, 1)) }
 
     private func ringView(_ v: RingValues, size: CGFloat) -> some View {
-        NunaRingGauge(fraction: v.fraction, color: v.color, gradient: v.gradient, target: v.target, markerExtraWidth: 0, size: size, lineWidth: max(3.5, size * 0.09) * 1.06) {  // 6% thicker; the outer edge is fixed, so it grows inward
+        NunaRingGauge(fraction: v.fraction, color: v.color, gradient: v.gradient, target: v.target, markerExtraWidth: 0, size: size, lineWidth: max(3.5, size * 0.09) * 1.06 * 1.22) {  // matched to the reference screenshot; the outer edge is fixed, so it grows inward
             // The figure fades out as the ring shrinks (full at 76 pt, gone at 44) instead of vanishing at one size.
             let figure = min(max((size - 44) / 32, 0), 1)
             if figure > 0.01 {
@@ -136,8 +137,8 @@ struct NunaScoreRings: View {
                     Text(verbatim: v.number).font(.nuna(size: numberSize(size), weight: .bold, design: NunaType.design))
                         .tracking(nunaTrackingNumber(numberSize(size))).foregroundStyle(NunaPalette.textPrimary).minimumScaleFactor(0.6).lineLimit(1)
                     if !v.unit.isEmpty && v.number != "–" {
-                        // DIN figure face in full ink, like the ring on the Recovery page, at 68% of the figure.
-                        Text(verbatim: v.unit).font(.nuna(size: numberSize(size) * 0.68, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
+                        // DIN figure face in full ink, like the ring on the Recovery page, at 74% of the figure.
+                        Text(verbatim: v.unit).font(.nuna(size: numberSize(size) * 0.74, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                     }
                 }
                 .opacity(Double(figure))
@@ -197,10 +198,10 @@ struct NunaScoreRings: View {
 
 /// Places one score's three parts for a collapse of `t` (0 full, 1 small): the ring, the name that sits under it, and the name that sits beside the
 /// small ring. The ring's centre runs from the middle of the item to where the ring-and-name pair sits when centred; the name under the ring stays
-/// 12 pt below it; the name beside it is never nearer than 8 pt to the ring's edge, so it slides out from behind the ring and cannot overlap it.
+/// 10 pt below it; the name beside it is never nearer than 8 pt to the ring's edge, so it slides out from behind the ring and cannot overlap it.
 private struct NunaScoreItemLayout: Layout {
     var t: CGFloat
-    private let fullRing: CGFloat = 92, smallRing: CGFloat = 30, gap: CGFloat = 12, side: CGFloat = 8
+    private let fullRing: CGFloat = 92, smallRing: CGFloat = 30, gap: CGFloat = 10, side: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let ring = subviews[0].sizeThatFits(.unspecified)
