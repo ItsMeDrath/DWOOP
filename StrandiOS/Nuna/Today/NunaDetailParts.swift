@@ -354,6 +354,8 @@ struct NunaScoreHero<Note: View>: View {
     var ringLevel: NunaLevel?
     /// The ring's diameter (300 by default); the stroke and the figures inside scale with it.
     var ringSize: CGFloat = 300
+    /// Enlarges the figure and its unit only (1.2 on the Recovery and Strain pages).
+    var figureScale: CGFloat = 1
     /// The info state, when the screen owns the button; nil keeps the hero's own.
     var externalInfo: Binding<Bool>?
     @State private var ownInfo = false
@@ -361,10 +363,10 @@ struct NunaScoreHero<Note: View>: View {
 
     init(caption: LocalizedStringKey, chip: LocalizedStringKey? = nil, chipColor: Color? = nil, fraction: Double, number: String,
          unit: String = "", suffix: String = "", name: LocalizedStringKey, nameColor: Color? = nil, gradient: [Color]? = nil, target: ClosedRange<Double>? = nil, color: Color, hasNote: Bool = true,
-         showsCaptionRow: Bool = true, ringTitle: LocalizedStringKey? = nil, ringWordmark: Bool = false, ringLevel: NunaLevel? = nil, ringSize: CGFloat = 300, info: Binding<Bool>? = nil, @ViewBuilder note: () -> Note) {
+         showsCaptionRow: Bool = true, ringTitle: LocalizedStringKey? = nil, ringWordmark: Bool = false, ringLevel: NunaLevel? = nil, ringSize: CGFloat = 300, figureScale: CGFloat = 1, info: Binding<Bool>? = nil, @ViewBuilder note: () -> Note) {
         self.caption = caption; self.chip = chip; self.chipColor = chipColor; self.fraction = fraction; self.number = number
         self.unit = unit; self.suffix = suffix; self.name = name; self.nameColor = nameColor; self.gradient = gradient; self.target = target; self.color = color; self.hasNote = hasNote; self.note = note()
-        self.showsCaptionRow = showsCaptionRow; self.ringTitle = ringTitle; self.ringWordmark = ringWordmark; self.ringLevel = ringLevel; self.ringSize = ringSize; self.externalInfo = info
+        self.showsCaptionRow = showsCaptionRow; self.ringTitle = ringTitle; self.ringWordmark = ringWordmark; self.ringLevel = ringLevel; self.ringSize = ringSize; self.figureScale = figureScale; self.externalInfo = info
     }
 
     var body: some View {
@@ -392,10 +394,10 @@ struct NunaScoreHero<Note: View>: View {
                         Text(ringTitle).font(.nuna(size: 22 * ringSize / 300, weight: .medium)).tracking(3).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                     }
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(verbatim: number).font(.nuna(size: 84 * ringSize / 300, weight: .bold, design: NunaType.design)).tracking(nunaTrackingNumber(84 * ringSize / 300))
+                        Text(verbatim: number).font(.nuna(size: 84 * figureScale * ringSize / 300, weight: .bold, design: NunaType.design)).tracking(nunaTrackingNumber(84 * figureScale * ringSize / 300))
                             .foregroundStyle(NunaPalette.textPrimary).minimumScaleFactor(0.5).lineLimit(1)
                         if !unit.isEmpty && number != "–" {
-                            Text(verbatim: unit).font(.nuna(size: 34 * ringSize / 300, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
+                            Text(verbatim: unit).font(.nuna(size: 34 * figureScale * ringSize / 300, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                         }
                     }
                     if !suffix.isEmpty { Text(verbatim: suffix).font(.nuna(size: 13, weight: .bold)).foregroundStyle(NunaPalette.textSecondary) }

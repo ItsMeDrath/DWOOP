@@ -136,7 +136,8 @@ struct NunaScoreRings: View {
                     Text(verbatim: v.number).font(.nuna(size: numberSize(size), weight: .bold, design: NunaType.design))
                         .tracking(nunaTrackingNumber(numberSize(size))).foregroundStyle(NunaPalette.textPrimary).minimumScaleFactor(0.6).lineLimit(1)
                     if !v.unit.isEmpty && v.number != "–" {
-                        Text(verbatim: v.unit).font(.nuna(size: numberSize(size) * 0.68, weight: .bold)).foregroundStyle(NunaPalette.textPrimary.opacity(0.85))
+                        // Same unit-to-figure proportion and face as the ring on the Recovery page (34:84).
+                        Text(verbatim: v.unit).font(.nuna(size: numberSize(size) * 34 / 84, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                     }
                 }
                 .opacity(Double(figure))
