@@ -271,7 +271,7 @@ struct NunaTodayActivities: View {
             // Recovery work (breathwork, a cold shower, a sauna) is not Effort: a lighter blue tile that says how long it lasted.
             let recovery = NunaActivityKind.isCharge(w.sport)
             NavigationLink(value: NunaWorkoutRoute.summary(NunaWorkoutKey(startTs: w.startTs, sport: w.sport, source: w.source))) {
-                rowBody(tint: NunaScoreStyle.effortRing, tile: recovery ? Self.recoveryBlue : NunaPalette.effortModerate,
+                rowBody(tint: recovery ? Self.recoveryBlue : NunaScoreStyle.effortRing, tile: recovery ? Self.recoveryBlue : NunaPalette.effortModerate,
                         icon: strength ? "dumbbell.fill" : (recovery ? ActivitySport.symbol(for: w.sport) : sportSymbol(w.sport)),
                         drawn: w.sport,
                         figure: recovery ? Self.hoursAndMinutes((w.durationS ?? Double(w.endTs - w.startTs)) / 60) : workoutFigure(w),
@@ -284,7 +284,7 @@ struct NunaTodayActivities: View {
     private static var recoveryBlue: Color { NunaPalette.recoveryBlue }
 
     /// A tile in neutral grey (icon and figure), the name, when it began and ended, and a thin line with a dot at each end: the
-    /// Strain blue for every activity (sleep keeps the Rest colour).
+    /// Strain blue for every Strain activity (sleep keeps the Rest colour, recovery its light blue).
     private func rowBody(tint: Color, tile: Color, icon: String, drawn: String? = nil, figure: String, name: Text, start: Date, end: Date) -> some View {
         // Row 56 pt: a 95 x 40 pt tile 8 pt in (icon and figure centred in it), the name 16 pt after it, the two times at the right in grey DIN Bold,
         // and a 28 pt line with a dot at each end, its right edge 12 pt from the row's.
