@@ -8,6 +8,7 @@ struct NunaMeView: View {
     /// Opened from the profile page: it then has a way back, as the Settings tab does not need.
     var pushed = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         ScrollView {
@@ -29,7 +30,7 @@ struct NunaMeView: View {
                 NunaSettingsHeading("Support").padding(.top, 34).padding(.bottom, 12)
                 VStack(spacing: 10) {
                     NunaSettingsLink(route: .howItWorks, icon: "questionmark.circle", title: "How it works", subtitle: "How your scores are worked out")
-                    NunaSettingsLink(route: .feedback, icon: "bubble.left.and.bubble.right", title: "Feedback", subtitle: "Tell us what you think")
+                    Button { if let url = URL(string: "https://support.whoop.com/s/?language=en_US") { openURL(url) } } label: { NunaSettingsCardRow(icon: "bubble.left.and.bubble.right", title: "Feedback", subtitle: "WHOOP Support") }.buttonStyle(.plain)
                     NunaSettingsLink(route: .about, icon: NunaIcons.about, title: "About")
                 }
                 Text(verbatim: AppVersion.installed).font(.nuna(size: 13, weight: .semibold)).tracking(0).foregroundStyle(NunaPalette.textMuted).textCase(nil)
@@ -57,7 +58,7 @@ enum NunaMeRoute: Hashable {
     case search
     case applications
     /// The new Settings structure: the profile page, the App Settings list, the levels, and the two Support pages.
-    case profile, appSettings, levels, howItWorks, dayStreak, feedback
+    case profile, appSettings, levels, howItWorks, dayStreak
     /// The Settings list, pushed from the profile page.
     case settings
 }
@@ -109,7 +110,6 @@ extension View {
             case .appSettings: NunaAppSettingsView()
             case .levels: NunaLevelsView()
             case .howItWorks: NunaHowItWorksView()
-            case .feedback: NunaFeedbackView()
             case .dayStreak: NunaDayStreakView()
             case .settings: NunaMeView(pushed: true)
             } }
