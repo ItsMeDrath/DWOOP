@@ -657,8 +657,8 @@ private struct StressHeroGauge: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let radius = min(size.width * 0.43, size.height * 0.60)
-            let center = CGPoint(x: size.width / 2, y: size.height * 0.62)
+            let radius = min(size.width * 0.43, size.height * 0.56)
+            let center = CGPoint(x: size.width / 2, y: size.height * 0.58)
             let markerAngle = Angle(degrees: 150 + 240 * fraction)
             let markerPoint = CGPoint(
                 x: center.x + radius * cos(markerAngle.radians),
@@ -667,8 +667,9 @@ private struct StressHeroGauge: View {
 
             ZStack {
                 StressGaugeArc()
-                    .stroke(StressRamp.gradient.opacity(0.20),
+                    .stroke(StressRamp.gradient,
                             style: StrokeStyle(lineWidth: 28, lineCap: .round))
+                    .opacity(0.20)
                     .frame(width: radius * 2, height: radius * 2)
                     .position(center)
 
@@ -700,7 +701,7 @@ private struct StressHeroGauge: View {
                 Text("0.0")
                     .font(StrandFont.rounded(14, weight: .medium))
                     .foregroundStyle(StrandPalette.textTertiary)
-                    .position(x: center.x - radius * 0.88, y: center.y + radius * 0.64)
+                    .position(x: center.x - radius * 0.88, y: center.y + radius * 0.58)
 
                 Text("3.0")
                     .font(StrandFont.rounded(14, weight: .medium))
