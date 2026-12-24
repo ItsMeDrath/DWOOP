@@ -571,7 +571,7 @@ struct RootTabView: View {
         .tabItem {
             if icon == "sparkles" {
                 Label { Text(title) } icon: {
-                    Image("WHOOPCoachLogo").renderingMode(.original).resizable().scaledToFit().opacity(0.8)
+                    Image("WHOOPCoachLogo").renderingMode(.original).resizable().scaledToFit().colorMultiply(Color(white: 0.8))
                 }
             } else {
                 Label(title, systemImage: icon)
