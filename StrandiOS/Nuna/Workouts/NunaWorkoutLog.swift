@@ -570,7 +570,7 @@ struct NunaWorkoutLogStats: View {
         let kind = NunaWorkoutSportKind.of(row.sport)
         let treadmill = StravaActivityType.isTreadmill(row.sport)
         let ground = Self.coversGround(row.sport)
-        let onFoot = kind == .onFoot || treadmill
+        let onFoot = WorkoutCatalog.tracksSteps(row.sport)
         var out: [Tile] = []
 
         if ground {

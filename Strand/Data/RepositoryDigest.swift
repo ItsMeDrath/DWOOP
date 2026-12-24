@@ -257,15 +257,14 @@ extension Repository {
 
     // MARK: Workout figures
 
-    /// Write the step count onto walks, runs and hikes. A recorded session is saved without one and the summary counts it from the raw
+    /// Write the step count onto every activity whose summary shows Steps. A recorded session is saved without one and the summary counts it from the raw
     /// rows, which are trimmed, so it has to be kept on the workout first. The other figures (heart rate, calories, distance, Strain)
     /// are on the row already. Runs after a session, before every trim and with the hourly maintenance.
     func saveWorkoutSteps() async {
         guard let store = await ensureStore() else { return }
         let now = Int(Date().timeIntervalSince1970)
         for w in await workoutRows() where w.endTs <= now && w.endTs > w.startTs {
-            let s = w.sport.lowercased()
-            guard WorkoutCatalog.isOnFoot(w.sport) || ["walk", "run", "hik", "ruck", "treadmill", "nordic", "snowshoe"].contains(where: { s.contains($0) }) else { continue }
+            guard WorkoutCatalog.tracksSteps(w.sport) else { continue }
             // A recorded session is counted again while its raw rows are still here, as the strap may sync the rest later.
             let recent = now - w.endTs < Repository.digestRawOffsetDays * 86_400
             guard w.steps == nil || (w.source == "manual" && recent) else { continue }

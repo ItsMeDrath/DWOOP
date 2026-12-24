@@ -263,6 +263,14 @@ enum WorkoutCatalog {
         return onFootSportNames.contains { $0.caseInsensitiveCompare(q) == .orderedSame }
     }
 
+    /// Whether the summary shows Steps for this sport, and so whether the count is kept on the workout. The one rule for both.
+    static func tracksSteps(_ sportName: String) -> Bool {
+        let s = sportName.lowercased().trimmingCharacters(in: .whitespaces)
+        if s.contains("treadmill") { return true }
+        if s.contains("swim") || (s.contains("row") && !s.contains("arrow")) || s.contains("cycl") || s.contains("bik") || s.contains("spinning") { return false }
+        return isOnFoot(sportName) || ["ruck", "nordic", "snowshoe", "walk", "run", "hik"].contains { s.contains($0) }
+    }
+
     /// Sports that record a route and so show the "Track route" switch on the start screen. GPS is on by default; switching it off
     /// records no location (a treadmill or an indoor session).
     static func canTrackRoute(_ sportName: String) -> Bool {
