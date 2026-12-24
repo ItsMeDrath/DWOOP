@@ -711,6 +711,9 @@ struct NunaStressMonitorChart: View {
     /// The Today card's cut of the chart: smaller figures (DIN Bold), a shorter plot and the line running to the edge of the card.
     var compact = false
 
+    /// Told the level under the finger while the chart is held, and nil when it is let go.
+    var onScrub: ((Double?) -> Void)?
+
     @State private var scrubX: CGFloat?
 
     private func clock(_ ts: Int) -> String {
@@ -827,8 +830,13 @@ struct NunaStressMonitorChart: View {
             }
             .contentShape(Rectangle())
             .gesture(reads ? LongPressGesture(minimumDuration: 0.2).sequenced(before: DragGesture(minimumDistance: 0))
-                .onChanged { value in if case .second(true, let drag?) = value { scrubX = drag.location.x } }
-                .onEnded { _ in scrubX = nil } : nil)
+                .onChanged { value in
+                    if case .second(true, let drag?) = value {
+                        scrubX = drag.location.x
+                        onScrub?(nearest(scored, to: drag.location.x, x: x)?.level)
+                    }
+                }
+                .onEnded { _ in scrubX = nil; onScrub?(nil) } : nil)
         }
         .accessibilityHidden(true)
     }

@@ -1348,6 +1348,8 @@ struct NunaStressDetailView: View {
     @State private var showCoach = false
     @State private var showInfo = false
     @State private var showSettings = false
+    /// The level held on the chart; the gauge shows it until the finger lifts.
+    @State private var scrubbed: Double?
 
     /// The chart's last drawing per day and refresh, so the screen opens with it in place and the reading then refreshes quietly.
     private struct ChartSnapshot { var trail: WhoopStress.Result?; var workouts: [WorkoutRow]; var domain: ClosedRange<Int>?; var sleep: OverviewHRChart.SleepSpan? }
@@ -1361,12 +1363,6 @@ struct NunaStressDetailView: View {
     }
 
     private func color(_ v: Double) -> Color { NunaStressBand.color(for: v) }
-
-    /// Clock time of the latest reading on the curve, for today only.
-    private var gaugeTime: String? {
-        guard day.isToday, let ts = day.stressCurve?.hours.last(where: { $0.level != nil })?.startTs else { return nil }
-        return NunaSleepFormat.clock(Date(timeIntervalSince1970: TimeInterval(ts)))
-    }
 
     /// Whether the Stress card is shown on Today. The same switch as hiding it in Today's edit mode.
     private var cardShown: Binding<Bool> {
@@ -1395,7 +1391,7 @@ struct NunaStressDetailView: View {
     }
 
     var body: some View {
-        let score = gaugeValue
+        let score = scrubbed.map { min(max($0, 0), 3) } ?? gaugeValue
         let tint: Color = score.map(color) ?? NunaPalette.textPrimary
         NunaDetailScreen("Stress monitor", trailing: AnyView(settingsButton), centersTitle: true) {
             if !day.stressStatus.isReady {
@@ -1412,7 +1408,7 @@ struct NunaStressDetailView: View {
             dayStepper
             VStack(spacing: 10) {
                 NunaStressGauge(value: score, level: score.map { $0 < 1 ? "Low" : ($0 < 2 ? "Medium" : "High") },
-                                levelColor: tint, time: gaugeTime, onInfo: { withAnimation { showInfo.toggle() } }, height: 205)
+                                levelColor: tint, time: nil, onInfo: { withAnimation { showInfo.toggle() } }, height: 205)
                 if showInfo {
                     Text("0 to 3 against your own baseline from your last 14 nights. Under 1 is low, 1 to 2 medium, above 2 high. Exercise counts toward Total day but is eased toward neutral, and stays out of Non-activity.")
                         .font(.nuna(size: 13, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
@@ -1567,7 +1563,7 @@ struct NunaStressDetailView: View {
     private var stressChart: some View {
         NunaStressMonitorChart(points: trail?.chartPoints ?? [], workouts: trailWorkouts, showsNow: day.isToday,
                                sleep: sleepSpan.map { Int($0.start.timeIntervalSince1970)...Int($0.end.timeIntervalSince1970) },
-                               zoomed: false, onZoom: { showZoom = true }, reads: true, domain: chartDomain)
+                               zoomed: false, onZoom: { showZoom = true }, reads: true, domain: chartDomain, onScrub: { scrubbed = $0 })
             .frame(height: 230)
     }
 

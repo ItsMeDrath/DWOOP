@@ -486,11 +486,12 @@ struct NunaStressGauge: View {
     private var start: Double { compact ? 159 : 140 }
     private var span: Double { compact ? 222 : 260 }
     private var numberSize: CGFloat { compact ? 60 : 64 }
-    /// Blue, green, yellow and amber along the arc. An angular gradient runs round the whole circle from 3 o'clock, so the colours are
+    /// Blue on the left, green across the top and amber on the right. An angular gradient runs round the whole circle from 3 o'clock, so the colours are
     /// placed by the angle the arc covers (it starts low on the left and ends low on the right, past 12 o'clock).
     private var stops: Gradient {
-        let ramp: [Gradient.Stop] = [.init(color: NunaStressBand.low, location: 0), .init(color: NunaStressBand.medium, location: 0.38),
-                                     .init(color: NunaPalette.effort, location: 0.7), .init(color: NunaStressBand.high, location: 1)]
+        let ramp: [Gradient.Stop] = [.init(color: NunaStressBand.low, location: 0), .init(color: NunaStressBand.medium, location: 0.36),
+                                     .init(color: NunaStressBand.medium, location: 0.64), .init(color: NunaStressBand.high, location: 0.82),
+                                     .init(color: NunaStressBand.high, location: 1)]
         var out: [Gradient.Stop] = []
         for d in stride(from: 0.0, through: 360.0, by: 2.0) {
             var rel = (d - start).truncatingRemainder(dividingBy: 360)
@@ -514,16 +515,17 @@ struct NunaStressGauge: View {
                         let c = CGPoint(x: geo.size.width / 2, y: compact ? r + lw + 2 : geo.size.height / 2 + 6)
                         let f = max(0, min(1, (value ?? 0) / 3))
                         let a = Angle.degrees(start + span * f).radians
-                        let m = CGPoint(x: c.x + r * CGFloat(cos(a)), y: c.y + r * CGFloat(sin(a)))
+                        // A wide dim band with a thin bright line along its outer edge. The outer edge stays where the dial's was.
+                        let outer = r + lw / 2
+                        let band: CGFloat = 13, rim: CGFloat = 3.5
+                        let colors = AngularGradient(gradient: stops, center: .center)
+                        let bandStyle = StrokeStyle(lineWidth: band, lineCap: .round)
                         ZStack {
-                            arc(c, r, 1).stroke(AngularGradient(gradient: stops, center: .center),
-                                                style: StrokeStyle(lineWidth: lw, lineCap: .round)).opacity(0.3)
+                            arc(c, outer - band / 2, 1).stroke(colors, style: bandStyle).opacity(0.26)
+                            arc(c, outer - rim / 2, 1).stroke(colors, style: StrokeStyle(lineWidth: rim, lineCap: .round))
+                                .mask(arc(c, outer - band / 2, 1).stroke(Color.white, style: bandStyle))
                             if value != nil {
-                                arc(c, r, f).stroke(AngularGradient(gradient: stops, center: .center),
-                                                    style: StrokeStyle(lineWidth: lw, lineCap: .round))
-                                streak(from: m, toward: c, along: a, length: 44)
-                                RoundedRectangle(cornerRadius: 3, style: .continuous).fill(NunaPalette.textPrimary)
-                                    .frame(width: 6, height: 24).rotationEffect(.radians(a + .pi / 2)).position(m)
+                                marker(c, outer: outer, along: a, in: geo.size)
                             }
                             VStack(spacing: 6) {
                                 Text(verbatim: value.map { String(format: "%.1f", locale: AppLanguage.activeLocale, $0) } ?? "–")
@@ -534,7 +536,7 @@ struct NunaStressGauge: View {
                             .position(x: c.x, y: compact ? c.y : c.y - 6)
                             ForEach([("0.0", start), ("3.0", start + span)], id: \.0) { label, deg in
                                 let rad = Angle.degrees(deg).radians
-                                Text(verbatim: label).font(.nuna(size: 15, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
+                                Text(verbatim: label).font(.nuna(size: 15, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).textCase(nil)
                                     .position(x: c.x + r * CGFloat(cos(rad)), y: c.y + r * CGFloat(sin(rad)) + (compact ? 20 : 30))
                             }
                         }
@@ -559,14 +561,23 @@ struct NunaStressGauge: View {
         return p
     }
 
-    /// A short motion streak behind the marker, drawn toward the centre of the gauge.
-    private func streak(from m: CGPoint, toward c: CGPoint, along a: Double, length: CGFloat) -> some View {
-        let end = CGPoint(x: m.x - length * CGFloat(cos(a)), y: m.y - length * CGFloat(sin(a)))
-        return Path { p in p.move(to: m); p.addLine(to: end) }
-            .stroke(LinearGradient(colors: [NunaPalette.textPrimary.opacity(0.85), NunaPalette.textPrimary.opacity(0)], startPoint: UnitPoint(x: 0.5, y: 0.5), endPoint: UnitPoint(x: 0.5, y: 0.5)),
-                    style: StrokeStyle(lineWidth: 6, lineCap: .round))
-            .mask(LinearGradient(colors: [.white, .clear], startPoint: UnitPoint(x: m.x / max(c.x * 2, 1), y: m.y / max(c.y * 2, 1)),
-                                 endPoint: UnitPoint(x: end.x / max(c.x * 2, 1), y: end.y / max(c.y * 2, 1))))
+    /// The reading: a short white bar across the rim, with a tail that fades toward the centre of the gauge.
+    private func marker(_ c: CGPoint, outer: CGFloat, along a: Double, in size: CGSize) -> some View {
+        let dx = CGFloat(cos(a)), dy = CGFloat(sin(a))
+        func point(_ radius: CGFloat, _ aside: CGFloat) -> CGPoint {
+            CGPoint(x: c.x + radius * dx - aside * dy, y: c.y + radius * dy + aside * dx)
+        }
+        let near = outer - 4, far = outer - 42
+        return ZStack {
+            Path { p in
+                p.move(to: point(near, -3.5)); p.addLine(to: point(near, 3.5))
+                p.addLine(to: point(far, 1.5)); p.addLine(to: point(far, -1.5)); p.closeSubpath()
+            }
+            .fill(RadialGradient(colors: [NunaPalette.textPrimary.opacity(0), NunaPalette.textPrimary.opacity(0.7)],
+                                 center: UnitPoint(x: c.x / max(size.width, 1), y: c.y / max(size.height, 1)), startRadius: far, endRadius: near))
+            RoundedRectangle(cornerRadius: 2, style: .continuous).fill(NunaPalette.textPrimary)
+                .frame(width: 10, height: 7).rotationEffect(.radians(a)).position(point(outer, 0))
+        }
     }
 }
 #endif
