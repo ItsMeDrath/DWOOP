@@ -188,7 +188,7 @@ struct NunaRestDetailView: View {
                       name: "Sleep performance",
                       color: Self.ringBlue, hasNote: againstRecent != nil,
                       showsCaptionRow: false, ringWordmark: true, ringLevel: rest.map { NunaLevel.of($0, sufficientFrom: 70, optimalFrom: 85) },
-                      ringSize: 252, info: $showInfo) {
+                      ringSize: 252, figureScale: 1.2, info: $showInfo) {
             if let d = againstRecent {
                 Text(verbatim: comparison(d)).font(.nuna(size: 14.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true).textCase(nil)
