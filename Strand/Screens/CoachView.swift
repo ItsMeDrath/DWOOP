@@ -187,13 +187,6 @@ struct CoachView: View {
             }
             #endif
         }
-#if os(iOS)
-        // Subtle 20% black tint across the WHOOP Coach tab; leaves interaction unchanged.
-        .overlay {
-            Color.black.opacity(0.2)
-                .allowsHitTesting(false)
-        }
-#endif
         // macOS only. On iOS these two live in `connectionMenu` instead, because this bar is hidden for
         // a primary tab root and VISIBLE in the pillar sheet, so leaving them here would render nothing
         // on the Coach tab and a duplicate of the menu in the sheet. One control per platform, reachable
