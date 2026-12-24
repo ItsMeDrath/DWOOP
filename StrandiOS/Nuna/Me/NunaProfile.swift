@@ -278,6 +278,18 @@ struct NunaProfileSnapshot: Codable {
     var sleepScores: [String: Double] = [:]
     /// What the sleep scores were read for; while it matches, the sleep history is not read again.
     var sleepKey = ""
+    /// The sleeps and activities the page was drawn from (`key`); it is only redrawn when they differ.
+    var dataKey = ""
+
+    /// Changes with a new, edited or removed sleep (and the Recovery it gets) or activity. Today's steps and live Strain do not move it.
+    static func key(sleeps: [CachedSleepSession], days: [DailyMetric], workouts: [WorkoutRow]) -> String {
+        var h: UInt64 = 14695981039346656037
+        func mix(_ s: String) { for b in s.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 } }
+        for s in sleeps.sorted(by: { $0.startTs < $1.startTs }) { mix("s\(s.startTs)|\(s.endTs)|\(s.startTsAdjusted ?? 0)|\(s.userEdited);") }
+        for d in days.sorted(by: { $0.day < $1.day }) where d.recovery != nil { mix("r\(d.day)|\((d.recovery ?? 0).rounded());") }
+        for w in workouts.sorted(by: { ($0.startTs, $0.sport) < ($1.startTs, $1.sport) }) { mix("w\(w.startTs)|\(w.endTs)|\(w.sport)|\((w.strain ?? -1).rounded());") }
+        return String(h, radix: 16)
+    }
 
     private static let url: URL? = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
         .appendingPathComponent("nuna-profile-snapshot.json")
@@ -355,7 +367,7 @@ struct NunaProfileView: View {
     @EnvironmentObject private var updateStore: UpdateStore
     @State private var showInbox = false
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.whoop.rawValue
-    @State private var workouts: [WorkoutRow] = NunaProfileSnapshot.current.workouts
+    @State private var snapshot = NunaProfileSnapshot.current
     /// Starts from the last age worked out, so the card is filled on the first frame; the task below refreshes it.
     @State private var whoopAge: Double? = NunaHealthspan.lastBodyAge
     @StateObject private var sleepModel = NunaSleepModel.shared
@@ -368,8 +380,9 @@ struct NunaProfileView: View {
 
     private var scale: EffortScale { UnitPrefs.resolveEffortScale(effortScaleRaw) }
     private var cal: Calendar { Calendar.current }
-    /// The kept days until the repository has loaded.
-    private var allDays: [DailyMetric] { (repo.loaded ? repo.days : NunaProfileSnapshot.current.days).sorted { $0.day < $1.day } }
+    /// The kept days and activities; the repository's own only before anything has been kept.
+    private var allDays: [DailyMetric] { (snapshot.dataKey.isEmpty ? repo.days : snapshot.days).sorted { $0.day < $1.day } }
+    private var workouts: [WorkoutRow] { snapshot.workouts }
     private var recoveries: Int { allDays.filter { $0.recovery != nil }.count }
     private var level: Int { NunaLevels.level(for: recoveries) }
     private var whoopAgeGap: Int? {
@@ -420,28 +433,33 @@ struct NunaProfileView: View {
         .task(id: repo.refreshSeq) { await refresh() }
     }
 
-    /// Runs behind what is already on screen. The sleep history, the slow read, is only gone through when the sleep itself has changed.
+    /// Runs behind what is already on screen, and only redraws it for a new, edited or removed sleep or activity.
     private func refresh() async {
         guard repo.loaded else { return }
-        // The WHOOP Age card first: it used to wait for the workouts and a sleep load over the whole history.
+        // WHOOP Age keeps its own weekly schedule.
         whoopAge = await NunaHealthspan.latest(repo: repo, profile: profile)?.bodyAge
         let rows = await repo.workoutRows()
-        if rows != workouts { workouts = rows }
-        let historyDays = max(repo.days.count + 7, 60)
-        let sleepKey = "\(repo.sleepSignature())-\(NunaNapPrefs.autoDetect)"
+        let dataKey = NunaProfileSnapshot.key(sleeps: repo.sleeps, days: repo.days, workouts: rows)
+        guard !Task.isCancelled, dataKey != NunaProfileSnapshot.current.dataKey else {
+            snapshot = NunaProfileSnapshot.current
+            return
+        }
         var next = NunaProfileSnapshot.current
+        let sleepKey = "\(repo.sleepSignature())-\(NunaNapPrefs.autoDetect)"
         if next.sleepKey != sleepKey {
-            await sleepModel.load(repo: repo, historyDays: historyDays, includeMotion: false)
+            await sleepModel.load(repo: repo, historyDays: max(repo.days.count + 7, 60), includeMotion: false)
             // A newer refresh cancels this one; it must not mark a half-finished read as done.
             guard !Task.isCancelled, sleepModel.loaded else { return }
-            next.sleepScores.merge(sleepModel.scoresByDay()) { _, new in new }
             next.sleepKey = sleepKey
         }
+        next.sleepScores = NunaProfileSnapshot.scores(sleepModel)
         next.days = repo.days
         next.workouts = rows
         next.consistency = repo.importedSleep.compactMapValues(\.consistencyPct)
+        next.dataKey = dataKey
         NunaProfileSnapshot.current = next
         NunaProfileSnapshot.save()
+        snapshot = next
     }
 
     // MARK: Identity
@@ -585,12 +603,12 @@ struct NunaProfileView: View {
 
     // MARK: Achievements
 
-    private var sleepScores: [String: Double] { NunaProfileSnapshot.scores(sleepModel) }
+    private var sleepScores: [String: Double] { snapshot.dataKey.isEmpty ? NunaProfileSnapshot.scores(sleepModel) : snapshot.sleepScores }
 
     private var achievements: some View {
         // The exact same Sleep Score source NunaAchievementsView builds its list from (never the imported WHOOP sleep_performance):
         // a badge count must agree wherever it is shown.
-        let consistency = repo.loaded ? repo.importedSleep.compactMapValues(\.consistencyPct) : NunaProfileSnapshot.current.consistency
+        let consistency = snapshot.dataKey.isEmpty ? repo.importedSleep.compactMapValues(\.consistencyPct) : snapshot.consistency
         let list = NunaAchievementCatalog.build(days: allDays, workouts: workouts, consistency: consistency,
                                                   performance: sleepScores,
                                                   healthspanAgeOffset: NunaAchievementCatalog.healthspanAgeOffset(age: profile.age, bodyAge: whoopAge))
