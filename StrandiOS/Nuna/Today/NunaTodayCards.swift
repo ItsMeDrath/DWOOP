@@ -174,17 +174,17 @@ struct NunaScoreRings: View {
         switch kind {
         case .charge:
             let pct = charge.pct
-            // Display at most 99, while retaining the actual score for the ring fill.
+            // Display at most 99, and fill the ring to the same figure, so a 99 leaves its gap.
             let displayedPct = pct.map { Int(UnitFormatter.recoveryDisplayValue($0).rounded()) }.map(Double.init)
             // Classify the score using the same rounded percentage shown in the ring.
             let state: LocalizedStringKey = displayedPct.map { $0 >= 67 ? "Ready" : ($0 >= 34 ? "Moderate" : "Low") } ?? "No data"
-            return RingValues(fraction: (pct ?? 0) / 100, color: displayedPct.map(nunaChargeColor) ?? NunaPalette.scoreHigh, textColor: displayedPct.map(nunaChargeTextColor) ?? NunaPalette.scoreHigh,
+            return RingValues(fraction: (displayedPct ?? 0) / 100, color: displayedPct.map(nunaChargeColor) ?? NunaPalette.scoreHigh, textColor: displayedPct.map(nunaChargeTextColor) ?? NunaPalette.scoreHigh,
                               number: displayedPct.map { "\(Int($0))" } ?? "–", unit: "%",
                               label: "Recovery", state: state, route: HeroRingMetric.charge)
         case .effort:
             let text = effort.map { UnitFormatter.effortDisplay($0, scale: effortScale) } ?? "–"
             let state: LocalizedStringKey = effort.map { $0 < 33 ? "Light" : ($0 < 66 ? "Moderate" : "High") } ?? "No data"
-            return RingValues(fraction: (effort ?? 0) / 100, color: NunaScoreStyle.effortRing, textColor: effort.map(nunaEffortTextColor) ?? NunaPalette.effortModerate,
+            return RingValues(fraction: min(effort ?? 0, 99) / 100, color: NunaScoreStyle.effortRing, textColor: effort.map(nunaEffortTextColor) ?? NunaPalette.effortModerate,
                               number: text, unit: "", label: "Strain", state: state, route: HeroRingMetric.effort,
                               target: nunaEffortTargetFractions(charge: charge.pct))
         case .rest:

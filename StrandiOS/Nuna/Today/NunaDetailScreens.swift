@@ -258,7 +258,7 @@ struct NunaEffortDetailView: View {
         NunaDetailScreen(NunaSelectedDay.caption(offset: router.todayDayOffset, today: "Today"),
                          trailing: AnyView(NunaInfoButton(isOn: $showInfo)), centersTitle: true) {
             NunaScoreHero(caption: "",
-                          fraction: (day.effort ?? 0) / 100,
+                          fraction: min(day.effort ?? 0, 99) / 100,  // The figure tops out at 99, and the ring with it.
                           number: day.effort.map { UnitFormatter.effortDisplay($0, scale: scale) } ?? "–",
                           name: "Strain", target: nunaEffortTargetFractions(charge: day.charge.pct),
                           color: NunaScoreStyle.effortRing,
