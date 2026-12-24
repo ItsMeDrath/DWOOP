@@ -40,6 +40,8 @@ struct StressView: View {
     @State private var daytime: DaytimeStress.Result?
     /// Drives the Breathe sheet presented from the sustained-stress suggestion.
     @State private var showBreathe = false
+    /// Temporary graph selection; nil follows the latest available intraday reading.
+    @State private var selectedTimelineStress: Double? = nil
 
     /// ADDITIVE, on-demand advanced readouts, computed live from the SAME day's R-R the
     /// daytime timeline already reads. These do NOT feed the 0..3 score or the timeline; they
@@ -181,7 +183,12 @@ struct StressView: View {
         VStack(alignment: .leading, spacing: NoopMetrics.sectionSpacing) {
 
             // 1. HERO — the liquid stress-level vessel + band + one plain-English line, all in one card.
-            heroCard(model)
+            heroCard(
+                model,
+                score: selectedTimelineStress
+                    ?? daytime.flatMap { StressDayCurve.latestLevel($0) }
+                    ?? model.score
+            )
                 .staggeredAppear(index: 0)
 
             // 1b. ADVANCED HRV readouts (additive, on-demand). A separate, clearly-labelled card
@@ -264,7 +271,11 @@ struct StressView: View {
                     // The SLIDING series, not the bare hours (#2144). Everything that COUNTS hours
                     // keeps reading `hours`: the totals bar's shares still have to sum to the day.
                     // Only the line and its ruler follow the finer read.
-                    DaytimeLoadLine(hours: day.timeline)
+                    DaytimeLoadLine(
+                        hours: day.timeline,
+                        onSelection: { selectedTimelineStress = $0 },
+                        onDragEnded: { selectedTimelineStress = nil }
+                    )
 
                     // Hour ruler under the line (first / midday / last covered hour).
                     if let lo = day.timeline.first?.hour, let hi = day.timeline.last?.hour {
@@ -356,33 +367,23 @@ struct StressView: View {
     // "of 3" over it (the Today HeroScoreCell / Live BPM-gauge idiom). The band pill sits top-trailing and
     // one plain-English line explains the number below. Frosted card, liquid finish.
 
-    private func heroCard(_ model: StressModel) -> some View {
-        NoopCard(tint: StressRamp.calm) {
+    private func heroCard(_ model: StressModel, score: Double) -> some View {
+        let band = StressBand(score: score)
+        return NoopCard(tint: StressRamp.color(score)) {
             VStack(alignment: .leading, spacing: NoopMetrics.cardInnerSpacing) {
                 HStack {
                     Text("Stress monitor").strandOverline()
                     Spacer()
-                    StatePill("\(model.band.title)", tone: model.band.tone, showsDot: true)
+                    StatePill("\(band.title)", tone: band.tone, showsDot: true)
                 }
 
-                HStack(alignment: .center, spacing: NoopMetrics.space5) {
-                    // The stress-level vessel: fills to score/3, tinted to the live band, the value
-                    // counting up over it. Taps splash the gauge (the numeral is hit-transparent).
-                    StressHeroGauge(score: model.score, tint: StressRamp.color(model.score))
+                StressHeroGauge(score: score, tint: StressRamp.color(score))
+                    .frame(maxWidth: .infinity)
 
-                    VStack(alignment: .leading, spacing: NoopMetrics.space1) {
-                        Text(model.band.title)
-                            .font(StrandFont.overline)
-                            .tracking(StrandFont.overlineTracking)
-                            .foregroundStyle(StressRamp.color(model.score))
-                        // One plain-English line beside the gauge.
-                        Text(model.explanation)
-                            .font(StrandFont.subhead)
-                            .foregroundStyle(StrandPalette.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
-                }
+                Text(model.explanation)
+                    .font(StrandFont.subhead)
+                    .foregroundStyle(StrandPalette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -648,33 +649,84 @@ struct StressView: View {
 /// CountUpText self-animates the number roll; the numeral is hit-transparent so a tap reaches the
 /// vessel and splashes it.
 private struct StressHeroGauge: View {
-    let score: Double        // 0–3
+    let score: Double
     let tint: Color
 
-    private var frac: Double { max(0, min(1, score / 3.0)) }
+    private var fraction: Double { min(max(score / 3.0, 0), 1) }
 
     var body: some View {
-        ZStack {
-            LiquidVessel(value: frac, tint: tint, animated: true)
-                .frame(width: 104, height: 104)
-            VStack(spacing: 0) {
-                // CountUpText self-animates (counts up from 0 on appear, re-rolls on value change),
-                // so the score is passed straight through — no external roll state needed.
-                CountUpText(
-                    value: score,
-                    format: { StressTrace.formatLevel($0) },
-                    font: StrandFont.rounded(34, weight: .bold),
-                    color: .white
-                )
-                .shadow(color: .black.opacity(0.5), radius: 6, y: 1)
-                Text("of 3")
-                    .font(StrandFont.caption)
-                    .foregroundStyle(StrandPalette.textSecondary)
+        GeometryReader { geo in
+            let size = geo.size
+            let radius = min(size.width * 0.43, size.height * 0.60)
+            let center = CGPoint(x: size.width / 2, y: size.height * 0.62)
+            let markerAngle = Angle(degrees: 150 + 240 * fraction)
+            let markerPoint = CGPoint(
+                x: center.x + radius * cos(markerAngle.radians),
+                y: center.y + radius * sin(markerAngle.radians)
+            )
+
+            ZStack {
+                StressGaugeArc()
+                    .stroke(StressRamp.gradient.opacity(0.20),
+                            style: StrokeStyle(lineWidth: 28, lineCap: .round))
+                    .frame(width: radius * 2, height: radius * 2)
+                    .position(center)
+
+                StressGaugeArc()
+                    .stroke(StressRamp.gradient,
+                            style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .frame(width: radius * 2, height: radius * 2)
+                    .position(center)
+
+                Capsule()
+                    .fill(Color.white)
+                    .frame(width: 8, height: 28)
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                    .rotationEffect(.degrees(150 + 240 * fraction + 90))
+                    .position(markerPoint)
+
+                VStack(spacing: 2) {
+                    Text(StressTrace.formatLevel(score))
+                        .font(StrandFont.rounded(54, weight: .bold))
+                        .foregroundStyle(.white)
+                        .contentTransition(.numericText())
+                    Text(StressBand(score: score).title)
+                        .font(StrandFont.rounded(17, weight: .semibold))
+                        .tracking(1.8)
+                        .foregroundStyle(tint)
+                }
+                .position(x: center.x, y: center.y + radius * 0.10)
+
+                Text("0.0")
+                    .font(StrandFont.rounded(14, weight: .medium))
+                    .foregroundStyle(StrandPalette.textTertiary)
+                    .position(x: center.x - radius * 0.88, y: center.y + radius * 0.64)
+
+                Text("3.0")
+                    .font(StrandFont.rounded(14, weight: .medium))
+                    .foregroundStyle(StrandPalette.textTertiary)
+                    .position(x: center.x + radius * 0.88, y: center.y + radius * 0.64)
             }
-            .allowsHitTesting(false)   // taps fall through to the vessel → splash
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(height: 226)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "Stress \(StressTrace.formatLevel(score)) of 3"))
+        .accessibilityLabel(String(localized: "Stress \(StressTrace.formatLevel(score)) of 3, \(StressBand(score: score).title)"))
+    }
+}
+
+private struct StressGaugeArc: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let radius = min(rect.width, rect.height) / 2
+        path.addArc(
+            center: CGPoint(x: rect.midX, y: rect.midY),
+            radius: radius,
+            startAngle: .degrees(150),
+            endAngle: .degrees(390),
+            clockwise: false
+        )
+        return path
     }
 }
 
@@ -1066,7 +1118,10 @@ enum StressMath {
 
 struct DaytimeLoadLine: View {
     let hours: [DaytimeStress.HourPoint]
+    var onSelection: (Double) -> Void = { _ in }
+    var onDragEnded: () -> Void = {}
 
+    @State private var selectedIndex: Int?
     private let chartHeight: CGFloat = 78
 
     var body: some View {
@@ -1130,6 +1185,44 @@ struct DaytimeLoadLine: View {
                             .position(x: only.0, y: only.1)
                     }
                 }
+
+                if let selectedIndex,
+                   hours.indices.contains(selectedIndex),
+                   let level = hours[selectedIndex].level {
+                    let x = hours.count <= 1 ? w / 2 : w * CGFloat(selectedIndex) / CGFloat(hours.count - 1)
+                    let markerY = y(level)
+                    Path { p in
+                        p.move(to: CGPoint(x: x, y: 0))
+                        p.addLine(to: CGPoint(x: x, y: h))
+                    }
+                    .stroke(Color.white.opacity(0.72), lineWidth: 1)
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 9, height: 9)
+                        .shadow(color: .black.opacity(0.35), radius: 2)
+                        .position(x: x, y: markerY)
+                }
+
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+                            .onChanged { value in
+                                guard w > 0, !hours.isEmpty else { return }
+                                let progress = min(max(value.location.x / w, 0), 1)
+                                let target = Int((progress * CGFloat(max(hours.count - 1, 0))).rounded())
+                                guard let nearest = hours.indices
+                                    .filter({ hours[$0].level != nil })
+                                    .min(by: { abs($0 - target) < abs($1 - target) }),
+                                      let level = hours[nearest].level else { return }
+                                selectedIndex = nearest
+                                onSelection(min(max(level, 0), 3))
+                            }
+                            .onEnded { _ in
+                                selectedIndex = nil
+                                onDragEnded()
+                            }
+                    )
             }
         }
         .frame(height: chartHeight)
