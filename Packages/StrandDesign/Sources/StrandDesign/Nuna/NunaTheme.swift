@@ -503,6 +503,51 @@ public enum NunaRingStroke {
     public static func width(_ asked: CGFloat) -> CGFloat { max(2.5, asked * scale) }
 }
 
+/// The filled part of a ring, as a band centred on the circle that fits the frame. It runs from angle 0 for `fraction` of a turn and ends
+/// exactly there: its ends are flat, with corners rounded by 30% of the band's width, so nothing reaches past the value.
+struct NunaRingArc: Shape {
+    var fraction: Double
+    let lineWidth: CGFloat
+
+    var animatableData: Double {
+        get { fraction }
+        set { fraction = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let centre = CGPoint(x: rect.midX, y: rect.midY)
+        let middle = min(rect.width, rect.height) / 2
+        guard fraction > 0, middle > lineWidth / 2 else { return Path() }
+        if fraction >= 1 {
+            let circle = CGRect(x: centre.x - middle, y: centre.y - middle, width: middle * 2, height: middle * 2)
+            return Path(ellipseIn: circle).strokedPath(StrokeStyle(lineWidth: lineWidth))
+        }
+        let outer = Double(middle + lineWidth / 2), inner = Double(middle - lineWidth / 2)
+        let sweep = fraction * 2 * .pi
+        // A very short arc takes smaller corners, so the two ends never cross.
+        let half = sin(min(sweep / 2, .pi / 4))
+        let corner = min(Double(lineWidth) * 0.3, inner * half / (1 - half))
+        // The angle each corner takes up on the outer and inner edge.
+        let outerInset = asin(corner / (outer - corner)), innerInset = asin(corner / (inner + corner))
+
+        func point(_ radius: Double, _ angle: Double) -> CGPoint {
+            CGPoint(x: centre.x + CGFloat(radius * cos(angle)), y: centre.y + CGFloat(radius * sin(angle)))
+        }
+        var path = Path()
+        func arc(_ at: CGPoint, _ radius: Double, _ from: Double, _ to: Double, backwards: Bool = false) {
+            path.addArc(center: at, radius: CGFloat(radius), startAngle: .radians(from), endAngle: .radians(to), clockwise: backwards)
+        }
+        arc(centre, outer, outerInset, sweep - outerInset)
+        arc(point(outer - corner, sweep - outerInset), corner, sweep - outerInset, sweep + .pi / 2)
+        arc(point(inner + corner, sweep - innerInset), corner, sweep + .pi / 2, sweep - innerInset + .pi)
+        arc(centre, inner, sweep - innerInset, innerInset, backwards: true)
+        arc(point(inner + corner, innerInset), corner, innerInset + .pi, 1.5 * .pi)
+        arc(point(outer - corner, outerInset), corner, -.pi / 2, outerInset)
+        path.closeSubpath()
+        return path
+    }
+}
+
 public struct NunaRingGauge<Center: View>: View {
     private let fraction: Double
     private let color: Color
@@ -532,9 +577,10 @@ public struct NunaRingGauge<Center: View>: View {
                     .stroke(Color.gray.opacity(0.5), style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
                     .rotationEffect(.degrees(-90))
             }
-            Circle().trim(from: 0, to: fraction)
-                .stroke(gradient.map { AnyShapeStyle(AngularGradient(colors: $0, center: .center, startAngle: .degrees(0), endAngle: .degrees(max(360 * fraction, 1)))) }
-                        ?? AnyShapeStyle(color), style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+            // Flat ends with small rounded corners, both inside the arc: it starts at 12 o'clock and stops at the value.
+            NunaRingArc(fraction: fraction, lineWidth: lineWidth)
+                .fill(gradient.map { AnyShapeStyle(AngularGradient(colors: $0, center: .center, startAngle: .degrees(0), endAngle: .degrees(max(360 * fraction, 1)))) }
+                      ?? AnyShapeStyle(color))
                 .rotationEffect(.degrees(-90))
             if let at = marker ?? (midMark ? target.map { ($0.lowerBound + $0.upperBound) / 2 } : nil) {
                 // The aim: a short white mark across the ring, in the middle of the grey stretch (or at the wearer's own aim).
