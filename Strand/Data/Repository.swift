@@ -3268,6 +3268,15 @@ final class Repository: ObservableObject {
     ///    history is never touched.
     func saveManualWorkout(_ row: WorkoutRow, replacing old: WorkoutRow? = nil) async {
         guard let store = await ensureStore() else { return }
+        // New times mean a new step count, when the raw rows for them are still here.
+        var row = row
+        if let old, old.startTs != row.startTs || old.endTs != row.endTs, row.steps != nil,
+           let ticks = await strapStepTicks(from: row.startTs, to: row.endTs) {
+            row = WorkoutRow(startTs: row.startTs, endTs: row.endTs, sport: row.sport, source: row.source, durationS: row.durationS,
+                             energyKcal: row.energyKcal, avgHr: row.avgHr, maxHr: row.maxHr, strain: row.strain, distanceM: row.distanceM,
+                             zonesJSON: row.zonesJSON, notes: row.notes,
+                             steps: Int((Double(ticks) / ProfileStore.fixedStepTicksPerStep).rounded()))
+        }
         if let old, WorkoutSource.classify(old.source) == .detected {
             // Write the replacement first. If that insert fails, the grandfathered source row and its
             // visibility remain untouched; a failed explicit edit must not turn into data loss.

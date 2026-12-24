@@ -3,6 +3,9 @@ import WhoopStore
 import WhoopProtocol
 import StrandAnalytics
 import StrandDesign
+#if os(iOS)
+import CoreMotion
+#endif
 
 /// Day digests: a compact stand-in for per-second raw rows once a day is older than the rescore window.
 ///
@@ -252,6 +255,34 @@ extension Repository {
         return true
     }
 
+    // MARK: Workout figures
+
+    /// Write the step count onto walks, runs and hikes. A recorded session is saved without one and the summary counts it from the raw
+    /// rows, which are trimmed, so it has to be kept on the workout first. The other figures (heart rate, calories, distance, Strain)
+    /// are on the row already. Runs after a session, before every trim and with the hourly maintenance.
+    func saveWorkoutSteps() async {
+        guard let store = await ensureStore() else { return }
+        let now = Int(Date().timeIntervalSince1970)
+        for w in await workoutRows() where w.endTs <= now && w.endTs > w.startTs {
+            let s = w.sport.lowercased()
+            guard WorkoutCatalog.isOnFoot(w.sport) || ["walk", "run", "hik", "ruck", "treadmill", "nordic", "snowshoe"].contains(where: { s.contains($0) }) else { continue }
+            // A recorded session is counted again while its raw rows are still here, as the strap may sync the rest later.
+            let recent = now - w.endTs < Repository.digestRawOffsetDays * 86_400
+            guard w.steps == nil || (w.source == "manual" && recent) else { continue }
+            var count: Int?
+            if let ticks = await strapStepTicks(from: w.startTs, to: w.endTs) {
+                count = Int((Double(ticks) / ProfileStore.fixedStepTicksPerStep).rounded())
+            }
+            #if os(iOS)
+            // The iPhone's own counter keeps about a week. Never prompt for Motion access from here.
+            if count == nil, now - w.startTs < 7 * 86_400, CMPedometer.authorizationStatus() == .authorized {
+                count = await WorkoutPedometer.steps(fromSec: w.startTs, toSec: w.endTs)
+            }
+            #endif
+            if let count, count > 0 { _ = try? await store.raiseWorkoutSteps(startTs: w.startTs, sport: w.sport, steps: count) }
+        }
+    }
+
     // MARK: Trim (opt-in)
 
     nonisolated static var digestTrimEnabled: Bool {
@@ -264,6 +295,7 @@ extension Repository {
         guard Self.digestTrimEnabled, let store = await ensureStore() else { return 0 }
         let ids = rawPhysiologyReadIds(store: store)
         guard !ids.isEmpty else { return 0 }
+        await saveWorkoutSteps()
         let firstTrim = Self.digestRawOffsetDays + 1                 // offset ≥ 16
         let oldest = Self.dayBounds(offset: Self.digestScanDays)
         let newest = Self.dayBounds(offset: firstTrim)
@@ -288,6 +320,7 @@ extension Repository {
         let nowT = Date().timeIntervalSince1970
         guard nowT - last > 3_600 else { return }
         defaults.set(nowT, forKey: Self.digestLastRunDefaultsKey)
+        await saveWorkoutSteps()
         await sealDayDigests()
         let trimmed = await trimSealedRawDays()
         // Hand the freed pages back to the OS, but only when it is worth it and there is room to do it.

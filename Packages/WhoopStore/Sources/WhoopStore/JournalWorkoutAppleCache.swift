@@ -169,13 +169,25 @@ extension WhoopStore {
                         distanceM = excluded.distanceM,
                         zonesJSON = excluded.zonesJSON,
                         notes = excluded.notes,
-                        steps = excluded.steps
+                        steps = COALESCE(excluded.steps, workout.steps)
                     """, arguments: [deviceId, r.startTs, r.endTs, r.sport, r.source, r.durationS,
                                      r.energyKcal, r.avgHr, r.maxHr, r.strain, r.distanceM,
                                      r.zonesJSON, r.notes, r.steps])
                 n += db.changesCount
             }
             return n
+        }
+    }
+
+    /// Keep a step count on a saved workout, under whichever device id holds it. It only ever raises the stored figure, so a count taken
+    /// from a half-synced strap never replaces a fuller one.
+    @discardableResult
+    public func raiseWorkoutSteps(startTs: Int, sport: String, steps: Int) async throws -> Int {
+        try syncWrite { db in
+            try db.execute(sql: """
+                UPDATE workout SET steps = ? WHERE startTs = ? AND sport = ? AND (steps IS NULL OR steps < ?)
+                """, arguments: [steps, startTs, sport, steps])
+            return db.changesCount
         }
     }
 
