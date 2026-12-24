@@ -378,6 +378,7 @@ struct StressView: View {
                 }
 
                 StressHeroGauge(score: score, tint: StressRamp.color(score))
+                    .frame(width: 104, height: 104)
                     .frame(maxWidth: .infinity)
 
                 Text(model.explanation)
@@ -657,8 +658,8 @@ private struct StressHeroGauge: View {
     var body: some View {
         GeometryReader { geo in
             let size = geo.size
-            let radius = min(size.width * 0.43, size.height * 0.56)
-            let center = CGPoint(x: size.width / 2, y: size.height * 0.58)
+            let radius = min(size.width * 0.40, size.height * 0.40)
+            let center = CGPoint(x: size.width / 2, y: size.height * 0.53)
             let markerAngle = Angle(degrees: 150 + 240 * fraction)
             let markerPoint = CGPoint(
                 x: center.x + radius * cos(markerAngle.radians),
@@ -668,40 +669,40 @@ private struct StressHeroGauge: View {
             ZStack {
                 StressGaugeArc()
                     .stroke(StressRamp.gradient,
-                            style: StrokeStyle(lineWidth: 28, lineCap: .round))
+                            style: StrokeStyle(lineWidth: 10, lineCap: .round))
                     .opacity(0.20)
                     .frame(width: radius * 2, height: radius * 2)
                     .position(center)
 
                 StressGaugeArc()
                     .stroke(StressRamp.gradient,
-                            style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                            style: StrokeStyle(lineWidth: 3, lineCap: .round))
                     .frame(width: radius * 2, height: radius * 2)
                     .position(center)
 
                 Capsule()
                     .fill(Color.white)
-                    .frame(width: 8, height: 28)
+                    .frame(width: 4, height: 12)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
                     .rotationEffect(.degrees(150 + 240 * fraction + 90))
                     .position(markerPoint)
 
                 VStack(spacing: 2) {
                     Text(StressTrace.formatLevel(score))
-                        .font(StrandFont.rounded(54, weight: .bold))
+                        .font(StrandFont.rounded(34, weight: .bold))
                         .foregroundStyle(.white)
                         .contentTransition(.numericText())
                     Text(StressBand(score: score).title)
-                        .font(StrandFont.rounded(17, weight: .semibold))
-                        .tracking(1.8)
+                        .font(StrandFont.rounded(9, weight: .semibold))
+                        .tracking(0.8)
                         .foregroundStyle(tint)
                 }
-                .position(x: center.x, y: center.y + radius * 0.10)
+                .position(x: center.x, y: center.y + radius * 0.08)
 
                 Text("0.0")
-                    .font(StrandFont.rounded(14, weight: .medium))
+                    .font(StrandFont.rounded(8, weight: .medium))
                     .foregroundStyle(StrandPalette.textTertiary)
-                    .position(x: center.x - radius * 0.88, y: center.y + radius * 0.58)
+                    .position(x: center.x - radius * 0.92, y: center.y + radius * 0.60)
 
                 Text("3.0")
                     .font(StrandFont.rounded(14, weight: .medium))
@@ -710,7 +711,7 @@ private struct StressHeroGauge: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(height: 226)
+        .frame(width: 104, height: 104)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Stress \(StressTrace.formatLevel(score)) of 3, \(StressBand(score: score).title)"))
     }
