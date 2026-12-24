@@ -271,7 +271,7 @@ struct NunaTodayActivities: View {
             // Recovery work (breathwork, a cold shower, a sauna) is not Effort: a lighter blue tile that says how long it lasted.
             let recovery = NunaActivityKind.isCharge(w.sport)
             NavigationLink(value: NunaWorkoutRoute.summary(NunaWorkoutKey(startTs: w.startTs, sport: w.sport, source: w.source))) {
-                rowBody(tint: recovery ? Self.recoveryBlue : effortTint(w.strain), tile: recovery ? Self.recoveryBlue : NunaPalette.effortModerate,
+                rowBody(tint: NunaScoreStyle.effortRing, tile: recovery ? Self.recoveryBlue : NunaPalette.effortModerate,
                         icon: strength ? "dumbbell.fill" : (recovery ? ActivitySport.symbol(for: w.sport) : sportSymbol(w.sport)),
                         drawn: w.sport,
                         figure: recovery ? Self.hoursAndMinutes((w.durationS ?? Double(w.endTs - w.startTs)) / 60) : workoutFigure(w),
@@ -283,8 +283,8 @@ struct NunaTodayActivities: View {
     /// The tile and line of a recovery activity: a light blue, apart from the Effort blue.
     private static var recoveryBlue: Color { NunaPalette.recoveryBlue }
 
-    /// A tile in neutral grey (icon and figure), the name, when it began and ended, and a thin line with a dot at each end whose colour
-    /// follows the Effort of the workout (sleep keeps the Rest colour).
+    /// A tile in neutral grey (icon and figure), the name, when it began and ended, and a thin line with a dot at each end: the
+    /// Strain blue for every activity (sleep keeps the Rest colour).
     private func rowBody(tint: Color, tile: Color, icon: String, drawn: String? = nil, figure: String, name: Text, start: Date, end: Date) -> some View {
         // Row 56 pt: a 95 x 40 pt tile 8 pt in (icon and figure centred in it), the name 16 pt after it, the two times at the right in grey DIN Bold,
         // and a 28 pt line with a dot at each end, its right edge 12 pt from the row's.
@@ -324,17 +324,6 @@ struct NunaTodayActivities: View {
         if Calendar.current.isDate(d, inSameDayAs: dayStart) { return clock }
         let f = DateFormatter(); f.locale = AppLanguage.activeLocale; f.setLocalizedDateFormatFromTemplate("EEE")
         return "[" + f.string(from: d) + "] " + clock
-    }
-
-    /// From light to heavy on the stored 0 to 100 Effort: Rest colour, Effort colour, amber, then red.
-    private func effortTint(_ stored: Double?) -> Color {
-        guard let stored else { return NunaPalette.textMuted }
-        switch stored {
-        case ..<10: return NunaPalette.rest
-        case ..<25: return NunaPalette.effort
-        case ..<40: return NunaPalette.warning
-        default: return NunaPalette.alert
-        }
     }
 
     /// Sleep as hours and minutes ("6:50"); the span of the night when the daily figure is not there.
