@@ -174,11 +174,11 @@ struct NunaScoreRings: View {
         switch kind {
         case .charge:
             let pct = charge.pct
-            // Display at most 99, and fill the ring to the same figure, so a 99 leaves its gap.
+            // Display at most 99, while retaining the actual score for the ring fill.
             let displayedPct = pct.map { Int(UnitFormatter.recoveryDisplayValue($0).rounded()) }.map(Double.init)
             // Classify the score using the same rounded percentage shown in the ring.
             let state: LocalizedStringKey = displayedPct.map { $0 >= 67 ? "Ready" : ($0 >= 34 ? "Moderate" : "Low") } ?? "No data"
-            return RingValues(fraction: (displayedPct ?? 0) / 100, color: displayedPct.map(nunaChargeColor) ?? NunaPalette.scoreHigh, textColor: displayedPct.map(nunaChargeTextColor) ?? NunaPalette.scoreHigh,
+            return RingValues(fraction: (pct ?? 0) / 100, color: displayedPct.map(nunaChargeColor) ?? NunaPalette.scoreHigh, textColor: displayedPct.map(nunaChargeTextColor) ?? NunaPalette.scoreHigh,
                               number: displayedPct.map { "\(Int($0))" } ?? "–", unit: "%",
                               label: "Recovery", state: state, route: HeroRingMetric.charge)
         case .effort:
