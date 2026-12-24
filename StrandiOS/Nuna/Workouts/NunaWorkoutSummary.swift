@@ -58,8 +58,7 @@ struct NunaWorkoutSummaryView: View {
             if let r = m.row(key) {
                 await data.load(startTs: r.startTs, endTs: r.endTs, sport: r.sport, source: r.source, knownSteps: r.steps, repo: repo, zoneSet: profile.hrZoneSet, ticksPerStep: profile.stepTicksPerStep)
                 stravaState = NunaStravaCheck.state(r)
-                let z = NunaWorkoutZoneMath.minutes(r, measured: data.zoneMin)
-                stress = NunaLowIntensity.applies(row: r, zoneMinutes: z, hasHeartRate: data.hr.count >= 2, hasRoute: data.route.count >= 2)
+                stress = NunaLowIntensity.applies(row: r, hasRoute: data.route.count >= 2)
                     ? await NunaWorkoutStress.series(repo: repo, from: r.startTs, to: r.endTs) : []
                 // A session that has just finished is read against the conditions now, when none was taken near it.
                 if Int(Date().timeIntervalSince1970) - r.endTs < 90 * 60, environment.snapshot(near: (r.startTs + r.endTs) / 2) == nil {
@@ -98,17 +97,18 @@ struct NunaWorkoutSummaryView: View {
         let averages = NunaWorkoutAverages(for: r, in: m.rows)
         let shown = NunaTreadmillEstimate.filled(r, steps: data.steps)
         let mapped = data.route.count >= 2
-        if NunaLowIntensity.applies(row: r, zoneMinutes: mins, hasHeartRate: data.hr.count >= 2, hasRoute: mapped) {
+        if NunaLowIntensity.applies(row: r, hasRoute: mapped) {
             lowContent(r, shown: shown.row, mins: mins, averages: averages)
         } else {
             NunaWorkoutLogFigures(row: r, averages: averages, steps: data.steps)
-            if mapped {
-                // With a map: the heart rate and its zones first, then the route, then the key statistics.
+            if mapped || !NunaWorkoutKind.isStrength(r) {
+                // The heart rate and its zones first, then the route when one was recorded, then the key statistics.
                 heartRateAndZones(r, mins: mins)
-                zoneFootnote
-                NunaWorkoutRouteCard(points: data.route, row: shown.row, elevationGainM: data.elevationGainM, onShare: { Task { await exportFile(r, gpx: true) } })
-                NunaWorkoutLogStats(row: shown.row, steps: data.steps, averages: averages, distanceEstimated: shown.estimated, routeShown: true, stepsAtTop: data.steps != nil)
+                if mins?.contains(where: { $0 > 0 }) ?? false { zoneFootnote }
+                if mapped { NunaWorkoutRouteCard(points: data.route, row: shown.row, elevationGainM: data.elevationGainM, onShare: { Task { await exportFile(r, gpx: true) } }) }
+                NunaWorkoutLogStats(row: shown.row, steps: data.steps, averages: averages, distanceEstimated: shown.estimated, routeShown: mapped, stepsAtTop: data.steps != nil)
             } else {
+                // Strength work logged without sets keeps the statistics ahead of the heart rate.
                 NunaWorkoutLogStats(row: shown.row, steps: data.steps, averages: averages, distanceEstimated: shown.estimated, routeShown: false, stepsAtTop: data.steps != nil)
                 heartRateAndZones(r, mins: mins)
             }
@@ -139,8 +139,8 @@ struct NunaWorkoutSummaryView: View {
 
     // MARK: Low intensity
 
-    /// A session in which the heart rate stayed in zone 0 and zone 1: the minutes and the stress change, Anya's line, the stress and the heart
-    /// rate on two tabs, the milestone, the heart-rate figures and the impact on recovery.
+    /// A recovery activity: the minutes and the stress change, Anya's line, the stress and the heart rate on two tabs, the heart-rate figures
+    /// and the impact on recovery.
     @ViewBuilder private func lowContent(_ r: WorkoutRow, shown: WorkoutRow, mins: [Double]?, averages: NunaWorkoutAverages?) -> some View {
         NunaLowFigures(row: r, averages: averages, stress: stress)
         if let line = anyaLine(shown, mins: mins, averages: averages) { NunaAnyaCard(verbatim: line.headline, detail: line.detail) { showCoach = true } }
@@ -153,7 +153,6 @@ struct NunaWorkoutSummaryView: View {
             if data.hr.count >= 2 { NunaWorkoutHRArea(buckets: data.hr, start: r.startTs, end: r.endTs, around: data.hrAround, plotHeight: 200) }
             else { Text("There is no heart rate for this session.").font(.nuna(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil) }
         }
-        NunaActivityMilestoneCard(count: m.rows.filter { $0.sport == r.sport && $0.startTs <= r.startTs }.count)
         NunaSessionMetrics(items: sessionMetrics(r, averages: averages))
         NunaActivityImpactCard(impact: NunaActivityImpact.compute(row: r, rows: m.rows, days: repo.days))
     }

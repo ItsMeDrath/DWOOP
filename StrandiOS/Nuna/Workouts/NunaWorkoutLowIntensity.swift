@@ -11,12 +11,10 @@ import WhoopStore
 // MARK: - What counts as a low-intensity session
 
 enum NunaLowIntensity {
-    /// Every session that has a heart rate and no map and is not strength work: stretching, yoga, HIIT, a class, a treadmill run. Those with a
-    /// route have the map layout, gym sessions their own, and a session with no heart rate the plain one.
-    static func applies(row: WorkoutRow, zoneMinutes: [Double]?, hasHeartRate: Bool, hasRoute: Bool) -> Bool {
-        // Recovery work has this layout with or without a heart rate; the rest need one.
-        if NunaActivityKind.isCharge(row.sport) { return !hasRoute }
-        return hasHeartRate && !hasRoute && !NunaWorkoutKind.isStrength(row)
+    /// Recovery work only (breathwork, a sauna, a cold shower), for its stress chart. Every other activity has the workout layout, with the map
+    /// card when a route was recorded.
+    static func applies(row: WorkoutRow, hasRoute: Bool) -> Bool {
+        NunaActivityKind.isCharge(row.sport) && !hasRoute
     }
 }
 
@@ -203,57 +201,6 @@ struct NunaWorkoutStressArea: View {
 
     private func value(_ level: Double) -> some View {
         Text(verbatim: NunaWorkoutStress.text(level)).font(.nuna(size: 18, weight: .heavy)).foregroundStyle(NunaPalette.textPrimary)
-    }
-}
-
-// MARK: - Milestone
-
-/// "4/5, 1 more until your next milestone": the sessions of this activity so far against the next round number, in an outlined card with a
-/// locked badge at the left.
-struct NunaActivityMilestoneCard: View {
-    let count: Int
-    private static let marks = [5, 10, 25, 50, 100, 250, 500, 1000]
-
-    var body: some View {
-        let next = Self.marks.first { $0 > count } ?? (count + 1)
-        HStack(spacing: 18) {
-            badge.frame(width: 60, height: 60)
-            VStack(alignment: .leading, spacing: 8) {
-                (Text(verbatim: "\(count)").foregroundStyle(NunaPalette.effortModerate) + Text(verbatim: "/\(next)").foregroundStyle(NunaPalette.textPrimary))
-                    .font(.nuna(size: 20, weight: .heavy))
-                Text(verbatim: String(localized: "\(next - count) more until your next milestone")).font(.nuna(size: 14, weight: .regular)).textCase(nil)
-                    .foregroundStyle(NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(NunaPalette.textPrimary.opacity(0.14))
-                        Rectangle().fill(NunaPalette.effortModerate).frame(width: geo.size.width * CGFloat(min(1, Double(count) / Double(next))))
-                    }
-                }
-                .frame(height: 6)
-            }
-        }
-        .padding(.horizontal, 18).padding(.vertical, 18)
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(NunaPalette.textPrimary.opacity(0.16), lineWidth: 1.5))
-    }
-
-    /// A scalloped dark disc with a lock: the badge is not earned yet.
-    private var badge: some View {
-        ZStack {
-            Canvas { ctx, size in
-                let c = CGPoint(x: size.width / 2, y: size.height / 2), r = size.width / 2 - 1
-                var p = Path()
-                for i in 0...180 {
-                    let a = Double(i) / 180 * 2 * Double.pi
-                    let rr = r * (1 + 0.035 * sin(28 * a)) * 0.96
-                    let pt = CGPoint(x: c.x + rr * CGFloat(cos(a)), y: c.y + rr * CGFloat(sin(a)))
-                    i == 0 ? p.move(to: pt) : p.addLine(to: pt)
-                }
-                p.closeSubpath()
-                ctx.fill(p, with: .color(Color(white: 0.05)))
-                ctx.stroke(p, with: .color(NunaPalette.textPrimary.opacity(0.15)), lineWidth: 1)
-            }
-            Image(systemName: "lock.fill").font(.system(size: 24, weight: .regular)).foregroundStyle(NunaPalette.textSecondary)
-        }
     }
 }
 
