@@ -94,13 +94,13 @@ struct NunaScoreRings: View {
     @ViewBuilder private func item(_ kind: Kind) -> some View {
         let v = values(kind)
         let t = min(max(collapse, 0), 1)
-        let size = lerp(92, 30)
+        let size = lerp(88, 30)
         ringLink(v.route) {
             NunaScoreItemLayout(t: t) {
                 ringView(v, size: size)
                 // The name with a chevron after it: the ring opens its page. Gone by a third of the way.
                 HStack(spacing: 4) {
-                    Text(verbatim: englishName(kind)).font(.nunaStrong(size: 13)).tracking(nunaTrackingLabel).textCase(.uppercase)
+                    Text(verbatim: englishName(kind)).font(.nunaStrong(size: 12)).tracking(nunaTrackingLabel).textCase(.uppercase)
                     Image(systemName: "chevron.right").font(.nuna(size: 9.5, weight: .heavy))
                         .foregroundStyle(NunaPalette.textSecondary)
                 }
@@ -108,7 +108,7 @@ struct NunaScoreRings: View {
                 .opacity(Double(max(0, 1 - t / 0.35)))
                 .accessibilityHidden(t > 0.35)
                 // The name beside the small ring, in over the last quarter.
-                Text(verbatim: englishName(kind)).font(.nunaStrong(size: 13)).tracking(nunaTrackingLabel).textCase(.uppercase)
+                Text(verbatim: englishName(kind)).font(.nunaStrong(size: 12)).tracking(nunaTrackingLabel).textCase(.uppercase)
                     .foregroundStyle(NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
                     .opacity(Double(min(max((t - 0.75) / 0.25, 0), 1)))
                     .accessibilityHidden(t < 0.75)
@@ -125,11 +125,11 @@ struct NunaScoreRings: View {
         switch kind { case .charge: return "Recovery"; case .effort: return "Strain"; case .rest: return "Sleep" }
     }
 
-    /// The figure keeps the size it had in the larger ring (30 pt) while the ring itself is smaller.
-    private func numberSize(_ ringSize: CGFloat) -> CGFloat { max(ringSize * 0.27, 31 * min(ringSize / 92, 1)) }
+    /// 27 pt in the full ring, as measured off the WHOOP app; it shrinks with the ring.
+    private func numberSize(_ ringSize: CGFloat) -> CGFloat { max(ringSize * 0.27, 27 * min(ringSize / 88, 1)) }
 
     private func ringView(_ v: RingValues, size: CGFloat) -> some View {
-        NunaRingGauge(fraction: v.fraction, color: v.color, gradient: v.gradient, target: v.target, markerExtraWidth: 0, size: size, lineWidth: max(3.5, size * 0.09) * 1.06 * 1.22) {  // matched to the reference screenshot; the outer edge is fixed, so it grows inward
+        NunaRingGauge(fraction: v.fraction, color: v.color, gradient: v.gradient, target: v.target, markerExtraWidth: 0, size: size, lineWidth: max(3.5, size * 0.09) * 1.06 * 1.19) {  // matched to the reference screenshot; the outer edge is fixed, so it grows inward
             // The figure fades out as the ring shrinks (full at 76 pt, gone at 44) instead of vanishing at one size.
             let figure = min(max((size - 44) / 32, 0), 1)
             if figure > 0.01 {
@@ -201,7 +201,7 @@ struct NunaScoreRings: View {
 /// 10 pt below it; the name beside it is never nearer than 8 pt to the ring's edge, so it slides out from behind the ring and cannot overlap it.
 private struct NunaScoreItemLayout: Layout {
     var t: CGFloat
-    private let fullRing: CGFloat = 92, smallRing: CGFloat = 30, gap: CGFloat = 10, side: CGFloat = 8
+    private let fullRing: CGFloat = 88, smallRing: CGFloat = 30, gap: CGFloat = 10, side: CGFloat = 8
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let ring = subviews[0].sizeThatFits(.unspecified)
