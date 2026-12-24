@@ -53,9 +53,9 @@ struct NunaFitnessAgeSummary: View {
     @EnvironmentObject private var profile: ProfileStore
     @AppStorage("nuna.fitnessAgeCalibratingHidden") private var calibratingHidden = false
     /// The Body Age stored each week, which the pace is read from.
-    @State private var series: [(day: String, value: Double)] = []
+    @State private var series: [(day: String, value: Double)] = NunaHealthspan.lastHistory
     /// The age of the latest 30 days, the figure on the orb: the one the fitness age page shows.
-    @State private var live: NunaHealthspanResult?
+    @State private var live: NunaHealthspanResult? = NunaHealthspan.lastResult
     @State private var loaded = false
 
     private static let dayParser: DateFormatter = {
@@ -110,7 +110,7 @@ struct NunaFitnessAgeSummary: View {
                 .frame(width: 520, height: 420).offset(y: -140).allowsHitTesting(false)
         }
         .task(id: repo.refreshSeq) {
-            series = await repo.exploreSeries(key: "body_age", source: "my-whoop", days: 200)
+            series = await NunaHealthspan.history(repo: repo, days: 200)
             live = await NunaHealthspan.latest(repo: repo, profile: profile)
             loaded = true
         }

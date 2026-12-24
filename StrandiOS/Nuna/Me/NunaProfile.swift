@@ -270,6 +270,39 @@ struct NunaAchievementBadge: View {
 
 // MARK: - Profile
 
+/// What the profile page was last drawn from, kept on disk so the page is complete on its first frame after the app is killed.
+struct NunaProfileSnapshot: Codable {
+    var days: [DailyMetric] = []
+    var workouts: [WorkoutRow] = []
+    var consistency: [String: Double] = [:]
+    var sleepScores: [String: Double] = [:]
+    /// What the sleep scores were read for; while it matches, the sleep history is not read again.
+    var sleepKey = ""
+
+    private static let url: URL? = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("nuna-profile-snapshot.json")
+
+    /// Read from disk once per launch.
+    @MainActor static var current: NunaProfileSnapshot = {
+        guard let url, let data = try? Data(contentsOf: url),
+              let value = try? JSONDecoder().decode(NunaProfileSnapshot.self, from: data) else { return NunaProfileSnapshot() }
+        return value
+    }()
+
+    @MainActor static func save() {
+        guard let url, let data = try? JSONEncoder().encode(current) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url, options: .atomic)
+    }
+
+    /// The Sleep Scores for the profile and Achievements, so their badge counts agree: what was stored, under what is loaded now.
+    @MainActor static func scores(_ model: NunaSleepModel) -> [String: Double] {
+        var all = current.sleepScores.merging(NunaSleepModel.cachedSleepScores()) { _, stored in stored }
+        if model.loaded { all.merge(model.scoresByDay()) { _, live in live } }
+        return all
+    }
+}
+
 /// The glow behind the top of the profile, in the colour of the member's own picture, fading out before the lower cards.
 private struct NunaProfileGlow: View {
     let color: Color
@@ -284,7 +317,16 @@ private struct NunaProfileGlow: View {
     }
 
     /// The picture's average colour, lifted so that a dark or dull photo still shows. Without a picture, the initials circle's coral.
-    static func color(from data: Data?) -> Color {
+    @MainActor private static var memo: (data: Data?, color: Color)?
+
+    @MainActor static func color(from data: Data?) -> Color {
+        if let memo, memo.data == data { return memo.color }
+        let color = average(of: data)
+        memo = (data, color)
+        return color
+    }
+
+    private static func average(of data: Data?) -> Color {
         let fallback = Color(red: 1, green: 0.45, blue: 0.35)
         guard let data, let image = UIImage(data: data)?.cgImage else { return fallback }
         var pixel = [UInt8](repeating: 0, count: 4)
@@ -311,10 +353,9 @@ struct NunaProfileView: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var router: NavRouter
     @EnvironmentObject private var updateStore: UpdateStore
-    @State private var glowColor = Color.clear
     @State private var showInbox = false
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.whoop.rawValue
-    @State private var workouts: [WorkoutRow] = []
+    @State private var workouts: [WorkoutRow] = NunaProfileSnapshot.current.workouts
     /// Starts from the last age worked out, so the card is filled on the first frame; the task below refreshes it.
     @State private var whoopAge: Double? = NunaHealthspan.lastBodyAge
     @StateObject private var sleepModel = NunaSleepModel.shared
@@ -327,7 +368,8 @@ struct NunaProfileView: View {
 
     private var scale: EffortScale { UnitPrefs.resolveEffortScale(effortScaleRaw) }
     private var cal: Calendar { Calendar.current }
-    private var allDays: [DailyMetric] { repo.days.sorted { $0.day < $1.day } }
+    /// The kept days until the repository has loaded.
+    private var allDays: [DailyMetric] { (repo.loaded ? repo.days : NunaProfileSnapshot.current.days).sorted { $0.day < $1.day } }
     private var recoveries: Int { allDays.filter { $0.recovery != nil }.count }
     private var level: Int { NunaLevels.level(for: recoveries) }
     private var whoopAgeGap: Int? {
@@ -373,16 +415,33 @@ struct NunaProfileView: View {
             highlights
             activitySummary
         }
-        .washed { NunaProfileGlow(color: glowColor) }
-        .task(id: profile.avatarImageData) { glowColor = NunaProfileGlow.color(from: profile.avatarImageData) }
+        .washed { NunaProfileGlow(color: NunaProfileGlow.color(from: profile.avatarImageData)) }
         .sheet(isPresented: $showInbox) { NunaUpdatesInbox(onClose: { showInbox = false }).nunaSheetChrome(detents: [.large]) }
-        .task(id: repo.refreshSeq) {
-            // The WHOOP Age card first: it used to wait for the workouts and a sleep load over the whole history.
-            let age = await NunaHealthspan.latest(repo: repo, profile: profile)
-            whoopAge = age?.bodyAge
-            workouts = await repo.workoutRows()
-            await sleepModel.load(repo: repo, historyDays: max(repo.days.count + 7, 60), includeMotion: false)
+        .task(id: repo.refreshSeq) { await refresh() }
+    }
+
+    /// Runs behind what is already on screen. The sleep history, the slow read, is only gone through when the sleep itself has changed.
+    private func refresh() async {
+        guard repo.loaded else { return }
+        // The WHOOP Age card first: it used to wait for the workouts and a sleep load over the whole history.
+        whoopAge = await NunaHealthspan.latest(repo: repo, profile: profile)?.bodyAge
+        let rows = await repo.workoutRows()
+        if rows != workouts { workouts = rows }
+        let historyDays = max(repo.days.count + 7, 60)
+        let sleepKey = "\(repo.sleepSignature())-\(NunaNapPrefs.autoDetect)"
+        var next = NunaProfileSnapshot.current
+        if next.sleepKey != sleepKey {
+            await sleepModel.load(repo: repo, historyDays: historyDays, includeMotion: false)
+            // A newer refresh cancels this one; it must not mark a half-finished read as done.
+            guard !Task.isCancelled, sleepModel.loaded else { return }
+            next.sleepScores.merge(sleepModel.scoresByDay()) { _, new in new }
+            next.sleepKey = sleepKey
         }
+        next.days = repo.days
+        next.workouts = rows
+        next.consistency = repo.importedSleep.compactMapValues(\.consistencyPct)
+        NunaProfileSnapshot.current = next
+        NunaProfileSnapshot.save()
     }
 
     // MARK: Identity
@@ -526,16 +585,13 @@ struct NunaProfileView: View {
 
     // MARK: Achievements
 
-    private func rest(_ d: DailyMetric) -> Double {
-        guard let night = sleepModel.nights.first(where: { $0.dayKey == d.day }) else { return 0 }
-        return sleepModel.sleepScore(night) ?? 0
-    }
+    private var sleepScores: [String: Double] { NunaProfileSnapshot.scores(sleepModel) }
 
     private var achievements: some View {
         // The exact same Sleep Score source NunaAchievementsView builds its list from (never the imported WHOOP sleep_performance):
         // a badge count must agree wherever it is shown.
-        let sleepScores = sleepModel.loaded ? sleepModel.scoresByDay() : NunaSleepModel.cachedSleepScores()
-        let list = NunaAchievementCatalog.build(days: allDays, workouts: workouts, consistency: repo.importedSleep.compactMapValues(\.consistencyPct),
+        let consistency = repo.loaded ? repo.importedSleep.compactMapValues(\.consistencyPct) : NunaProfileSnapshot.current.consistency
+        let list = NunaAchievementCatalog.build(days: allDays, workouts: workouts, consistency: consistency,
                                                   performance: sleepScores,
                                                   healthspanAgeOffset: NunaAchievementCatalog.healthspanAgeOffset(age: profile.age, bodyAge: whoopAge))
         // The earned ones first, then the nearest to a first level, so the row opens on what is going on.
@@ -601,6 +657,8 @@ struct NunaProfileView: View {
 
     private var highlights: some View {
         let list = days(highlightsPeriod)
+        let scores = sleepScores
+        func rest(_ d: DailyMetric) -> Double { scores[d.day] ?? 0 }
         let bestSleep = list.map(rest).max().flatMap { $0 > 0 ? $0 : nil }
         let peakRecovery = list.compactMap(\.recovery).max()
         let maxStrain = list.compactMap(\.strain).max()

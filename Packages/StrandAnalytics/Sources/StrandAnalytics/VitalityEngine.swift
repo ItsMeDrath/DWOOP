@@ -19,7 +19,7 @@ public enum VitalityEngine {
     static let vitalityPerYear = 2.5   // each year younger than your age = +2.5 Vitality points
 
     /// The wearable inputs Vitality reads. All optional — the score uses whatever is present (≥ minFactors).
-    public struct Inputs: Equatable, Sendable {
+    public struct Inputs: Codable, Equatable, Sendable {
         public var chronoAge: Double
         public var restingHR: Double?          // bpm
         public var vo2max: Double?             // ml/kg/min (e.g. from FitnessAgeEngine)
@@ -50,7 +50,7 @@ public enum VitalityEngine {
 
     /// One factor's contribution: its label and signed log-hazard vs the population reference
     /// (positive = ages you, negative = protective).
-    public struct Contribution: Equatable, Sendable {
+    public struct Contribution: Codable, Equatable, Sendable {
         public let key: String
         public let label: String
         public let lnHazard: Double

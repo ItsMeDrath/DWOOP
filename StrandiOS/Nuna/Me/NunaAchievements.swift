@@ -179,9 +179,7 @@ struct NunaAchievementsView: View {
     @State private var filter: NunaAchievementDef.Group?
 
     private var list: [NunaAchievementDef] {
-        let sleepScores = sleepModel.loaded
-            ? sleepModel.scoresByDay()
-            : NunaSleepModel.cachedSleepScores()
+        let sleepScores = NunaProfileSnapshot.scores(sleepModel)
         return NunaAchievementCatalog.build(days: repo.days, workouts: workouts,
                                              consistency: repo.importedSleep.compactMapValues(\.consistencyPct),
                                              performance: sleepScores,

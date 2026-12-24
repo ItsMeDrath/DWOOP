@@ -39,8 +39,8 @@ struct NunaFitnessAgeView: View {
     @EnvironmentObject private var profile: ProfileStore
     @Environment(\.dismiss) private var dismiss
     /// The Body Age stored each week, which the pace and the trends are read from.
-    @State private var bodyAges: [(day: String, value: Double)] = []
-    @State private var healthspan: NunaHealthspanResult?
+    @State private var bodyAges: [(day: String, value: Double)] = NunaHealthspan.lastHistory
+    @State private var healthspan: NunaHealthspanResult? = NunaHealthspan.lastResult
     @State private var loaded = false
     @State private var scrollY: CGFloat = 0
     @State private var restY: CGFloat?
@@ -129,7 +129,7 @@ struct NunaFitnessAgeView: View {
             topBar
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: repo.refreshSeq) { bodyAges = await repo.exploreSeries(key: "body_age", source: "my-whoop", days: 400) }
+        .task(id: repo.refreshSeq) { bodyAges = await NunaHealthspan.history(repo: repo, days: 400) }
         // The age of the latest 30 days: read again when the days or the profile change.
         .task(id: "\(days.last?.day ?? "")-\(days.count)-\(repo.refreshSeq)-\(profile.age)-\(profile.sex)-\(profile.waistCm)") {
             healthspan = await NunaHealthspan.latest(repo: repo, profile: profile)
