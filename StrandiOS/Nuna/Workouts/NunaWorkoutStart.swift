@@ -1774,8 +1774,8 @@ struct NunaLiveWorkoutView: View {
         }()
         let fraction = w.liveStrain / 100
         let number = String(format: "%.1f", locale: AppLanguage.activeLocale, liveActivityStrain)
-        // The gauge scales the width it is asked for by `NunaRingStroke.scale`; ask for what gives 16 / 260 of the diameter.
-        let stroke = size * (16.0 / 260.0) / NunaRingStroke.scale
+        // As thick, against the ring's diameter, as the ring on the Strain page (`NunaScoreHero`).
+        let stroke = 24.72 * 1.10 * 1.05 * 1.05 * 1.10 * (size * 1.05) / 300
         // The ring is 5% larger than `size`; the figure, wordmark and label inside stay sized by `size`.
         return NunaRingGauge(
             fraction: fraction,
