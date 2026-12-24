@@ -173,8 +173,6 @@ enum NunaMeSettingsIndex {
         .init(route: .howItWorks, title: "How scores are worked out", note: "Recovery, Strain and Sleep"),
         .init(route: .devices, title: "Models and support", note: "WHOOP 4.0, 5.0 and MG"),
         .init(route: .devices, title: "Connection help", note: "Strap not found"),
-        .init(route: .feedback, title: "Share feedback", note: "An idea, a request or a word of thanks"),
-        .init(route: .feedback, title: "Report a problem", note: "Something broke or looks wrong"),
         .init(route: .licenses, title: "Open source licenses", note: "What WHOOP is built on"),
         .init(route: .legal("disclaimer"), title: "Disclaimer", note: "Not affiliated with WHOOP, not a medical device"),
         .init(route: .legal("privacy"), title: "Privacy policy", note: "How your data is kept"),
