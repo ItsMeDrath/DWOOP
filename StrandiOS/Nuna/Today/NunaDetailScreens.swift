@@ -76,7 +76,7 @@ struct NunaChargeDetailView: View {
                           fraction: (day.charge.pct ?? latest?.value ?? 0) / 100,
                           number: (day.charge.pct ?? latest?.value).map { String(format: "%.0f", $0) } ?? "–",
                           unit: "%", name: "Recovery", color: (day.charge.pct ?? latest?.value).map(nunaChargeColor) ?? NunaPalette.charge,
-                          hasNote: hasNote, showsCaptionRow: false, ringWordmark: true, ringSize: 252, unitScale: 1.2, info: $showInfo) {
+                          hasNote: hasNote, showsCaptionRow: false, ringWordmark: true, ringSize: 252, unitScale: 1.38, info: $showInfo) {
                 if let v = day.charge.pct ?? latest?.value, let base = series.baseline {
                     let d = Int((v - base).rounded())
                     let readiness = chip.map { $0.0 + ". " } ?? ""

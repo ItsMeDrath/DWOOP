@@ -354,7 +354,7 @@ struct NunaScoreHero<Note: View>: View {
     var ringLevel: NunaLevel?
     /// The ring's diameter (300 by default); the stroke and the figures inside scale with it.
     var ringSize: CGFloat = 300
-    /// Enlarges the unit sign only, not the figure (1.2 on the Recovery and Sleep pages).
+    /// Enlarges the unit sign only, not the figure (1.38 on the Recovery and Sleep pages).
     var unitScale: CGFloat = 1
     /// The info state, when the screen owns the button; nil keeps the hero's own.
     var externalInfo: Binding<Bool>?
