@@ -549,11 +549,13 @@ struct NunaWorkoutLogStats: View {
 
     private var tiles: [Tile] {
         var out: [Tile] = []
-        let secs = row.durationS ?? Double(row.endTs - row.startTs)
-        var duration = Tile(id: "duration", icon: "clock", label: "Duration",
-                            value: NunaWorkoutLogFigures.clock(secs), unit: "")
-        if let avg = averages?.durationS { duration.pill = (secs, avg, NunaWorkoutLogFigures.clock(avg)) }
-        out.append(duration)
+        if WorkoutCatalog.tracksSteps(row.sport) {
+            let secs = row.durationS ?? Double(row.endTs - row.startTs)
+            var t = Tile(id: "duration", icon: "clock", label: "Duration",
+                         value: NunaWorkoutLogFigures.clock(secs), unit: "")
+            if let avg = averages?.durationS { t.pill = (secs, avg, NunaWorkoutLogFigures.clock(avg)) }
+            out.append(t)
+        }
         if let hr = row.avgHr {
             var t = Tile(id: "avg", icon: NunaIcons.avgHr, label: "Avg HR", value: "\(hr)", unit: "bpm")
             if let avg = averages?.avgHr { t.pill = (Double(hr), avg, "\(Int(avg.rounded())) bpm") }
