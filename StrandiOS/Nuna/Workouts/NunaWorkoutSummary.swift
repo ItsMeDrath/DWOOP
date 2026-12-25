@@ -143,6 +143,7 @@ struct NunaWorkoutSummaryView: View {
     /// rate on two tabs, the milestone, the heart-rate figures and the impact on recovery.
     @ViewBuilder private func lowContent(_ r: WorkoutRow, shown: WorkoutRow, mins: [Double]?, averages: NunaWorkoutAverages?) -> some View {
         NunaLowFigures(row: r, averages: averages, stress: stress)
+        NunaWorkoutLogStats(row: shown, steps: data.steps, averages: averages)
         if let line = anyaLine(shown, mins: mins, averages: averages) { NunaAnyaCard(verbatim: line.headline, detail: line.detail) { showCoach = true } }
         NunaCapsuleTabs(options: [(value: LowTab.stress, title: "Stress"), (value: LowTab.heartRate, title: "Heart rate")], selection: $lowTab)
         switch lowTab {
@@ -154,7 +155,6 @@ struct NunaWorkoutSummaryView: View {
             else { Text("There is no heart rate for this session.").font(.nuna(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil) }
         }
         NunaActivityMilestoneCard(count: m.rows.filter { $0.sport == r.sport && $0.startTs <= r.startTs }.count)
-        NunaSessionMetrics(items: sessionMetrics(r, averages: averages))
         NunaActivityImpactCard(impact: NunaActivityImpact.compute(row: r, rows: m.rows, days: repo.days))
     }
 

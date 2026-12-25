@@ -58,7 +58,7 @@ enum NunaTreadmillEstimate {
 enum NunaLiveMetrics {
     /// A session-window step count, preferring WHOOP's calibrated counter just like the daily readout.
     @MainActor static func steps(sport: String, from: Int, to: Int, repo: Repository, ticksPerStep: Double, requestPhonePermission: Bool = false) async -> Int? {
-        guard from < to, NunaWorkoutSportKind.of(sport) == .onFoot || StravaActivityType.isTreadmill(sport) else { return nil }
+        guard from < to, NunaWorkoutSportKind.tracksSteps(sport) else { return nil }
         if let ticks = await repo.strapStepTicks(from: from, to: to) {
             return Int((Double(ticks) / max(ticksPerStep, 0.5)).rounded())
         }

@@ -26,7 +26,7 @@ final class NunaWorkoutDetailData: ObservableObject {
 
     func load(startTs: Int, endTs: Int, sport: String, source: String, knownSteps: Int? = nil, repo: Repository, zoneSet: HRZoneSet, ticksPerStep: Double = 1) async {
         if let knownSteps { steps = knownSteps }
-        else if NunaWorkoutSportKind.of(sport) == .onFoot || StravaActivityType.isTreadmill(sport) {
+        else if NunaWorkoutSportKind.tracksSteps(sport) {
             steps = await NunaLiveMetrics.steps(sport: sport, from: startTs, to: endTs, repo: repo, ticksPerStep: ticksPerStep, requestPhonePermission: true)
         } else { steps = nil }
         // The graph averages 30 seconds for a session up to 2 hours and 1 minute for a longer one (the padded curve uses the same).
@@ -273,6 +273,13 @@ struct NunaWorkoutRouteCard: View {
 /// calories and heart rate.
 enum NunaWorkoutSportKind {
     case onFoot, cycling, swimming, rowing, otherDistance, session
+
+    /// Activities where a footfall count is meaningful and belongs in Key Statistics.
+    static func tracksSteps(_ sport: String) -> Bool {
+        let s = sport.lowercased()
+        return ["treadmill", "run", "walk", "hik", "ruck", "trek", "nordic", "snowshoe",
+                "dog walk", "race walk", "stroller walk", "stroller jog", "stadium step"].contains { s.contains($0) }
+    }
 
     static func of(_ sport: String) -> NunaWorkoutSportKind {
         let s = sport.lowercased()

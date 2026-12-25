@@ -84,13 +84,8 @@ struct NunaWorkoutLogFigures: View {
                    color: row.strain.map(nunaEffortColor) ?? NunaPalette.textPrimary,
                    pill: row.strain.flatMap { s in averages?.effort.map { avg in
                        NunaAveragePill(value: s, average: avg, text: UnitFormatter.effortDisplay(avg, scale: scale)) } })
-            if let steps {
-                figure(label: "Activity Steps", value: NunaTrendsFormat.num(Double(steps)), color: NunaPalette.textPrimary,
-                       pill: averages?.steps.map { avg in NunaAveragePill(value: Double(steps), average: avg, text: NunaTrendsFormat.num(avg)) })
-            } else {
-                figure(label: "Duration", value: Self.clock(secs), color: NunaPalette.textPrimary,
-                       pill: averages?.durationS.map { avg in NunaAveragePill(value: secs, average: avg, text: Self.clock(avg)) })
-            }
+            figure(label: "Duration", value: Self.clock(secs), color: NunaPalette.textPrimary,
+                   pill: averages?.durationS.map { avg in NunaAveragePill(value: secs, average: avg, text: Self.clock(avg)) })
         }
     }
 
@@ -534,70 +529,21 @@ struct NunaWorkoutLogStats: View {
     let row: WorkoutRow
     let steps: Int?
     let averages: NunaWorkoutAverages?
-    /// The distance (and so the pace) was worked out from steps and height, not measured.
     var distanceEstimated = false
-    /// The route card above already says distance, pace and climb: those tiles are left out here, and the rest scroll sideways.
     var routeShown = false
-    /// The steps are already one of the two figures at the top.
     var stepsAtTop = false
-    @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
-    @AppStorage(UnitPrefs.distanceSystemKey) private var distanceRaw = ""
-
-    private var system: UnitSystem { UnitPrefs.resolveDistance(system: UnitSystem(rawValue: unitSystemRaw) ?? .metric, override: distanceRaw) }
 
     private struct Tile: Identifiable {
         let id: String; let icon: String; let label: LocalizedStringKey; let value: String; let unit: String
-        /// Shown after the value, smaller (the seconds of a duration).
-        var small = ""
         var pill: (value: Double, average: Double, text: String)?
     }
 
-    static func coversGround(_ sport: String) -> Bool {
-        StravaActivityType.isTreadmill(sport) || [.onFoot, .cycling, .swimming, .rowing, .otherDistance].contains(NunaWorkoutSportKind.of(sport))
-    }
-
-    private func distanceParts(_ m: Double?) -> (String, String)? {
-        guard let m, m > 0 else { return nil }
-        if NunaWorkoutSportKind.of(row.sport) == .swimming || NunaWorkoutSportKind.of(row.sport) == .rowing {
-            return system == .imperial ? ("\(Int((m * 1.0936).rounded()))", "yd") : ("\(Int(m.rounded()))", "m")
-        }
-        return system == .imperial ? (String(format: "%.2f", locale: AppLanguage.activeLocale, m / 1609.344), "mi")
-                                   : (String(format: "%.2f", locale: AppLanguage.activeLocale, m / 1000), "km")
-    }
-
     private var tiles: [Tile] {
-        let secs = row.durationS ?? Double(row.endTs - row.startTs)
-        let kind = NunaWorkoutSportKind.of(row.sport)
-        let treadmill = StravaActivityType.isTreadmill(row.sport)
-        let ground = Self.coversGround(row.sport)
-        let onFoot = kind == .onFoot || treadmill
         var out: [Tile] = []
-
-        if ground {
-            let d = distanceParts(row.distanceM)
-            var t = Tile(id: "dist", icon: "point.topleft.down.to.point.bottomright.curvepath", label: distanceEstimated ? "Estimated distance" : "Distance", value: d?.0 ?? "–", unit: d?.1 ?? "")
-            if let m = row.distanceM, let avg = averages?.distanceM, let a = distanceParts(avg) { t.pill = (m, avg, a.0 + " " + a.1) }
-            out.append(t)
-        }
-        if onFoot {
-            var t = Tile(id: "steps", icon: NunaIcons.steps, label: "Steps", value: steps.map { NunaTrendsFormat.num(Double($0)) } ?? "–", unit: "")
+        if NunaWorkoutSportKind.tracksSteps(row.sport) {
+            var t = Tile(id: "steps", icon: NunaIcons.steps, label: "Steps",
+                         value: steps.map { NunaTrendsFormat.num(Double($0)) } ?? "–", unit: "")
             if let s = steps, let avg = averages?.steps { t.pill = (Double(s), avg, NunaTrendsFormat.num(avg)) }
-            out.append(t)
-        }
-        if ground {
-            if kind == .cycling || kind == .otherDistance {
-                if let d = row.distanceM, d > 200, secs > 0 {
-                    let v = d / secs * 3.6 / (system == .imperial ? 1.609344 : 1)
-                    out.append(Tile(id: "speed", icon: "speedometer", label: "Speed", value: String(format: "%.1f", locale: AppLanguage.activeLocale, v), unit: system == .imperial ? "mph" : "km/h"))
-                }
-            } else if let pace = NunaWorkoutFormat.pace(distanceM: row.distanceM, seconds: secs, system) {
-                let parts = pace.split(separator: " ", maxSplits: 1).map(String.init)
-                out.append(Tile(id: "pace", icon: "speedometer", label: distanceEstimated ? "Estimated pace" : "Pace", value: parts.first ?? pace, unit: parts.count > 1 ? parts[1] : ""))
-            }
-        }
-        if let kcal = row.energyKcal {
-            var t = Tile(id: "kcal", icon: NunaIcons.calories, label: "Calories", value: NunaTrendsFormat.num(kcal), unit: "cal")
-            if let avg = averages?.kcal { t.pill = (kcal, avg, NunaTrendsFormat.num(avg)) }
             out.append(t)
         }
         if let hr = row.avgHr {
@@ -610,41 +556,51 @@ struct NunaWorkoutLogStats: View {
             if let avg = averages?.maxHr { t.pill = (Double(hr), avg, "\(Int(avg.rounded())) bpm") }
             out.append(t)
         }
-        // With the steps at the top, the duration is a tile here (it is not one of the two figures).
-        if stepsAtTop, secs > 0 {
-            let t = Int(secs.rounded())
-            var d = Tile(id: "dur", icon: "met:time-in-bed", label: "Duration", value: String(format: "%d:%02d", t / 3600, (t % 3600) / 60), unit: "")
-            d.small = String(format: ":%02d", t % 60)
-            if let avg = averages?.durationS { let a = Int(avg.rounded()); d.pill = (secs, avg, String(format: "%d:%02d:%02d", a / 3600, (a % 3600) / 60, a % 60)) }
-            out.append(d)
+        if let kcal = row.energyKcal {
+            var t = Tile(id: "kcal", icon: NunaIcons.calories, label: "Calories", value: NunaTrendsFormat.num(kcal), unit: "kcal")
+            if let avg = averages?.kcal { t.pill = (kcal, avg, NunaTrendsFormat.num(avg)) }
+            out.append(t)
         }
         return out
     }
 
     var body: some View {
-        let hidden = Set((routeShown ? ["dist", "pace", "speed"] : []) + (stepsAtTop ? ["steps"] : []))
-        let list = tiles.filter { !hidden.contains($0.id) }
+        let list = tiles
         VStack(alignment: .leading, spacing: 10) {
             NunaLogSectionTitle(title: "Key statistics", trailing: averages != nil ? "vs. 30 day average" : nil)
-            if routeShown {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) { ForEach(list) { tile($0).frame(width: 168) } }
-                        .padding(.horizontal, NunaSpacing.screenH)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(list) { statTile($0, reservePill: list.contains { $0.pill != nil }).frame(width: 168) }
                 }
-                .padding(.horizontal, -NunaSpacing.screenH)
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                    ForEach(list) { tile($0) }
-                }
+                .padding(.horizontal, NunaSpacing.screenH)
             }
+            .padding(.horizontal, -NunaSpacing.screenH)
         }
     }
 
-    private func tile(_ t: Tile) -> some View {
-        NunaLogStatTile(icon: t.icon, label: t.label, value: t.value, unit: t.unit, small: t.small, pill: t.pill)
+    private func statTile(_ t: Tile, reservePill: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                NunaIcon(name: t.icon, size: 16).foregroundStyle(NunaPalette.textSecondary)
+                Text(t.label).font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingHead(0.4)).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+            }
+            .padding(.bottom, 4)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(verbatim: t.value).font(.nuna(size: 28, weight: .bold, design: NunaType.design))
+                    .foregroundStyle(NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
+                if !t.unit.isEmpty && t.value != "–" {
+                    Text(verbatim: t.unit).font(.nuna(size: 15, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil).lineLimit(1)
+                }
+            }
+            .padding(.bottom, 4)
+            if let p = t.pill { NunaAveragePill(value: p.value, average: p.average, text: p.text) }
+            else if reservePill { Color.clear.frame(height: 24) }
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(NunaPalette.tile, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
-
 /// One tile of a block of key statistics: its icon and name, the value large, and the pill with the 30-day average when there is one.
 struct NunaLogStatTile: View {
     let icon: String
