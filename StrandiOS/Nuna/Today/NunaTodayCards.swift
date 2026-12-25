@@ -100,7 +100,7 @@ struct NunaScoreRings: View {
                 ringView(v, size: size)
                 // The name with a chevron after it: the ring opens its page. Gone by a third of the way.
                 HStack(spacing: 4) {
-                    Text(verbatim: englishName(kind)).font(.nunaStrong(size: 13)).tracking(nunaTrackingLabel).textCase(.uppercase)
+                    Text(verbatim: englishName(kind)).font(.nunaWords(size: 13, semibold: true)).tracking(nunaTrackingLabel).textCase(.uppercase)
                     Image(systemName: "chevron.right").font(.nuna(size: 9.5, weight: .heavy))
                         .foregroundStyle(NunaPalette.textSecondary)
                 }
@@ -108,7 +108,7 @@ struct NunaScoreRings: View {
                 .opacity(Double(max(0, 1 - t / 0.35)))
                 .accessibilityHidden(t > 0.35)
                 // The name beside the small ring, in over the last quarter.
-                Text(verbatim: englishName(kind)).font(.nunaStrong(size: 13)).tracking(nunaTrackingLabel).textCase(.uppercase)
+                Text(verbatim: englishName(kind)).font(.nunaWords(size: 13, semibold: true)).tracking(nunaTrackingLabel).textCase(.uppercase)
                     .foregroundStyle(NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
                     .opacity(Double(min(max((t - 0.75) / 0.25, 0), 1)))
                     .accessibilityHidden(t < 0.75)
