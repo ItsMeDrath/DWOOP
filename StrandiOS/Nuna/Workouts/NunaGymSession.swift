@@ -157,7 +157,7 @@ struct NunaGymSessionView: View {
                     HStack(alignment: .center, spacing: 6) {
                         Text(verbatim: strain.map { UnitFormatter.effortDisplay($0, scale: effortScale) } ?? "–")
                             .font(.nuna(size: 32, weight: .bold, design: NunaType.design)).tracking(nunaTrackingNumber(32))
-                            .foregroundStyle(strain.map(nunaEffortColor) ?? NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
+                            .foregroundStyle(strain != nil ? NunaScoreStyle.effortRing : NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
                         if let st = strain, let avg = averages?.effort {
                             NunaAveragePill(value: st, average: avg, text: UnitFormatter.effortDisplay(avg, scale: effortScale), compact: true)
                         }

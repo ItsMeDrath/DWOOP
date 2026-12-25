@@ -81,7 +81,7 @@ struct NunaWorkoutLogFigures: View {
         HStack(alignment: .top, spacing: 16) {
             figure(label: "Activity Strain",
                    value: row.strain.map { UnitFormatter.effortDisplay($0, scale: scale) } ?? "–",
-                   color: row.strain.map(nunaEffortColor) ?? NunaPalette.textPrimary,
+                   color: row.strain != nil ? NunaScoreStyle.effortRing : NunaPalette.textPrimary,
                    pill: row.strain.flatMap { s in averages?.effort.map { avg in
                        NunaAveragePill(value: s, average: avg, text: UnitFormatter.effortDisplay(avg, scale: scale)) } })
             if WorkoutCatalog.tracksSteps(row.sport) {
