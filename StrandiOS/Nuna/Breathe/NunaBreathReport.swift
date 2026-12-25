@@ -181,7 +181,7 @@ private struct NunaBreathAverages {
     init?(for r: NunaBreathRecord, in all: [NunaBreathRecord]) {
         let from = r.startTs - 30 * 86_400
         let others = all.filter { $0.id != r.id && $0.displayTitle == r.displayTitle && $0.startTs >= from && $0.startTs < r.startTs }
-        guard others.count >= 2 else { return nil }
+        guard !others.isEmpty else { return nil }
         func mean(_ v: [Double]) -> Double? { v.isEmpty ? nil : v.reduce(0, +) / Double(v.count) }
         seconds = mean(others.map { Double($0.seconds) })
         hrAvg = mean(others.compactMap(\.hrAvg))

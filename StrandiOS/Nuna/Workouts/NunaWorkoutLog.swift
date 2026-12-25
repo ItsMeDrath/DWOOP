@@ -10,8 +10,8 @@ import WhoopStore
 
 // MARK: - Averages of the same sport
 
-/// The wearer's own 30-day average of one sport, taken from the other saved sessions of that sport. nil under two sessions: an average
-/// of one is the session itself.
+/// The wearer's own 30-day average of one sport, taken from the other saved sessions of that sport in the 30 days before this one. nil when
+/// there is none: the session itself is never part of its own average.
 struct NunaWorkoutAverages {
     let effort: Double?, durationS: Double?, kcal: Double?, avgHr: Double?, maxHr: Double?, distanceM: Double?, steps: Double?
     /// How many other sessions of the sport the averages are taken from.
@@ -20,7 +20,7 @@ struct NunaWorkoutAverages {
     init?(for row: WorkoutRow, in rows: [WorkoutRow]) {
         let from = row.startTs - 30 * 86_400
         let others = rows.filter { $0.sport == row.sport && $0.startTs != row.startTs && $0.startTs >= from && $0.startTs < row.startTs }
-        guard others.count >= 2 else { return nil }
+        guard !others.isEmpty else { return nil }
         count = others.count
         func mean(_ v: [Double]) -> Double? { v.isEmpty ? nil : v.reduce(0, +) / Double(v.count) }
         effort = mean(others.compactMap(\.strain))
@@ -549,13 +549,11 @@ struct NunaWorkoutLogStats: View {
 
     private var tiles: [Tile] {
         var out: [Tile] = []
-        if WorkoutCatalog.tracksSteps(row.sport) {
-            let secs = row.durationS ?? Double(row.endTs - row.startTs)
-            var t = Tile(id: "duration", icon: "clock", label: "Duration",
-                         value: NunaWorkoutLogFigures.clock(secs), unit: "")
-            if let avg = averages?.durationS { t.pill = (secs, avg, NunaWorkoutLogFigures.clock(avg)) }
-            out.append(t)
-        }
+        let secs = row.durationS ?? Double(row.endTs - row.startTs)
+        var duration = Tile(id: "duration", icon: "clock", label: "Duration",
+                            value: NunaWorkoutLogFigures.clock(secs), unit: "")
+        if let avg = averages?.durationS { duration.pill = (secs, avg, NunaWorkoutLogFigures.clock(avg)) }
+        out.append(duration)
         if let hr = row.avgHr {
             var t = Tile(id: "avg", icon: NunaIcons.avgHr, label: "Avg HR", value: "\(hr)", unit: "bpm")
             if let avg = averages?.avgHr { t.pill = (Double(hr), avg, "\(Int(avg.rounded())) bpm") }
