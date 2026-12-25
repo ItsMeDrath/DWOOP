@@ -268,7 +268,10 @@ enum WorkoutCatalog {
         let s = sportName.lowercased().trimmingCharacters(in: .whitespaces)
         if s.contains("treadmill") { return true }
         if s.contains("swim") || (s.contains("row") && !s.contains("arrow")) || s.contains("cycl") || s.contains("bik") || s.contains("spinning") { return false }
-        return isOnFoot(sportName) || ["ruck", "nordic", "snowshoe", "walk", "run", "hik"].contains { s.contains($0) }
+        return isOnFoot(sportName) || [
+            "ruck", "trek", "nordic", "snowshoe", "walk", "run", "hik",
+            "dog walk", "race walk", "stroller walk", "stroller jog", "stadium step"
+        ].contains { s.contains($0) }
     }
 
     /// Sports that record a route and so show the "Track route" switch on the start screen. GPS is on by default; switching it off
