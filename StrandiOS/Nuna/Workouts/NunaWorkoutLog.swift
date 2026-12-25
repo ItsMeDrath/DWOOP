@@ -84,8 +84,17 @@ struct NunaWorkoutLogFigures: View {
                    color: row.strain.map(nunaEffortColor) ?? NunaPalette.textPrimary,
                    pill: row.strain.flatMap { s in averages?.effort.map { avg in
                        NunaAveragePill(value: s, average: avg, text: UnitFormatter.effortDisplay(avg, scale: scale)) } })
-            figure(label: "Duration", value: Self.clock(secs), color: NunaPalette.textPrimary,
-                   pill: averages?.durationS.map { avg in NunaAveragePill(value: secs, average: avg, text: Self.clock(avg)) })
+            if NunaWorkoutSportKind.tracksSteps(row.sport) {
+                figure(label: "Activity Steps",
+                       value: steps.map { NunaTrendsFormat.num(Double($0)) } ?? "–",
+                       color: NunaPalette.textPrimary,
+                       pill: steps.flatMap { count in averages?.steps.map { avg in
+                           NunaAveragePill(value: Double(count), average: avg, text: NunaTrendsFormat.num(avg))
+                       } })
+            } else {
+                figure(label: "Duration", value: Self.clock(secs), color: NunaPalette.textPrimary,
+                       pill: averages?.durationS.map { avg in NunaAveragePill(value: secs, average: avg, text: Self.clock(avg)) })
+            }
         }
     }
 
@@ -541,9 +550,10 @@ struct NunaWorkoutLogStats: View {
     private var tiles: [Tile] {
         var out: [Tile] = []
         if NunaWorkoutSportKind.tracksSteps(row.sport) {
-            var t = Tile(id: "steps", icon: NunaIcons.steps, label: "Steps",
-                         value: steps.map { NunaTrendsFormat.num(Double($0)) } ?? "–", unit: "")
-            if let s = steps, let avg = averages?.steps { t.pill = (Double(s), avg, NunaTrendsFormat.num(avg)) }
+            let secs = row.durationS ?? Double(row.endTs - row.startTs)
+            var t = Tile(id: "duration", icon: "clock", label: "Duration",
+                         value: NunaWorkoutLogFigures.clock(secs), unit: "")
+            if let avg = averages?.durationS { t.pill = (secs, avg, NunaWorkoutLogFigures.clock(avg)) }
             out.append(t)
         }
         if let hr = row.avgHr {
