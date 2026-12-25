@@ -362,7 +362,7 @@ struct NunaWorkoutLogZones: View {
     static let hrBlue = Color(hex: "#2F78B4")
 
     /// Lowest zone to highest: pale steel, blue, green, amber, red.
-    static let colors: [Color] = [Color(hex: "#A9BAC8"), Color(hex: "#4F97C2"), Color(hex: "#6BB894"), Color(hex: "#D4A55A"), Color(hex: "#CF6068")]
+    static let colors: [Color] = [Color(hex: "#A9BAC8"), Color(hex: "#4F97C2"), Color(hex: "#6BB894"), Color(hex: "#D4A55A"), Color(hex: "#FF6422")]
 
     /// The usual share of a session spent in each zone (index 0 = zone 1), as the middle half (25th to 75th percentile) of the wearer's other
     /// sessions of the same sport over the last 30 days. nil under three of them with zones: a range of one or two is not usual yet.
