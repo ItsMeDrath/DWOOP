@@ -163,7 +163,7 @@ struct NunaChargeDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             NunaWeeklyHeading()
             NunaWeeklyTrendCard(title: "Recovery", key: "recovery", style: .bars, color: NunaPalette.charge,
-                                barFill: { v, last in last ? nunaChargeColor(v) : NunaPalette.textSecondary },
+                                barFill: { v, _ in nunaChargeColor(v) },
                                 labelFill: { v, last in last ? nunaChargeColor(v) : NunaPalette.textPrimary },
                                 destination: { AnyView(NunaTrendHost(initial: .charge, endingDaysAgo: router.todayDayOffset)) }, endingDaysAgo: router.todayDayOffset)
             NunaWeeklyTrendCard(title: "Heart rate variability", key: "hrv", style: .line, color: NunaPalette.effortModerate,

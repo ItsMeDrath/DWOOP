@@ -47,6 +47,8 @@ struct NunaPctTrendView: View {
     var endingDaysAgo = 0
     /// What sits under the chart and the levels (Steps: the target and what steps are).
     var footer: AnyView?
+    /// Every bar in its zone colour (Recovery), not only the newest or touched one.
+    var colorsEveryBar = false
 
     @EnvironmentObject private var repo: Repository
     @StateObject private var history = NunaSleepHistory()
@@ -177,6 +179,7 @@ struct NunaPctTrendView: View {
     private func barColor(_ p: Day, latest: Date?) -> Color {
         let lit = picked != nil ? isPicked(p.date) : p.date == latest
         guard let zones, let v = p.value else { return isPicked(p.date) || picked == nil ? tint : tint.opacity(0.28) }
+        if colorsEveryBar { return zones(v).opacity(picked == nil || lit ? 1 : 0.4) }
         return lit ? zones(v) : Color(hex: "#DCDCDC").opacity(picked == nil ? 1 : 0.4)
     }
 
@@ -394,7 +397,8 @@ struct NunaChargeScoreTrendView: View {
             name: "Recovery", icon: "met:recovery", noun: "average Recovery",
             bands: NunaDaysBreakdown.chargeBands,
             breakdownTitle: "Recovery breakdown",
-            value: { $0.charge[$1] }, zones: { nunaChargeColor($0) }, endingDaysAgo: endingDaysAgo, footer: AnyView(NunaTrendInfo(kind: .charge)))
+            value: { $0.charge[$1] }, zones: { nunaChargeColor($0) }, endingDaysAgo: endingDaysAgo, footer: AnyView(NunaTrendInfo(kind: .charge)),
+            colorsEveryBar: true)
     }
 }
 
