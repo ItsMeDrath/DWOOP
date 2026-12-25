@@ -163,7 +163,7 @@ struct NunaTodayActivities: View {
         .task(id: "\(autoDetect)-\(repo.refreshSeq)-\(dayStart.timeIntervalSince1970)") { await loadDetected() }
         .onAppear { removeCompletedPlans() }
         .onChange(of: workouts.map(\.startTs)) { _, _ in removeCompletedPlans() }
-        .fullScreenCover(isPresented: $showHeartRate) { NunaHRFullScreen { showHeartRate = false } }
+        .fullScreenCover(isPresented: $showHeartRate) { NunaHRFullScreen(day: isToday ? nil : dayStart) { showHeartRate = false } }
         .sheet(item: $openPlan) { plan in
             NunaPlannedSheet(plan: plan, effortScale: effortScale, onAdd: onAdd, onStart: onStart, onRemove: { NunaOutlookGate.remove(plan) })
         }

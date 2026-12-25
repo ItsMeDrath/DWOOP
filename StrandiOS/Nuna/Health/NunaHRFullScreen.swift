@@ -17,7 +17,7 @@ struct NunaHRFullScreen: View {
     @AppStorage(UnitPrefs.effortScaleKey) private var effortScaleRaw = EffortScale.whoop.rawValue
     let onClose: () -> Void
 
-    @State private var dayStart = Repository.logicalDayStart(Date())
+    @State private var dayStart: Date
     @State private var zoomed = false
     @State private var points: [(ts: Int, bpm: Double)] = []
     @State private var window: ClosedRange<Int> = 0...1
@@ -31,6 +31,12 @@ struct NunaHRFullScreen: View {
     @State private var scrubX: CGFloat?
     /// Where the zoomed hours end after a two-finger slide; nil follows the latest data.
     @State private var panEnd: Double?
+
+    /// `day` is the start of the day to open on; nil opens today (or the last day with data).
+    init(day: Date? = nil, onClose: @escaping () -> Void) {
+        _dayStart = State(initialValue: day ?? Repository.logicalDayStart(Date()))
+        self.onClose = onClose
+    }
 
     /// How much of the day the magnifier keeps.
     private static let zoomSeconds = 6 * 3_600
