@@ -4,6 +4,11 @@ import StrandDesign
 import StrandAnalytics
 import WhoopStore
 
+/// `date` moved by whole calendar days. A day is 23 or 25 hours long when the clocks change, so adding 24 hours would skip or repeat one.
+func nunaAddDays(_ days: Int, to date: Date) -> Date {
+    Calendar.current.date(byAdding: .day, value: days, to: date) ?? date.addingTimeInterval(Double(days) * 86_400)
+}
+
 /// The heart-rate day across the whole screen, turned on its side the way a landscape view reads. The app is portrait-only on iPhone, so the
 /// view is rotated rather than waiting for the phone to rotate; turn the phone a quarter turn and it reads upright.
 ///
@@ -154,7 +159,7 @@ struct NunaHRFullScreen: View {
     }
 
     private func stepDay(_ d: Int) {
-        let next = dayStart.addingTimeInterval(Double(d) * 86_400)
+        let next = nunaAddDays(d, to: dayStart)
         if d > 0 && next > Repository.logicalDayStart(Date()) { return }
         dayStart = next; zoomed = false; scrubX = nil; panEnd = nil
     }
@@ -162,7 +167,7 @@ struct NunaHRFullScreen: View {
     private var dayLabel: String {
         let today = Repository.logicalDayStart(Date())
         if Calendar.current.isDate(dayStart, inSameDayAs: today) { return String(localized: "Today") }
-        if Calendar.current.isDate(dayStart, inSameDayAs: today.addingTimeInterval(-86_400)) { return String(localized: "Yesterday") }
+        if Calendar.current.isDate(dayStart, inSameDayAs: nunaAddDays(-1, to: today)) { return String(localized: "Yesterday") }
         let f = DateFormatter(); f.locale = AppLanguage.activeLocale; f.setLocalizedDateFormatFromTemplate("EEE d MMM")
         return f.string(from: dayStart)
     }
@@ -391,7 +396,7 @@ struct NunaHRFullScreen: View {
 
     private func load() async {
         loading = true
-        let dayFrom = Int(dayStart.timeIntervalSince1970), dayTo = dayFrom + 86_400
+        let dayFrom = Int(dayStart.timeIntervalSince1970), dayTo = Int(nunaAddDays(1, to: dayStart).timeIntervalSince1970)
         let now = Int(Date().timeIntervalSince1970)
         let daysBack = max(0, Int(Date().timeIntervalSince(dayStart) / 86_400)) + 2
 

@@ -374,8 +374,8 @@ struct NunaDeepTimelineView: View {
     private var temperatureUnit: TemperatureUnit {
         UnitPrefs.resolveTemperature(system: UnitSystem(rawValue: unitSystemRaw) ?? .metric, override: temperatureRaw)
     }
-    private var dayBounds: ClosedRange<Date> { dayStart...dayStart.addingTimeInterval(86_400) }
-    private var panBounds: ClosedRange<Date> { dayStart.addingTimeInterval(-2 * 86_400)...dayBounds.upperBound }
+    private var dayBounds: ClosedRange<Date> { dayStart...nunaAddDays(1, to: dayStart) }
+    private var panBounds: ClosedRange<Date> { nunaAddDays(-2, to: dayStart)...dayBounds.upperBound }
     /// What the chart spans when it is not zoomed: from the first to the last reading on show, so it opens full and the latest
     /// value sits at the right edge instead of trailing off into an empty rest of the day.
     private var chartRange: ClosedRange<Date> {
@@ -479,7 +479,7 @@ struct NunaDeepTimelineView: View {
 
     private func loadDaySamples() async {
         let from = Int(dayStart.timeIntervalSince1970)
-        let to = min(from + 86_400, Int(Date().timeIntervalSince1970))
+        let to = min(Int(dayBounds.upperBound.timeIntervalSince1970), Int(Date().timeIntervalSince1970))
         guard to > from else { daySamples = []; return }
         let samples = await repo.hrSamples(from: from, to: to, limit: 200_000)
         guard !Task.isCancelled else { return }
@@ -545,7 +545,7 @@ struct NunaDeepTimelineView: View {
     }
 
     private func stepDay(_ d: Int) {
-        let next = dayStart.addingTimeInterval(Double(d) * 86_400)
+        let next = nunaAddDays(d, to: dayStart)
         if d > 0 && next > Repository.logicalDayStart(Date()) { return }
         dayStart = next; zoomDomain = nil
     }
@@ -553,7 +553,7 @@ struct NunaDeepTimelineView: View {
     private var dayLabel: String {
         let today = Repository.logicalDayStart(Date())
         if Calendar.current.isDate(dayStart, inSameDayAs: today) { return String(localized: "Today") }
-        if Calendar.current.isDate(dayStart, inSameDayAs: today.addingTimeInterval(-86_400)) { return String(localized: "Yesterday") }
+        if Calendar.current.isDate(dayStart, inSameDayAs: nunaAddDays(-1, to: today)) { return String(localized: "Yesterday") }
         let f = DateFormatter(); f.locale = AppLanguage.activeLocale; f.setLocalizedDateFormatFromTemplate("EEE d MMM")
         return f.string(from: dayStart)
     }
