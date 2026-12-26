@@ -387,7 +387,7 @@ struct NunaProfileView: View {
     private var level: Int { NunaLevels.level(for: recoveries) }
     private var whoopAgeGap: Double? {
         guard let whoopAge, profile.age > 0 else { return nil }
-        return nunaAgeGap(calendarAge: profile.age, bodyAge: whoopAge)
+        return nunaAgeGap(calendarAge: profile.exactAge, bodyAge: whoopAge)
     }
 
     /// The line under the orb's title: how far WHOOP Age is from the calendar age ("2.5 years younger"), the same wording and one decimal as the Health tab.

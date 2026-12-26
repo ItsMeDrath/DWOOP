@@ -56,6 +56,18 @@ enum NunaHealthspan {
         return read
     }
 
+    /// The weekly readings as every screen shows them: this week's is the figure on the orb, so the trend page, the dashboard and the orb state one WHOOP Age.
+    /// The stored row for the week is written by the analysis job at another moment and can differ from it.
+    @MainActor static func shownHistory(repo: Repository, profile: ProfileStore, days: Int) async -> [(day: String, value: Double)] {
+        let live = await latest(repo: repo, profile: profile)?.bodyAge
+        var read = await history(repo: repo, days: days)
+        guard repo.loaded, let live else { return read }
+        let saturday = IntelligenceEngine.saturdayKey(onOrBefore: Repository.localDayKey(Date()))
+        read.removeAll { $0.day >= saturday }
+        read.append((day: saturday, value: live))
+        return read
+    }
+
     /// The age of the 30 days up to the last Friday. It is worked out again only when the week turns, the profile changes, the app is updated,
     /// or a late sync changes one of those 30 days; otherwise the stored figure is returned, across app launches too.
     @MainActor static func latest(repo: Repository, profile: ProfileStore) async -> NunaHealthspanResult? {

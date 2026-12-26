@@ -362,10 +362,17 @@ struct NunaPaceGlyph: View {
 /// WHOOP Age to one decimal ("22.8").
 func nunaAgeText(_ age: Double) -> String { String(format: "%.1f", locale: AppLanguage.activeLocale, age) }
 
-/// Calendar age minus WHOOP Age, to one decimal; positive is younger. Taken from the age as it is shown, so the two figures always add up.
-func nunaAgeGap(calendarAge: Int, bodyAge: Double) -> Double {
-    let shownAge = (bodyAge * 10).rounded() / 10
-    return ((Double(calendarAge) - shownAge) * 10).rounded() / 10
+/// Calendar age minus WHOOP Age, to one decimal; positive is younger. Taken from both ages as they are shown, so the figures always add up.
+func nunaAgeGap(calendarAge: Double, bodyAge: Double) -> Double {
+    let tenths = { (v: Double) in (v * 10).rounded() / 10 }
+    return tenths(tenths(calendarAge) - tenths(bodyAge))
+}
+
+extension ProfileStore {
+    /// Age from the birth date with its fraction (24.3), counted as the trend page's calendar-age line is.
+    var exactAge: Double {
+        Double(Calendar.current.dateComponents([.day], from: dateOfBirth, to: Date()).day ?? 0) / 365.25
+    }
 }
 
 /// What the orb says in its middle: the fitness age large, its name small and grey, and how far it is from the calendar age in the orb's own colour.

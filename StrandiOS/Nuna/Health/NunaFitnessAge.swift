@@ -57,7 +57,7 @@ struct NunaFitnessAgeView: View {
     /// Calendar age minus WHOOP Age, to one decimal; positive is younger.
     private var gap: Double? {
         guard let bodyAge, profile.age > 0 else { return nil }
-        return nunaAgeGap(calendarAge: profile.age, bodyAge: bodyAge)
+        return nunaAgeGap(calendarAge: profile.exactAge, bodyAge: bodyAge)
     }
     private var tint: Color { NunaFitnessAgeTone.tint(gap: gap) }
     /// The outline of the orb follows the pace of aging: a ring when it is slow, an amoeba when it is fast.
@@ -129,7 +129,7 @@ struct NunaFitnessAgeView: View {
             topBar
         }
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: repo.refreshSeq) { bodyAges = await NunaHealthspan.history(repo: repo, days: 400) }
+        .task(id: repo.refreshSeq) { bodyAges = await NunaHealthspan.shownHistory(repo: repo, profile: profile, days: 400) }
         // The age of the latest 30 days: read again when the days or the profile change.
         .task(id: "\(days.last?.day ?? "")-\(days.count)-\(repo.refreshSeq)-\(profile.age)-\(profile.sex)-\(profile.waistCm)") {
             healthspan = await NunaHealthspan.latest(repo: repo, profile: profile)

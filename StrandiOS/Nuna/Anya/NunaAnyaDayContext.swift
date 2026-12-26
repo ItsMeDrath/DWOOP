@@ -79,7 +79,7 @@ enum NunaAnyaDayContext {
         // The factor contributions below come from the same VitalityEngine inputs, not a second estimate.
         let whoopAgeContext: String
         if let healthspan = await NunaHealthspan.latest(repo: repo, profile: profile) {
-            whoopAgeContext = Self.whoopAgeContext(healthspan)
+            whoopAgeContext = Self.whoopAgeContext(healthspan, calendarAge: profile.exactAge)
         } else {
             whoopAgeContext = "WHOOP AGE: Not available yet. The Health tab needs chronological age in the profile and at least 3 of its 9 weekly inputs. Do not estimate or invent an age."
         }
@@ -89,18 +89,19 @@ enum NunaAnyaDayContext {
 
     /// Same WHOOP Age value and nine signed factor effects as the Health tab's factor breakdown.
     /// Positive years add to the estimate; negative years reduce it.
-    static func whoopAgeContext(_ result: NunaHealthspanResult) -> String {
+    static func whoopAgeContext(_ result: NunaHealthspanResult, calendarAge: Double? = nil) -> String {
         let inputs = result.inputs
         let ageLine: String
         if let age = result.bodyAge {
             // The orb displays WHOOP Age to one decimal (NunaFitnessOrbCenter).
             let displayedAge = nunaAgeText(age)
-            let difference = nunaAgeGap(calendarAge: Int(inputs.chronoAge.rounded()), bodyAge: age)
+            let calendarAge = calendarAge ?? inputs.chronoAge
+            let difference = nunaAgeGap(calendarAge: calendarAge, bodyAge: age)
             let yearWord = abs(difference) == 1 ? "year" : "years"
             let relation = difference == 0 ? "about the same as chronological age"
                 : difference > 0 ? "\(nunaAgeText(difference)) \(yearWord) younger than chronological age"
                 : "\(nunaAgeText(abs(difference))) \(yearWord) older than chronological age"
-            ageLine = "WHOOP Age \(displayedAge) years; chronological age \(Int(inputs.chronoAge.rounded())); \(relation)"
+            ageLine = "WHOOP Age \(displayedAge) years; chronological age \(nunaAgeText(calendarAge)); \(relation)"
         } else {
             ageLine = "WHOOP Age is not available yet; at least 3 of the 9 factors are needed"
         }

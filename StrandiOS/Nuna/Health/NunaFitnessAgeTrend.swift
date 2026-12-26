@@ -92,7 +92,7 @@ struct NunaFitnessAgeTrendView: View {
         }
         .environment(\.nunaDetailSwitch, nil)
         .task(id: repo.refreshSeq) {
-            readings = await repo.exploreSeries(key: "body_age", source: "my-whoop", days: 400)
+            readings = await NunaHealthspan.shownHistory(repo: repo, profile: profile, days: 400)
             loaded = true
         }
         .onChange(of: range) { _, _ in picked = nil }
@@ -101,11 +101,13 @@ struct NunaFitnessAgeTrendView: View {
 
     private func header(_ pts: [Point], _ average: Double?) -> some View {
         let pickedValue: Double? = picked.flatMap { d in pts.first { Calendar.current.isDate($0.date, inSameDayAs: d) }?.value }
-        let shown = pickedValue ?? average
+        // The current period of WHOOP Age leads with the newest reading, the figure on the orb; a past period, and the pace, with the average.
+        let showsLatest = !isPace && page == 0
+        let shown = pickedValue ?? (showsLatest ? pts.last?.value : average)
         let colour = pickedValue == nil ? NunaPalette.textPrimary : tint
         return HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: pickedValue == nil ? String(localized: "Average") : pickedTitle).font(.nuna(size: 11.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase)
+                Text(verbatim: pickedValue == nil ? (showsLatest ? String(localized: "Latest") : String(localized: "Average")) : pickedTitle).font(.nuna(size: 11.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase)
                     .foregroundStyle(pickedValue == nil ? NunaPalette.textPrimary : NunaPalette.textSecondary)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(verbatim: shown.map { isPace ? fmt($0) : ageFmt($0) } ?? "–").font(.nuna(size: 40, weight: .semibold, design: NunaType.design)).foregroundStyle(colour)
@@ -131,6 +133,13 @@ struct NunaFitnessAgeTrendView: View {
             if average > 1.05 { return String(localized: "Your pace of aging averaged \(fmt(average))x in this period: you aged faster than the calendar.") }
             if average < 0.95 { return String(localized: "Your pace of aging averaged \(fmt(average))x in this period: you aged more slowly than the calendar.") }
             return String(localized: "Your pace of aging averaged \(fmt(average))x in this period: you aged at about the same rate as the calendar.")
+        }
+        if page == 0, let now = inWindow.last?.value {
+            guard showsCalendar, now >= 18 else { return String(localized: "Your WHOOP Age is \(ageFmt(now)).") }
+            let gap = nunaAgeGap(calendarAge: profile.exactAge, bodyAge: now)
+            if gap == 0 { return String(localized: "Your WHOOP Age is \(ageFmt(now)), about the same as your calendar age.") }
+            return gap > 0 ? String(localized: "Your WHOOP Age is \(ageFmt(now)), \(fmt(gap)) years younger than your calendar age.")
+                           : String(localized: "Your WHOOP Age is \(ageFmt(now)), \(fmt(-gap)) years older than your calendar age.")
         }
         guard showsCalendar else { return String(localized: "Your WHOOP Age averaged \(ageFmt(average)) in this period.") }
         let calendar = pts.map { calendarAge(on: $0.date) }.reduce(0, +) / Double(pts.count)

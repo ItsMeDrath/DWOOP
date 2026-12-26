@@ -535,7 +535,7 @@ final class NunaTodayModel: ObservableObject {
         let appleTask = Task { await repo.appleDailyRows() }
         let workoutsTask = Task { await repo.workoutRows() }
         let kcalTask = Task { await repo.exploreSeries(key: "energy_kcal", source: "my-whoop", days: 30) }
-        let bodyAgeTask = Task { await repo.exploreSeries(key: "body_age", source: "my-whoop", days: 60) }
+        let bodyAgeTask = Task { await NunaHealthspan.shownHistory(repo: repo, profile: profile, days: 60) }
         let vo2Task = Task { await repo.exploreSeries(key: "vo2max_est", source: "my-whoop", days: 60) }
         let skinTask = Task { await repo.exploreSeries(key: "skin_temp", source: "my-whoop", days: 60) }
         let weightsTask = Task { await repo.exploreSeries(key: "weight", source: "apple-health", days: 30) }

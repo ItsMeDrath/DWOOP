@@ -75,7 +75,7 @@ struct NunaFitnessAgeSummary: View {
 
     private var tint: Color {
         guard let age = live?.bodyAge, profile.age > 0 else { return NunaFitnessAgeTone.tint(gap: nil) }
-        return NunaFitnessAgeTone.tint(gap: nunaAgeGap(calendarAge: profile.age, bodyAge: age))
+        return NunaFitnessAgeTone.tint(gap: nunaAgeGap(calendarAge: profile.exactAge, bodyAge: age))
     }
 
     var body: some View {
@@ -110,14 +110,14 @@ struct NunaFitnessAgeSummary: View {
                 .frame(width: 520, height: 420).offset(y: -140).allowsHitTesting(false)
         }
         .task(id: repo.refreshSeq) {
-            series = await NunaHealthspan.history(repo: repo, days: 200)
+            series = await NunaHealthspan.shownHistory(repo: repo, profile: profile, days: 200)
             live = await NunaHealthspan.latest(repo: repo, profile: profile)
             loaded = true
         }
     }
 
     private func orb(_ age: Double) -> some View {
-        let gap: Double? = profile.age > 0 ? nunaAgeGap(calendarAge: profile.age, bodyAge: age) : nil
+        let gap: Double? = profile.age > 0 ? nunaAgeGap(calendarAge: profile.exactAge, bodyAge: age) : nil
         // Over a room as wide as the card, so an orb a little wider than the card does not widen it.
         return Color.clear.frame(maxWidth: .infinity).frame(height: 320)
             .overlay {
