@@ -187,6 +187,18 @@ struct NunaTravelModeRow: View {
     @State private var trips = TravelMode.all()
     @State private var endTime = Date().addingTimeInterval(2 * 3600)
     @State private var picking = false
+    /// The minute the wheel was opened on; its rows run from the next one to 12 hours later.
+    @State private var wheelStart = Date()
+
+    private static func wholeMinute(_ date: Date) -> Date {
+        Date(timeIntervalSince1970: (date.timeIntervalSince1970 / 60).rounded(.down) * 60)
+    }
+
+    /// The chosen time while it is still ahead and within the limit, else two hours from now.
+    private func choice(at now: Date) -> Date {
+        let ahead = endTime.timeIntervalSince(now)
+        return ahead > 0 && ahead <= TimeInterval(TravelMode.maxSeconds) ? endTime : Self.wholeMinute(now.addingTimeInterval(2 * 3600))
+    }
 
     var body: some View {
         // Redrawn on its own so the card changes when the end time passes.
@@ -196,15 +208,17 @@ struct NunaTravelModeRow: View {
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Travel mode").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                    Text("Suppress step tracking during bumpy drives or road trips until a set end time.")
+                    Text("Suppress step tracking during bumpy drives or road trips.")
                         .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 }
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text("End time").font(.nuna(size: 11.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                         timePill(running: running)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // As tall as the button, so the label and the pill sit between its edges, a touch high.
+                    .frame(maxWidth: .infinity, minHeight: 46, maxHeight: 46, alignment: .leading)
+                    .offset(y: -2)
                     button(running: running != nil)
                 }
             }
@@ -215,23 +229,34 @@ struct NunaTravelModeRow: View {
 
     /// The chosen end time, opening a wheel; while a trip runs it shows that trip's end and cannot be changed.
     private func timePill(running: TravelMode.Trip?) -> some View {
-        let shown = running.map { Date(timeIntervalSince1970: TimeInterval($0.end)) } ?? endTime
-        return Button { picking = true } label: {
+        let shown = running.map { Date(timeIntervalSince1970: TimeInterval($0.end)) } ?? choice(at: Date())
+        return Button {
+            wheelStart = Self.wholeMinute(Date())
+            endTime = Self.wholeMinute(choice(at: Date()))
+            picking = true
+        } label: {
             HStack(spacing: 8) {
                 Text(verbatim: shown.formatted(date: .omitted, time: .shortened)).font(.nuna(size: 17, weight: .bold))
                 if running == nil { Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(NunaPalette.textSecondary) }
             }
             .foregroundStyle(NunaPalette.textPrimary)
-            .padding(.horizontal, 12).frame(height: 30)
+            .padding(.horizontal, 12).frame(height: 28)
             .background(NunaPalette.glassStrong, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(running != nil)
         .popover(isPresented: $picking) {
-            DatePicker("End time", selection: $endTime, displayedComponents: .hourAndMinute)
-                .datePickerStyle(.wheel).labelsHidden().colorScheme(.dark)
-                .padding(.horizontal, 12)
+            // Its own rows rather than a date picker, so a time past the limit cannot be chosen at all.
+            Picker("End time", selection: $endTime) {
+                ForEach(1...(TravelMode.maxSeconds / 60), id: \.self) { minute in
+                    let time = wheelStart.addingTimeInterval(TimeInterval(minute * 60))
+                    Text(verbatim: time.formatted(date: .omitted, time: .shortened)).tag(time)
+                }
+            }
+            .pickerStyle(.wheel).labelsHidden().colorScheme(.dark)
+            .frame(width: 180)
+            .padding(.horizontal, 12)
                 .presentationCompactAdaptation(.popover)
         }
     }
@@ -239,7 +264,7 @@ struct NunaTravelModeRow: View {
     private func button(running: Bool) -> some View {
         Button {
             picking = false
-            if running { TravelMode.stop() } else { TravelMode.start(until: endTime) }
+            if running { TravelMode.stop() } else { TravelMode.start(until: choice(at: Date())) }
             trips = TravelMode.all()
             Task { await repo.refresh(); trips = TravelMode.all() }
         } label: {

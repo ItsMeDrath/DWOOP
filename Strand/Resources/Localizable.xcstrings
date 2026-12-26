@@ -3502,7 +3502,7 @@
     "Travel mode finished": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "Mode perjalanan selesai"}}}},
     "Travel mode stopped": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "Mode perjalanan dihentikan"}}}},
     "Your steps count again.": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "Langkahmu dihitung lagi."}}}},
-    "Suppress step tracking during bumpy drives or road trips until a set end time.": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "Hentikan hitungan langkah saat perjalanan yang berguncang sampai waktu selesai yang dipilih."}}}},
+    "Suppress step tracking during bumpy drives or road trips.": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "Hentikan hitungan langkah saat perjalanan yang berguncang."}}}},
  "%lld years older": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "%lld tahun lebih tua"}}}},
  "4-week trend": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "tren 4 minggu"}}}},
  "%lld yr": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "%lld thn"}}}},
