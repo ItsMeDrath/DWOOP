@@ -254,6 +254,7 @@ struct NunaTodayView: View {
         HStack(alignment: .center) {
             Text("My Day").font(.nuna(size: 19, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
             Spacer(minLength: 8)
+            NunaTravelBadge { pushMe(.persona) }
             NunaQuickPlus(open: false) { setQuick(true) }
                 .opacity(showQuick ? 0 : 1)
                 .anchorPreference(key: NunaQuickAnchorKey.self, value: .bounds) { $0 }

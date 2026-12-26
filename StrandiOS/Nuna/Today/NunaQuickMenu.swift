@@ -22,6 +22,43 @@ struct NunaQuickPlus: View {
     }
 }
 
+/// The car beside the plus while travel mode is on, the plus button's size; nothing shows otherwise. It opens the page with the timer.
+struct NunaTravelBadge: View {
+    let action: () -> Void
+    @State private var on = TravelMode.active() != nil
+
+    var body: some View {
+        ZStack {
+            if on {
+                Button(action: action) {
+                    Image(systemName: "car.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
+                        .frame(width: 30, height: 30)
+                        .background(NunaPalette.cardHighlight, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(NunaPalette.textPrimary.opacity(0.12), lineWidth: 1))
+                        .overlay(alignment: .topTrailing) {
+                            Image(systemName: "clock.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.orange).padding(3)
+                        }
+                        .padding(8).contentShape(Rectangle()).padding(-8)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Travel mode"))
+            } else {
+                Color.clear.frame(width: 0, height: 30)
+            }
+        }
+        // The end time passes without anything being written, so it is also checked on a timer.
+        .task {
+            while !Task.isCancelled {
+                on = TravelMode.active() != nil
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            on = TravelMode.active() != nil
+        }
+    }
+}
+
 /// Where the plus button sits, so the menu can open from it.
 struct NunaQuickAnchorKey: PreferenceKey {
     static var defaultValue: Anchor<CGRect>?
