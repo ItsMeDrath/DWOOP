@@ -180,52 +180,77 @@ struct NunaPersonaView: View {
 
 // MARK: - Travel mode
 
-/// Starts a trip that ends at a chosen time, during which the strap's steps are not counted, or ends it early.
+/// Starts a trip that ends at a chosen time, during which steps past the allowance are not counted, or ends it early.
+/// The end time on the left, Start on the right; while it runs the button is a red End.
 struct NunaTravelModeRow: View {
     @EnvironmentObject private var repo: Repository
     @State private var trips = TravelMode.all()
-    @State private var endTime = Date().addingTimeInterval(3600)
+    @State private var endTime = Date().addingTimeInterval(2 * 3600)
+    @State private var picking = false
 
     var body: some View {
         // Redrawn on its own so the card changes when the end time passes.
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = Int(context.date.timeIntervalSince1970)
             let running = trips.last { now < $0.end }
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Travel mode").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                    Text("Only 250 steps count while it is on, enough for a short walk. It runs for 12 hours at most.")
+                    Text("Suppress step tracking during bumpy drives or road trips until a set end time.")
                         .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 }
-                if let running {
-                    Text("On until \(Date(timeIntervalSince1970: TimeInterval(running.end)).formatted(date: .omitted, time: .shortened))")
-                        .font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
-                    pill(Text("End now")) { TravelMode.stop() }
-                } else {
-                    DatePicker(selection: $endTime, displayedComponents: .hourAndMinute) {
-                        Text("End time").font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("End time").font(.nuna(size: 11.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
+                        timePill(running: running)
                     }
-                    .colorScheme(.dark)
-                    pill(Text("Start")) { TravelMode.start(until: endTime) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    button(running: running != nil)
                 }
             }
         }
-        .padding(.vertical, 12)
+        .padding(.vertical, 14)
         .task(id: repo.refreshSeq) { trips = TravelMode.all() }
     }
 
-    private func pill(_ label: Text, action: @escaping () -> Void) -> some View {
+    /// The chosen end time, opening a wheel; while a trip runs it shows that trip's end and cannot be changed.
+    private func timePill(running: TravelMode.Trip?) -> some View {
+        let shown = running.map { Date(timeIntervalSince1970: TimeInterval($0.end)) } ?? endTime
+        return Button { picking = true } label: {
+            HStack(spacing: 8) {
+                Text(verbatim: shown.formatted(date: .omitted, time: .shortened)).font(.nuna(size: 17, weight: .bold))
+                if running == nil { Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(NunaPalette.textSecondary) }
+            }
+            .foregroundStyle(NunaPalette.textPrimary)
+            .padding(.horizontal, 12).frame(height: 30)
+            .background(NunaPalette.glassStrong, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(running != nil)
+        .popover(isPresented: $picking) {
+            DatePicker("End time", selection: $endTime, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel).labelsHidden().colorScheme(.dark)
+                .padding(.horizontal, 12)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private func button(running: Bool) -> some View {
         Button {
-            action()
+            picking = false
+            if running { TravelMode.stop() } else { TravelMode.start(until: endTime) }
             trips = TravelMode.all()
             Task { await repo.refresh(); trips = TravelMode.all() }
         } label: {
-            label.font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
-                .frame(maxWidth: .infinity).frame(height: 44)
-                .background(NunaPalette.glassStrong, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
+            Text(running ? "End" : "Start").font(.nuna(size: 14, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase)
+                .foregroundStyle(NunaPalette.textPrimary)
+                .frame(maxWidth: .infinity).frame(height: 46)
+                .background(running ? Color.red : NunaPalette.glassStrong, in: RoundedRectangle(cornerRadius: NunaRadius.cardSmall, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
     }
 }
 
