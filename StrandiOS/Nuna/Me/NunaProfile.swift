@@ -543,7 +543,7 @@ struct NunaProfileView: View {
                             subtitleColor: whoopAge == nil || whoopAgeGap == nil ? nil : NunaFitnessAgeTone.tint(gap: whoopAgeGap), chevron: true) {
                     NunaFitnessOrb(tint: NunaFitnessAgeTone.tint(gap: whoopAgeGap), size: 66) {
                         // Only the number inside the orb; the card's own title names it and the line below says how far it is from the calendar age.
-                        NunaFitnessOrbCenter(value: whoopAge, gap: nil, numberSize: 24, showsGap: false, showsCaption: false)
+                        NunaFitnessOrbCenter(value: whoopAge, gap: nil, numberSize: 20.4, showsGap: false, showsCaption: false)
                     }
                     .frame(width: 66, height: 66)
                     .scaleEffect(1.2)   // 20% bigger on screen; the card, its text and the row keep their layout size
