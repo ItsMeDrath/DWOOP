@@ -180,21 +180,21 @@ struct NunaPersonaView: View {
 
 // MARK: - Travel mode
 
-/// Starts a 1–5 hour trip during which the strap's steps are not counted, stops it early, or gives the last trip's steps back.
+/// Starts a trip that ends at a chosen time, during which the strap's steps are not counted, or ends it early.
 struct NunaTravelModeRow: View {
     @EnvironmentObject private var repo: Repository
     @State private var trips = TravelMode.all()
+    @State private var endTime = Date().addingTimeInterval(3600)
 
     var body: some View {
-        // Redrawn on its own so the card changes when the timer runs out.
+        // Redrawn on its own so the card changes when the end time passes.
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let now = Int(context.date.timeIntervalSince1970)
             let running = trips.last { now < $0.end }
-            let finished = trips.last { $0.end <= now && now - $0.end < 86_400 }
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Travel mode").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                    Text("Steps are not counted while it is on, including any you walk. They come off once your strap syncs.")
+                    Text("Steps are not counted while it is on, including any you walk. It runs for 5 hours at most.")
                         .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 }
                 if let running {
@@ -202,16 +202,11 @@ struct NunaTravelModeRow: View {
                         .font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
                     pill(Text("End now")) { TravelMode.stop() }
                 } else {
-                    HStack(spacing: 8) {
-                        ForEach(TravelMode.hourChoices, id: \.self) { hours in
-                            pill(Text("\(hours) h")) { TravelMode.start(hours: hours) }
-                        }
+                    DatePicker(selection: $endTime, displayedComponents: .hourAndMinute) {
+                        Text("End time").font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
                     }
-                    if let finished, finished.total > 0 {
-                        Text("Last trip removed \(finished.total) steps.")
-                            .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
-                        pill(Text("Undo last trip")) { TravelMode.undo(finished) }
-                    }
+                    .colorScheme(.dark)
+                    pill(Text("Start")) { TravelMode.start(until: endTime) }
                 }
             }
         }

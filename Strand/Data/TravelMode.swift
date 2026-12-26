@@ -1,13 +1,13 @@
 import Foundation
 import UserNotifications
 
-/// Travel mode: for 1–5 hours, steps the strap counts (bumps in a car, bus or train) are taken off the day's total.
+/// Travel mode: until a chosen time (5 hours at most), steps the strap counts (bumps in a car, bus or train) are taken off the day's total.
 ///
 /// Nothing runs in the background. A trip is just a start and an end; its steps are worked out from the strap's samples
 /// whenever they arrive, which can be after the trip, and go into `StepRemovals`. The strap data itself is not changed.
 enum TravelMode {
     static let key = "travel.trips"
-    static let hourChoices = [1, 2, 3, 4, 5]
+    static let maxSeconds = 5 * 3600
     /// Trips are kept as long as the raw samples they are worked out from.
     private static let keptSeconds = 16 * 86_400
     private static let notificationId = "travel-mode"
@@ -15,9 +15,8 @@ enum TravelMode {
     struct Trip: Codable, Equatable {
         var start: Int
         var end: Int
-        /// Steps this trip has taken off, per "yyyy-MM-dd", so late samples add only the difference and Undo can give them back.
+        /// Steps this trip has taken off, per "yyyy-MM-dd", so late samples add only the difference.
         var removed: [String: Int] = [:]
-        var total: Int { removed.values.reduce(0, +) }
     }
 
     static func all(_ defaults: UserDefaults = .standard) -> [Trip] {
@@ -37,11 +36,19 @@ enum TravelMode {
         return all().last { $0.start <= ts && ts < $0.end }
     }
 
-    static func start(hours: Int) {
+    /// The next time the clock reads what was picked, today or tomorrow, but never more than 5 hours away.
+    static func end(picked: Date, now: Date = Date(), calendar: Calendar = .current) -> Date {
+        let time = calendar.dateComponents([.hour, .minute], from: picked)
+        let next = calendar.nextDate(after: now, matching: time, matchingPolicy: .nextTime) ?? now
+        return min(next, now.addingTimeInterval(TimeInterval(maxSeconds)))
+    }
+
+    static func start(until picked: Date) {
         guard active() == nil else { return }
-        let now = Int(Date().timeIntervalSince1970)
-        save(all() + [Trip(start: now, end: now + hours * 3600)])
-        notify(after: TimeInterval(hours * 3600), title: String(localized: "Travel mode finished"))
+        let now = Date()
+        let finish = end(picked: picked, now: now)
+        save(all() + [Trip(start: Int(now.timeIntervalSince1970), end: Int(finish.timeIntervalSince1970))])
+        notify(after: max(1, finish.timeIntervalSince(now)), title: String(localized: "Travel mode finished"))
     }
 
     static func stop() {
@@ -51,15 +58,6 @@ enum TravelMode {
         trips[i].end = now
         save(trips)
         notify(after: 1, title: String(localized: "Travel mode stopped"))
-    }
-
-    /// Gives a trip's steps back and forgets it.
-    static func undo(_ trip: Trip) {
-        var trips = all()
-        guard let i = trips.firstIndex(where: { $0.start == trip.start }) else { return }
-        for (day, steps) in trips[i].removed { StepRemovals.restore(steps, day: day) }
-        trips.remove(at: i)
-        save(trips)
     }
 
     /// The part of `from..<to` on each local day.
@@ -83,7 +81,7 @@ enum TravelMode {
             for segment in daySegments(from: trip.start, to: min(trip.end, now)) {
                 guard let ticks = await repo.strapStepTicks(from: segment.from, to: segment.to - 1) else { continue }
                 let steps = Int((Double(ticks) / max(ProfileStore.fixedStepTicksPerStep, 0.5)).rounded())
-                // Read again after the wait: the trip may have been undone, or counted by another pass.
+                // Read again after the wait: another pass may have counted it.
                 var trips = all()
                 guard let i = trips.firstIndex(where: { $0.start == trip.start }) else { break }
                 let day = Repository.localDayKey(segment.start)
