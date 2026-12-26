@@ -385,21 +385,21 @@ struct NunaProfileView: View {
     private var workouts: [WorkoutRow] { snapshot.workouts }
     private var recoveries: Int { allDays.filter { $0.recovery != nil }.count }
     private var level: Int { NunaLevels.level(for: recoveries) }
-    private var whoopAgeGap: Int? {
+    private var whoopAgeGap: Double? {
         guard let whoopAge, profile.age > 0 else { return nil }
-        return Int((Double(profile.age) - whoopAge).rounded())
+        return nunaAgeGap(calendarAge: profile.age, bodyAge: whoopAge)
     }
 
-    /// The line under the orb's title: how far WHOOP Age is from the calendar age ("2 years younger"), the same wording and whole years as the Health tab.
+    /// The line under the orb's title: how far WHOOP Age is from the calendar age ("2.5 years younger"), the same wording and one decimal as the Health tab.
     private var whoopAgeSubtitle: String {
         guard let whoopAge else { return String(localized: "Needs a few more days of data before it can be worked out.") }
-        guard let gap = whoopAgeGap else { return String(localized: "\(Int(whoopAge.rounded())) years") }
+        guard let gap = whoopAgeGap else { return String(localized: "\(nunaAgeText(whoopAge)) years") }
         switch gap {
         case 0: return String(localized: "About your age")
         case 1: return String(localized: "1 year younger")
         case -1: return String(localized: "1 year older")
-        case let d where d > 0: return String(localized: "\(d) years younger")
-        default: return String(localized: "\(-gap) years older")
+        case let d where d > 0: return String(localized: "\(nunaAgeText(d)) years younger")
+        default: return String(localized: "\(nunaAgeText(-gap)) years older")
         }
     }
 

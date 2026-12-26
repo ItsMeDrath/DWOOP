@@ -37,12 +37,12 @@ struct NunaHealthTabView: View {
 }
 
 /// "5 years younger", "1 year older": the gap between fitness age and calendar age, in the singular for one year. Positive is younger.
-func nunaYearsGap(_ diff: Int) -> LocalizedStringKey {
+func nunaYearsGap(_ diff: Double) -> LocalizedStringKey {
     switch diff {
     case 1: return "1 year younger"
     case -1: return "1 year older"
-    case let d where d > 0: return "\(d) years younger"
-    default: return "\(-diff) years older"
+    case let d where d > 0: return "\(nunaAgeText(d)) years younger"
+    default: return "\(nunaAgeText(-diff)) years older"
     }
 }
 
@@ -75,7 +75,7 @@ struct NunaFitnessAgeSummary: View {
 
     private var tint: Color {
         guard let age = live?.bodyAge, profile.age > 0 else { return NunaFitnessAgeTone.tint(gap: nil) }
-        return NunaFitnessAgeTone.tint(gap: Int((Double(profile.age) - age).rounded()))
+        return NunaFitnessAgeTone.tint(gap: nunaAgeGap(calendarAge: profile.age, bodyAge: age))
     }
 
     var body: some View {
@@ -117,7 +117,7 @@ struct NunaFitnessAgeSummary: View {
     }
 
     private func orb(_ age: Double) -> some View {
-        let gap: Int? = profile.age > 0 ? Int((Double(profile.age) - age).rounded()) : nil
+        let gap: Double? = profile.age > 0 ? nunaAgeGap(calendarAge: profile.age, bodyAge: age) : nil
         // Over a room as wide as the card, so an orb a little wider than the card does not widen it.
         return Color.clear.frame(maxWidth: .infinity).frame(height: 320)
             .overlay {

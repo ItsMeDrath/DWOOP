@@ -54,10 +54,10 @@ struct NunaFitnessAgeView: View {
     private var days: [DailyMetric] { Array(repo.days.sorted { $0.day < $1.day }.suffix(30)) }
     private var bodyAge: Double? { healthspan?.bodyAge }
 
-    /// Calendar age minus the age in whole years; positive is younger.
-    private var gap: Int? {
+    /// Calendar age minus WHOOP Age, to one decimal; positive is younger.
+    private var gap: Double? {
         guard let bodyAge, profile.age > 0 else { return nil }
-        return Int((Double(profile.age) - bodyAge).rounded())
+        return nunaAgeGap(calendarAge: profile.age, bodyAge: bodyAge)
     }
     private var tint: Color { NunaFitnessAgeTone.tint(gap: gap) }
     /// The outline of the orb follows the pace of aging: a ring when it is slow, an amoeba when it is fast.
@@ -186,7 +186,7 @@ struct NunaFitnessAgeView: View {
     private var compactHeader: some View {
         HStack(alignment: .center) {
             VStack(spacing: 3) {
-                Text(verbatim: gap.map { String(abs($0)) } ?? "–").font(.nuna(size: 32, weight: .bold, design: NunaType.design)).foregroundStyle(NunaFitnessAgeTone.tint(gap: gap)).textCase(nil)
+                Text(verbatim: gap.map { nunaAgeText(abs($0)) } ?? "–").font(.nuna(size: 32, weight: .bold, design: NunaType.design)).foregroundStyle(NunaFitnessAgeTone.tint(gap: gap)).textCase(nil)
                 Text(gapCaption).font(.nuna(size: 12, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaFitnessAgeTone.tint(gap: gap))
             }.frame(maxWidth: .infinity)
             Color.clear.frame(width: 130, height: 130)

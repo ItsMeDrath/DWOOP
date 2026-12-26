@@ -359,11 +359,20 @@ struct NunaPaceGlyph: View {
     }
 }
 
+/// WHOOP Age to one decimal ("22.8").
+func nunaAgeText(_ age: Double) -> String { String(format: "%.1f", locale: AppLanguage.activeLocale, age) }
+
+/// Calendar age minus WHOOP Age, to one decimal; positive is younger. Taken from the age as it is shown, so the two figures always add up.
+func nunaAgeGap(calendarAge: Int, bodyAge: Double) -> Double {
+    let shownAge = (bodyAge * 10).rounded() / 10
+    return ((Double(calendarAge) - shownAge) * 10).rounded() / 10
+}
+
 /// What the orb says in its middle: the fitness age large, its name small and grey, and how far it is from the calendar age in the orb's own colour.
 struct NunaFitnessOrbCenter: View {
     let value: Double?
-    /// Calendar age minus fitness age, in whole years; positive is younger. nil leaves the line out.
-    let gap: Int?
+    /// Calendar age minus fitness age, to one decimal; positive is younger. nil leaves the line out.
+    let gap: Double?
     var numberSize: CGFloat = 46
     var captionSize: CGFloat = 13
     var showsGap = true
@@ -372,7 +381,7 @@ struct NunaFitnessOrbCenter: View {
 
     var body: some View {
         VStack(spacing: numberSize > 40 ? 5 : 1) {
-            Text(verbatim: value.map { String(format: "%.0f", locale: AppLanguage.activeLocale, $0) } ?? "–")
+            Text(verbatim: value.map(nunaAgeText) ?? "–")
                 .font(.nuna(size: numberSize, weight: .bold, design: NunaType.design)).tracking(nunaTrackingNumber(numberSize)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
             if showsCaption {
                 Text("WHOOP Age").font(.nuna(size: captionSize, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
@@ -394,7 +403,7 @@ enum NunaFitnessAgeTone {
         return min(max((pace + 1) / 4, 0), 1)
     }
 
-    static func tint(gap: Int?) -> Color {
+    static func tint(gap: Double?) -> Color {
         guard let gap else { return NunaPalette.textSecondary }
         return gap > 0 ? NunaPalette.charge : (gap < 0 ? NunaPalette.caution : NunaPalette.recoveryBlue)
     }
