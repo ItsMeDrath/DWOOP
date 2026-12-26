@@ -116,9 +116,9 @@ struct NunaFitnessAgeView: View {
                 // Its centre travels from the hero's on-screen position into the compact header slot.
                 NunaFitnessOrb(tint: tint, size: lerp(380, 170), irregularity: orbShape) {
                     if let age = bodyAge, age < 18 {
-                        Text("<18").font(.nuna(size: lerp(52.8, 33), weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
+                        Text("<18").font(.nuna(size: lerp(48, 30), weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
                     } else {
-                        NunaFitnessOrbCenter(value: bodyAge, gap: gap, numberSize: lerp(52.8, 33), captionSize: lerp(13, 10.5), showsGap: collapse < 0.72)
+                        NunaFitnessOrbCenter(value: bodyAge, gap: gap, numberSize: lerp(48, 30), captionSize: lerp(13, 10.5), showsGap: collapse < 0.72)
                     }
                 }
                 .frame(width: 380, height: 380)
