@@ -63,8 +63,9 @@ enum VitalityWeekReader {
 
     /// - Parameters:
     ///   - days: up to 30 daily rows ending on the window's last day.
+    ///   - dateOfBirth: the Body Age starts from the age with its fraction (24.3) on the window's last day, not the whole years in `age`.
     ///   - vo2Estimate: the VO₂ max the weekly job worked out for the week; used only when the wearer's waist is set (the estimate that needs no waist runs far high).
-    @MainActor static func read(repo: Repository, days: [DailyMetric], age: Int, sex: String, waistCm: Double, vo2Estimate: Double?) async -> VitalityEngine.WeekData {
+    @MainActor static func read(repo: Repository, days: [DailyMetric], age: Int, dateOfBirth: Date, sex: String, waistCm: Double, vo2Estimate: Double?) async -> VitalityEngine.WeekData {
         let sorted = days.sorted { $0.day < $1.day }
         let windowEnd = sorted.last?.day ?? ""
         let cal = Calendar.current
@@ -75,7 +76,8 @@ enum VitalityWeekReader {
         let first = dates.first ?? windowEndDate
         let lookback = max(60, (cal.dateComponents([.day], from: first, to: Date()).day ?? 0) + 40)
 
-        var data = VitalityEngine.WeekData(chronoAge: Double(age), sex: sex)
+        let chronoAge = Double(cal.dateComponents([.day], from: dateOfBirth, to: windowEndDate).day ?? 0) / 365.25
+        var data = VitalityEngine.WeekData(chronoAge: chronoAge, sex: sex)
         data.restingHRs = sorted.compactMap { $0.restingHr }.map(Double.init)
         data.sleepNights = sorted.compactMap { $0.totalSleepMin }.map { $0 / 60 }.filter { $0 > 0 }
 

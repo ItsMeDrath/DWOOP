@@ -1591,7 +1591,7 @@ private struct VitalitySection: View {
         vitality = (await repo.exploreSeries(key: "vitality", source: "my-whoop")).last?.value
         bodyAge = (await repo.exploreSeries(key: "body_age", source: "my-whoop")).last?.value
         let week = await VitalityWeekReader.read(
-            repo: repo, days: Array(repo.days.suffix(7)), age: profile.age, sex: profile.sex, waistCm: profile.waistCm,
+            repo: repo, days: Array(repo.days.suffix(7)), age: profile.age, dateOfBirth: profile.dateOfBirth, sex: profile.sex, waistCm: profile.waistCm,
             vo2Estimate: (await repo.exploreSeries(key: "vo2max_est", source: "my-whoop")).last?.value)
         contributions = VitalityEngine.contributions(VitalityEngine.weeklyInputs(week))
         loaded = true

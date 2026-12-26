@@ -80,7 +80,7 @@ enum NunaHealthspan {
         // A new wearer with too little before Saturday still gets a figure from what there is.
         let frozen = before.count >= BodyAgeHistory.minDays
         let days = Array((frozen ? before : all).suffix(30))
-        let key = "\(AppVersion.installed)-\(saturday)-\(profile.age)-\(profile.sex)-\(profile.waistCm)-\(fingerprint(days))"
+        let key = "\(AppVersion.installed)-\(saturday)-\(profile.age)-\(Int(profile.dateOfBirth.timeIntervalSince1970))-\(profile.sex)-\(profile.waistCm)-\(fingerprint(days))"
         if stored.key == key { return stored.result }
         let vo2 = (await repo.exploreSeries(key: "vo2max_est", source: "my-whoop", days: 400)).last { !frozen || $0.day < saturday }?.value
         let result = await compute(days: days, vo2: vo2, repo: repo, profile: profile)
@@ -101,7 +101,7 @@ enum NunaHealthspan {
 
     @MainActor static func compute(days: [DailyMetric], vo2: Double?, repo: Repository, profile: ProfileStore) async -> NunaHealthspanResult? {
         guard profile.age > 0 else { return nil }
-        let week = await VitalityWeekReader.read(repo: repo, days: days, age: profile.age, sex: profile.sex, waistCm: profile.waistCm, vo2Estimate: vo2)
+        let week = await VitalityWeekReader.read(repo: repo, days: days, age: profile.age, dateOfBirth: profile.dateOfBirth, sex: profile.sex, waistCm: profile.waistCm, vo2Estimate: vo2)
         let inputs = VitalityEngine.weeklyInputs(week)
         return NunaHealthspanResult(inputs: inputs, contributions: VitalityEngine.contributions(inputs), bodyAge: VitalityEngine.compute(inputs)?.bodyAge)
     }

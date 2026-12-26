@@ -598,7 +598,7 @@ final class IntelligenceEngine: ObservableObject {
             let days = BodyAgeHistory.rollingDays(endingOn: saturday).compactMap { dailies[$0] }
             guard days.count >= BodyAgeHistory.minDays else { continue }
             let data = await VitalityWeekReader.read(
-                repo: repo, days: StepRemovals.apply(to: days), age: profile.age, sex: profile.sex, waistCm: profile.waistCm, vo2Estimate: estimates[saturday])
+                repo: repo, days: StepRemovals.apply(to: days), age: profile.age, dateOfBirth: profile.dateOfBirth, sex: profile.sex, waistCm: profile.waistCm, vo2Estimate: estimates[saturday])
             weeks.append((saturday, data))
         }
         let rows = BodyAgeHistory.points(weeks).flatMap {
@@ -2695,7 +2695,7 @@ final class IntelligenceEngine: ObservableObject {
         // Stored and freshly scored rows both carry the counted steps, so hand-removed ones come off here.
         let bodyAgeDays = StepRemovals.apply(to: Array(bodyAgeByDay.values.sorted { $0.day < $1.day }.suffix(30)))
         let vWeek = await VitalityWeekReader.read(
-            repo: repo, days: bodyAgeDays, age: profile.age, sex: profile.sex, waistCm: profile.waistCm,
+            repo: repo, days: bodyAgeDays, age: profile.age, dateOfBirth: profile.dateOfBirth, sex: profile.sex, waistCm: profile.waistCm,
             vo2Estimate: (await repo.exploreSeries(key: "vo2max_est", source: "my-whoop", days: 400)).last { $0.day < bodyAgeWeek }?.value
                 ?? faPts.first(where: { $0.key == "vo2max_est" })?.value)
         if let vRes = VitalityEngine.compute(VitalityEngine.weeklyInputs(vWeek)) {

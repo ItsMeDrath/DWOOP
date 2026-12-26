@@ -6,7 +6,7 @@ import Foundation
 /// figures a week's data comes to. Reading the data and writing the rows is the app's job (`IntelligenceEngine`).
 public enum BodyAgeHistory {
     /// The model the stored Body Age is made with. A history marked with a lower number is rebuilt.
-    public static let modelVersion = 6
+    public static let modelVersion = 7
     /// How many completed weeks are rebuilt: the weeks the pace of aging reads (`PaceOfAging.windowDays`).
     public static let maxWeeks = 26
     /// A rolling window with fewer daily records than this is left out; too little of it was recorded to say anything.
