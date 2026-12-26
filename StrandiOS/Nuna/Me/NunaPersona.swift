@@ -149,7 +149,7 @@ struct NunaPersonaView: View {
                     NunaChoiceRow("The day starts", options: [(value: DayCycleMode.sleepOnset.rawValue, title: "With main sleep"), (value: DayCycleMode.midnight.rawValue, title: "At 00:00")], selection: $dayCycleRaw)
                         .onChange(of: dayCycleRaw) { _, _ in Task { await model.intelligence.analyzeRecent(); await model.repo.refresh() } }
                 }
-                NunaSettingsCard { NunaTodayStepsRow() }
+                NunaSettingsCard { NunaTravelModeRow() }
             }
             NunaSettingsSection("Recovery baseline") {
                 NunaSettingsCard {
@@ -178,119 +178,59 @@ struct NunaPersonaView: View {
     }
 }
 
-// MARK: - Today's steps
+// MARK: - Travel mode
 
-/// Removes phantom steps from today's count: a tap takes off 10, holding takes off 50 a second. There is no way to add steps.
-struct NunaTodayStepsRow: View {
+/// Starts a 1–5 hour trip during which the strap's steps are not counted, stops it early, or gives the last trip's steps back.
+struct NunaTravelModeRow: View {
     @EnvironmentObject private var repo: Repository
-    @EnvironmentObject private var model: AppModel
-    /// Set by a removal, so Body Age is worked out again on the way out.
-    @State private var removed = false
-    /// The day the shown figure belongs to, and the figure itself (already less what was removed).
-    @State private var day: String?
-    @State private var steps: Int?
-    @State private var repeater: Task<Void, Never>?
-    @State private var held = false
-
-    private var canRemove: Bool { (steps ?? 0) > 0 }
+    @State private var trips = TravelMode.all()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Today's steps").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                Text("Tap removes 10, hold removes 50 a second. Removed steps cannot be added back.")
-                    .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
-            }
-            // The button on the left, the count on the right.
-            HStack(spacing: 10) {
-                Button(action: tapped) {
-                    Image(systemName: "minus").font(.nuna(size: 22, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                        .frame(width: 56, height: 56)
-                        .background(Color.white.opacity(0.10), in: Circle())
-                        .overlay(Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
-                        .contentShape(Circle())
+        // Redrawn on its own so the card changes when the timer runs out.
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            let now = Int(context.date.timeIntervalSince1970)
+            let running = trips.last { now < $0.end }
+            let finished = trips.last { $0.end <= now && now - $0.end < 86_400 }
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Travel mode").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                    Text("Steps are not counted while it is on, including any you walk. They come off once your strap syncs.")
+                        .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 }
-                .buttonStyle(NunaPressReportingStyle(onPress: pressChanged))
-                .disabled(!canRemove).opacity(canRemove ? 1 : 0.35)
-                .accessibilityLabel(Text("Remove 10 steps"))
-                Spacer(minLength: 6)
-                // A day with nothing counted yet reads 0, not a dash that looks like a second minus.
-                Text(verbatim: nunaThousands(Double(steps ?? 0))).font(.nuna(size: 28, weight: .bold, design: NunaType.design))
-                    .foregroundStyle(NunaPalette.textPrimary).monospacedDigit()
+                if let running {
+                    Text("On until \(Date(timeIntervalSince1970: TimeInterval(running.end)).formatted(date: .omitted, time: .shortened))")
+                        .font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
+                    pill(Text("End now")) { TravelMode.stop() }
+                } else {
+                    HStack(spacing: 8) {
+                        ForEach(TravelMode.hourChoices, id: \.self) { hours in
+                            pill(Text("\(hours) h")) { TravelMode.start(hours: hours) }
+                        }
+                    }
+                    if let finished, finished.total > 0 {
+                        Text("Last trip removed \(finished.total) steps.")
+                            .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
+                        pill(Text("Undo last trip")) { TravelMode.undo(finished) }
+                    }
+                }
             }
         }
         .padding(.vertical, 12)
-        .task(id: repo.refreshSeq) { await load() }
-        .onDisappear {
-            stopRepeating()
-            guard removed else { return }
-            removed = false
-            Task { await model.intelligence.analyzeRecent(); await model.repo.refresh() }
+        .task(id: repo.refreshSeq) { trips = TravelMode.all() }
+    }
+
+    private func pill(_ label: Text, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            trips = TravelMode.all()
+            Task { await repo.refresh(); trips = TravelMode.all() }
+        } label: {
+            label.font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
+                .frame(maxWidth: .infinity).frame(height: 44)
+                .background(NunaPalette.glassStrong, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
+                .contentShape(Rectangle())
         }
-    }
-
-    /// The same source order as the Home tile: the strap's count, then Apple Health, then the estimate.
-    private func load() async {
-        let localKey = Repository.localDayKey(Date())
-        let row = repo.today
-        if let row, let counted = row.steps { day = row.day; steps = counted; return }
-        if let apple = await repo.appleDailyRows(days: 2).filter({ $0.day == localKey }).compactMap(\.steps).max() {
-            day = localKey; steps = apple; return
-        }
-        let key = row?.day ?? localKey
-        let estimate = await repo.exploreSeries(key: "steps_est", source: "my-whoop", days: 2).last { $0.day == key }
-        day = key; steps = estimate.map { Int($0.value.rounded()) }
-    }
-
-    private func remove() {
-        guard let day, let current = steps, current > 0 else { return }
-        let amount = min(10, current)
-        StepRemovals.add(amount, day: day)
-        removed = true
-        steps = current - amount
-        // At zero the button turns off and may never report its release.
-        if current == amount { publish() }
-    }
-
-    /// A release after a short press. A hold has already removed its steps, so it removes nothing more here.
-    private func tapped() {
-        if held { held = false } else { remove() }
-        publish()
-    }
-
-    /// While the button stays down: after 0.4 s, 10 steps every 0.2 s (50 a second). Removals are published on release.
-    private func pressChanged(_ pressed: Bool) {
-        if pressed {
-            held = false
-            repeater?.cancel()
-            repeater = Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 400_000_000)
-                while !Task.isCancelled {
-                    held = true
-                    remove()
-                    try? await Task.sleep(nanoseconds: 200_000_000)
-                }
-            }
-        } else {
-            stopRepeating()
-        }
-    }
-
-    private func stopRepeating() {
-        repeater?.cancel()
-        repeater = nil
-        if held { publish() }
-    }
-
-    private func publish() { Task { await repo.refresh() } }
-}
-
-/// A plain button that also reports when it goes down and comes up.
-private struct NunaPressReportingStyle: ButtonStyle {
-    let onPress: (Bool) -> Void
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.onChange(of: configuration.isPressed) { _, pressed in onPress(pressed) }
+        .buttonStyle(.plain)
     }
 }
 

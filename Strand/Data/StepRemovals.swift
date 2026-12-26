@@ -1,10 +1,10 @@
 import Foundation
 import WhoopStore
 
-/// Steps the wearer removed by hand (phantom steps from a bumpy bus ride, for example), per day.
+/// Steps taken off by travel mode (phantom steps from a bumpy bus ride, for example), per day.
 ///
 /// The strap's motion data and Apple Health are never rewritten: a later sync or rescore would only count the same
-/// steps again. The removed amount is stored per day and subtracted wherever a day's steps are read. It only grows.
+/// steps again. The removed amount is stored per day and subtracted wherever a day's steps are read.
 enum StepRemovals {
     static let key = "steps.removals"
 
@@ -23,6 +23,13 @@ enum StepRemovals {
         var map = all(defaults)
         map[day, default: 0] += steps
         defaults.set(map.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ","), forKey: key)
+    }
+
+    /// Gives back steps a travel-mode trip took off.
+    static func restore(_ steps: Int, day: String, to defaults: UserDefaults = .standard) {
+        var map = all(defaults)
+        map[day] = max(0, (map[day] ?? 0) - steps)
+        defaults.set(map.filter { $0.value > 0 }.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ","), forKey: key)
     }
 
     static func adjusted(_ value: Double, day: String, using map: [String: Int] = all()) -> Double {

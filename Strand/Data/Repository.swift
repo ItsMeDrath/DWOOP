@@ -1152,6 +1152,8 @@ final class Repository: ObservableObject {
     @discardableResult
     func refresh(days nDays: Int = 4000) async -> Bool {
         guard let store = await ensureStore() else { return false }
+        // Before the caches are merged, so steps synced since a travel-mode trip are already off.
+        await TravelMode.reconcile(repo: self)
         refreshGen &+= 1
         let myGen = refreshGen
         let now = Date()

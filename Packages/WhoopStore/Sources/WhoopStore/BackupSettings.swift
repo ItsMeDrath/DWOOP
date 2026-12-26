@@ -62,6 +62,7 @@ public enum BackupSettings {
         "today.hostedCards": .string,
         // Hand-removed steps per day ("yyyy-MM-dd:steps,…"), so a restore does not bring them back.
         "steps.removals": .string,
+        "travel.trips": .string,
         // #1361: the user's own custom journal BEHAVIOURS (newline-joined names). Deliberately NOT in
         // `appleDefaultsKey` below — it isn't a flat UserDefaults key (customs are derived from the
         // catalog items blob), so the app layer (`DataBackup`) bridges this one on export and restore.
@@ -89,6 +90,7 @@ public enum BackupSettings {
         "dayCycle.mode": "noop.dayCycleMode",
         "today.hostedCards": "today.hostedCards",
         "steps.removals": "steps.removals",
+        "travel.trips": "travel.trips",
     ]
 
     // MARK: - Snapshot / apply (UserDefaults boundary)
