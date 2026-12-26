@@ -3504,7 +3504,7 @@
     "Your steps count again.": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "Langkahmu dihitung lagi."}}}},
     "On until %@": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "Aktif sampai %@"}}}},
     "End now": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "Akhiri sekarang"}}}},
-    "Steps are not counted while it is on, including any you walk. It runs for 5 hours at most.": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "Langkah tidak dihitung selagi aktif, termasuk saat kamu berjalan. Aktif paling lama 5 jam."}}}},
+    "Only 250 steps count while it is on, enough for a short walk. It runs for 12 hours at most.": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "Hanya 250 langkah yang dihitung selagi aktif, cukup untuk berjalan sebentar. Aktif paling lama 12 jam."}}}},
  "%lld years older": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "%lld tahun lebih tua"}}}},
  "4-week trend": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "tren 4 minggu"}}}},
  "%lld yr": {"localizations": {"id": {"stringUnit": {"state": "translated", "value": "%lld thn"}}}},

@@ -194,7 +194,7 @@ struct NunaTravelModeRow: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Travel mode").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                    Text("Steps are not counted while it is on, including any you walk. It runs for 5 hours at most.")
+                    Text("Only 250 steps count while it is on, enough for a short walk. It runs for 12 hours at most.")
                         .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 }
                 if let running {
