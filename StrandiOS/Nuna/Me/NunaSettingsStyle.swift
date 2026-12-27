@@ -19,10 +19,19 @@ struct NunaSettingsCardRow: View {
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
     var tint: Color?
+    var whoopIcon = false
 
     var body: some View {
         HStack(spacing: 18) {
-            NunaIcon(name: icon, size: 19).foregroundStyle(tint ?? Color(red: 0.62, green: 0.64, blue: 0.66)).frame(width: 32, alignment: .leading)
+            Group {
+                if whoopIcon {
+                    WhoopMonogram().fill(tint ?? Color(red: 0.62, green: 0.64, blue: 0.66))
+                        .frame(width: 23, height: 17)
+                } else {
+                    NunaIcon(name: icon, size: 19).foregroundStyle(tint ?? Color(red: 0.62, green: 0.64, blue: 0.66))
+                }
+            }
+            .frame(width: 32, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.nuna(size: 13.5, weight: .heavy)).tracking(nunaTrackingLabel * 1.2).textCase(.uppercase)
                     .foregroundStyle(NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
@@ -73,12 +82,48 @@ struct NunaSettingsSwitch: View {
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
     var systemImage: String?
+    var whoopIcon = false
     @Binding var isOn: Bool
-    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, systemImage: String? = nil, isOn: Binding<Bool>) {
-        self.title = title; self.subtitle = subtitle; self.systemImage = systemImage; self._isOn = isOn
+    init(_ title: LocalizedStringKey, subtitle: LocalizedStringKey? = nil, systemImage: String? = nil, whoopIcon: Bool = false, isOn: Binding<Bool>) {
+        self.title = title; self.subtitle = subtitle; self.systemImage = systemImage; self.whoopIcon = whoopIcon; self._isOn = isOn
     }
     var body: some View {
-        NunaSettingsCard { NunaToggleRow(title, subtitle: subtitle, systemImage: systemImage, isOn: $isOn).padding(.vertical, 8) }
+        NunaSettingsCard {
+            Group {
+                if whoopIcon {
+                    NunaWhoopToggleRow(title, subtitle: subtitle, isOn: $isOn)
+                } else {
+                    NunaToggleRow(title, subtitle: subtitle, systemImage: systemImage, isOn: $isOn)
+                }
+            }.padding(.vertical, 8)
+        }
+    }
+}
+
+/// Toggle row with the WHOOP monogram in the same leading-icon position and tint as the standard settings glyph.
+struct NunaWhoopToggleRow: View {
+    let title: LocalizedStringKey
+    var subtitle: LocalizedStringKey?
+    @Binding var isOn: Bool
+
+    var body: some View {
+        HStack(spacing: 14) {
+            WhoopMonogram().fill(NunaPalette.textSecondary)
+                .frame(width: 21, height: 15.5)
+                .frame(width: 30, height: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.nuna(size: 14.5, weight: .heavy)).tracking(nunaTrackingLabel)
+                    .foregroundStyle(NunaPalette.textPrimary)
+                if let subtitle {
+                    Text(subtitle).font(.nuna(size: 12.5, weight: .semibold))
+                        .foregroundStyle(NunaPalette.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true).textCase(nil)
+                }
+            }
+            Spacer(minLength: 8)
+            Toggle("", isOn: $isOn).labelsHidden().tint(NunaPalette.charge)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -127,9 +172,10 @@ struct NunaSettingsLink: View {
     let icon: String
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
+    var whoopIcon = false
 
     var body: some View {
-        nunaMeLink(route) { NunaSettingsCardRow(icon: icon, title: title, subtitle: subtitle) }
+        nunaMeLink(route) { NunaSettingsCardRow(icon: icon, title: title, subtitle: subtitle, whoopIcon: whoopIcon) }
             .buttonStyle(.plain)
             .simultaneousGesture(TapGesture().onEnded { NunaMeRecents.record(route) })
     }
