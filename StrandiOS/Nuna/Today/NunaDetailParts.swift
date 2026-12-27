@@ -444,10 +444,10 @@ struct NunaScoreHero<Note: View>: View {
             }
             // Grow only the circular gauge by 10%; keep the wordmark, score, unit and label sized from the original ringSize.
             let circleSize = ringSize * 1.10
-            // The band is 8% thinner than it was before the pages' ring grew 8%, so its growth is divided back out.
+            // The band is 8% thinner than before the pages' ring grew 8% (that growth is divided back out), then 3% thicker, inwards.
             // What is not sized from `ringSize` directly grows with it from the 252 pt the pages were drawn at.
             let k = ringSize / 252
-            NunaRingGauge(fraction: fraction, color: color, gradient: gradient, target: target, markerExtraWidth: 0, size: circleSize, lineWidth: 24.72 * 1.10 * 1.05 * 1.05 * 1.10 * (circleSize / 1.08) * 0.92 / 300) {
+            NunaRingGauge(fraction: fraction, color: color, gradient: gradient, target: target, markerExtraWidth: 0, size: circleSize, lineWidth: 24.72 * 1.10 * 1.05 * 1.05 * 1.10 * (circleSize / 1.08) * 0.92 * 1.03 / 300) {
                 VStack(spacing: 6 * k) {
                     if ringWordmark {
                         // The supplied vector wordmark, soft grey like the word it replaces; the letters' ratio is 236:40.
