@@ -773,19 +773,6 @@ private struct iOSRootView: View {
                 .transition(.opacity)
                 .zIndex(1)
             }
-            // Terms acknowledgment gate — over EVERYTHING (before onboarding/pairing/Bluetooth) until
-            // the current terms version is accepted; re-appears if the terms materially change.
-            if acceptedTerms != Terms.currentVersion && !demoBypass {
-                Group {
-                    if ExperienceMode(rawValue: experienceRaw) == .nuna {
-                        NunaTermsGate(onAccept: acceptTerms)
-                    } else {
-                        TermsGateView(onAccept: acceptTerms)
-                    }
-                }
-                .transition(.opacity)
-                .zIndex(2)
-            }
             if launchSplashDecisionMade && showOpeningSplash {
                 WhoopOpeningSplashView {
                     withAnimation(.easeOut(duration: 0.12)) {
@@ -798,10 +785,9 @@ private struct iOSRootView: View {
         }
         .animation(.easeInOut(duration: 0.35), value: onboarded)
         .animation(.easeInOut(duration: 0.35), value: acceptedTerms)
-        // The Terms gate must stay "over everything" — don't pop What's New on top of it after a
-        // combined terms+version update. Gate on terms being current, and re-check when they're
-        // accepted (onAppear already fired before acceptance), so What's New shows right after.
         .onAppear {
+            // This personal build has no terms page: a first launch starts straight at the welcome page.
+            if acceptedTerms != Terms.currentVersion { acceptTerms() }
             if !launchSplashDecisionMade {
                 showOpeningSplash = onboarded && acceptedTerms == Terms.currentVersion && !demoBypass
                 launchSplashDecisionMade = true
