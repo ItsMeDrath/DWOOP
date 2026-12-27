@@ -70,8 +70,11 @@ struct NunaOffBodyBanner: View {
         HStack(alignment: .center, spacing: 8) {
             NunaStrapIcon().foregroundStyle(Color.white.opacity(0.85))
                 .frame(width: 18, height: 23.96)
-                .overlay(alignment: .topTrailing) {
-                    Circle().fill(NunaPalette.alert).frame(width: 8, height: 8).offset(x: 2, y: -2)
+                .overlay(alignment: .topLeading) {
+                    Circle().fill(NunaPalette.alert)
+                        .frame(width: NunaStrapIconArt.dotDiameter, height: NunaStrapIconArt.dotDiameter)
+                        .offset(x: NunaStrapIconArt.dotCenter.x - NunaStrapIconArt.dotDiameter / 2,
+                                y: NunaStrapIconArt.dotCenter.y - NunaStrapIconArt.dotDiameter / 2)
                 }
                 .frame(width: 21)
             VStack(alignment: .leading, spacing: 3) {
