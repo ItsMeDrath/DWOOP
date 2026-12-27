@@ -108,8 +108,8 @@ struct NunaWhoopToggleRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            WhoopMonogram().fill(NunaPalette.textSecondary)
-                .frame(width: 21, height: 15.5)
+            NunaStrapIcon().foregroundStyle(NunaPalette.textSecondary)
+                .frame(width: 18, height: 24)
                 .frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.nuna(size: 14.5, weight: .heavy)).tracking(nunaTrackingLabel)
