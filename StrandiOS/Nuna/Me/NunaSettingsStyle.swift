@@ -91,7 +91,7 @@ struct NunaSettingsSwitch: View {
         NunaSettingsCard {
             Group {
                 if whoopIcon {
-                    NunaWhoopToggleRow(title, subtitle: subtitle, isOn: $isOn)
+                    NunaWhoopToggleRow(title: title, subtitle: subtitle, isOn: $isOn)
                 } else {
                     NunaToggleRow(title, subtitle: subtitle, systemImage: systemImage, isOn: $isOn)
                 }
