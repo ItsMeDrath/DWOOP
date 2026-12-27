@@ -75,7 +75,10 @@ private struct NunaNotch: Shape {
 
 /// "▲▼ Today vs. last 30 days": what the triangles under the ring compare with.
 struct NunaTrendLegend: View {
-    let text: LocalizedStringKey
+    /// The day being read, in white.
+    let day: LocalizedStringKey
+    /// What it is held against, in grey.
+    let against: LocalizedStringKey
 
     var body: some View {
         HStack(spacing: 10) {
@@ -84,7 +87,8 @@ struct NunaTrendLegend: View {
                 Image(systemName: "arrowtriangle.down.fill").foregroundStyle(NunaPalette.warning)
             }
             .font(.system(size: 8, weight: .bold))
-            Text(text).font(.nuna(size: 13, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
+            (Text(day).foregroundColor(NunaPalette.textPrimary) + Text(verbatim: " ") + Text(against).foregroundColor(NunaPalette.textSecondary))
+                .font(.nuna(size: 13, weight: .semibold)).textCase(nil)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 14).frame(height: 44)

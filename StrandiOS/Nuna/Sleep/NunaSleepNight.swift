@@ -255,7 +255,8 @@ struct NunaSleepStageSection: View {
                 }
             }
             if !others.isEmpty {
-                Text("Today vs. prior 30 days").font(.nuna(size: 12.5, weight: .medium)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
+                (Text("Today").foregroundColor(NunaPalette.textPrimary) + Text(verbatim: " ") + Text("vs. prior 30 days").foregroundColor(NunaPalette.textSecondary))
+                    .font(.nuna(size: 12.5, weight: .medium)).textCase(nil)
             }
         }
         .padding(.horizontal, 4)

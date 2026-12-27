@@ -97,7 +97,7 @@ struct NunaChargeDetailView: View {
                     signal("Sleep performance", "met:sleep-performance", key: "sleep_performance", value: selectedSleepPerformance,
                            average: averageSleepPerformance30(), good: true)
                 }
-                NunaTrendLegend(text: router.todayDayOffset == 0 ? "Today vs. last 30 days" : "This day vs. the 30 days before")
+                NunaTrendLegend(day: router.todayDayOffset == 0 ? "Today" : "This day", against: router.todayDayOffset == 0 ? "vs. last 30 days" : "vs. the 30 days before")
                     .padding(.top, 8)
             }
             weeklyTrends
@@ -414,7 +414,7 @@ struct NunaEffortDetailView: View {
                                   trend: trend(day.steps, stepsSeries.average30(before: dayKey), good: true, format: { String(format: "%.0f", locale: AppLanguage.activeLocale, $0) }))
                 }.buttonStyle(.plain)
             }
-            NunaTrendLegend(text: router.todayDayOffset == 0 ? "Today vs. last 30 days" : "This day vs. the 30 days before")
+            NunaTrendLegend(day: router.todayDayOffset == 0 ? "Today" : "This day", against: router.todayDayOffset == 0 ? "vs. last 30 days" : "vs. the 30 days before")
                 .padding(.top, 8)
         }
     }
