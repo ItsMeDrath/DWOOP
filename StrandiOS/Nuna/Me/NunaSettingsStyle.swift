@@ -25,8 +25,8 @@ struct NunaSettingsCardRow: View {
         HStack(spacing: 18) {
             Group {
                 if whoopIcon {
-                    WhoopMonogram().fill(tint ?? Color(red: 0.62, green: 0.64, blue: 0.66))
-                        .frame(width: 23, height: 17)
+                    NunaStrapIcon().foregroundStyle(tint ?? Color(red: 0.62, green: 0.64, blue: 0.66))
+                        .frame(width: 18, height: 24)
                 } else {
                     NunaIcon(name: icon, size: 19).foregroundStyle(tint ?? Color(red: 0.62, green: 0.64, blue: 0.66))
                 }
