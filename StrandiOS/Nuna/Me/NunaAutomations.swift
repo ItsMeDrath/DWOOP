@@ -24,7 +24,7 @@ struct NunaAutomationsView: View {
         NunaDetailScreen("Strap automations") {
             Text("Let the strap act: a tap does something, a vibration coaches you, and it tells you things without opening the phone.").font(.nuna(size: 14.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
             NunaCard(highlight: wrist) {
-                NunaWhoopToggleRow("Wrist alerts", subtitle: "The master switch for all vibrations, the wake alarm included. Off means the strap stays silent", isOn: $wrist).padding(.vertical, 8)
+                NunaWhoopToggleRow(title: "Wrist alerts", subtitle: "The master switch for all vibrations, the wake alarm included. Off means the strap stays silent", isOn: $wrist).padding(.vertical, 8)
             }
             .onChange(of: wrist) { _, _ in model.applySmartAlarm() }
             NunaSettingsSection("Gestures and presence") {
