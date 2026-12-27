@@ -60,4 +60,50 @@ struct NunaLowBatteryWatcher: View {
         if low != pct { pct = low }
     }
 }
+
+/// The strap has been off the wrist as long as the off-body reminder waits: the same kind of black card under the day row. It leaves by itself
+/// when the strap is put back on or on its charger.
+struct NunaOffBodyBanner: View {
+    static let height: CGFloat = 76
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: "applewatch.slash").font(.system(size: 17, weight: .light)).foregroundStyle(Color.white.opacity(0.85))
+                .frame(width: 21)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Your WHOOP is off-body").font(.nunaWords(size: 11.3, semibold: true)).tracking(1.13).textCase(.uppercase)
+                    .foregroundStyle(Color.white).lineLimit(1).minimumScaleFactor(0.7)
+                Text("Wear your WHOOP 24/7 to unlock insights.").font(.nunaWords(size: 12.5)).tracking(0).foregroundStyle(Color.white.opacity(0.78))
+                    .textCase(nil).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14).frame(height: Self.height)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Turns the stored off-wrist time into "show the card", once the reminder's delay has passed.
+struct NunaOffBodyWatcher: View {
+    @Binding var offBody: Bool
+    @AppStorage(AppModel.offWristSinceKey) private var since = 0.0
+    @EnvironmentObject private var live: LiveState
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0)
+            .task(id: since) {
+                guard since > 0 else { offBody = false; return }
+                let wait = since + AppModel.offWristReminderDelay - Date().timeIntervalSince1970
+                if wait > 0 {
+                    offBody = false
+                    try? await Task.sleep(for: .seconds(wait))
+                }
+                if !Task.isCancelled { offBody = true }
+            }
+            // A heartbeat this long after it came off means it is back on and the strap's "on wrist" event was missed.
+            .onChange(of: live.heartRate) { _, bpm in
+                if offBody, let bpm, bpm >= 30 { since = 0 }
+            }
+    }
+}
 #endif

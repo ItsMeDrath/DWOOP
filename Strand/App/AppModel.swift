@@ -1970,7 +1970,11 @@ final class AppModel: ObservableObject {
     private func handleWristChange(_ worn: Bool) {
         // The reminder that the strap has come off: scheduled with the OS the moment it does, so it still arrives when the app is suspended, and taken
         // back the moment the strap is on the wrist again. A strap on its charger is off the wrist on purpose.
-        if worn { Self.cancelOffWristReminder() } else if live.charging != true { Self.scheduleOffWristReminder(log: { [weak self] in self?.live.append(log: $0) }) }
+        if worn { Self.cancelOffWristReminder() } else if live.charging != true {
+            // When it came off, for Home's off-body card, which appears as long after as the reminder does (even with the reminder off).
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.offWristSinceKey)
+            Self.scheduleOffWristReminder(log: { [weak self] in self?.live.append(log: $0) })
+        }
         if worn {
             if !behavior.wristOnShortcut.isEmpty { MacActions.runShortcut(behavior.wristOnShortcut) }
         } else {
@@ -1991,6 +1995,8 @@ final class AppModel: ObservableObject {
     static var offWristReminderOn: Bool { UserDefaults.standard.object(forKey: offWristReminderKey) as? Bool ?? true }
     /// How long the strap may be off the wrist before the phone says so.
     static let offWristReminderDelay: TimeInterval = 10 * 60
+    /// The time the strap came off the wrist, in seconds since 1970; absent while it is worn or on its charger.
+    static let offWristSinceKey = "strap.offWristSince"
     private static let offWristReminderId = "wrist-off-reminder"
 
     /// Ask the OS to post "put your strap back on" after `offWristReminderDelay`. One request with a fixed identifier, so a second
@@ -2023,6 +2029,7 @@ final class AppModel: ObservableObject {
 
     /// Take the reminder back: the strap is on the wrist again, or on its charger. Also takes one already delivered off the lock screen.
     static func cancelOffWristReminder() {
+        UserDefaults.standard.removeObject(forKey: offWristSinceKey)
         #if os(iOS)
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [offWristReminderId])
