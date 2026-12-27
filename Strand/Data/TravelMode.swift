@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// Travel mode: until a chosen time (12 hours at most), only the first 250 steps of a trip count; the rest (bumps
+/// Step Guard (stored as "travel mode"): until a chosen time (12 hours at most), only the first 250 steps of a trip count; the rest (bumps
 /// in a car, bus or train) are taken off the day's total.
 ///
 /// Nothing runs in the background. A trip is just a start and an end; its steps are worked out from the strap's samples
@@ -51,7 +51,7 @@ enum TravelMode {
         let now = Date()
         let finish = end(picked: picked, now: now)
         save(all() + [Trip(start: Int(now.timeIntervalSince1970), end: Int(finish.timeIntervalSince1970))])
-        notify(after: max(1, finish.timeIntervalSince(now)), title: String(localized: "Travel mode finished"))
+        notify(after: max(1, finish.timeIntervalSince(now)), title: String(localized: "Step Guard finished"))
     }
 
     static func stop() {
@@ -60,7 +60,7 @@ enum TravelMode {
         guard let i = trips.lastIndex(where: { $0.start <= now && now < $0.end }) else { return }
         trips[i].end = now
         save(trips)
-        notify(after: 1, title: String(localized: "Travel mode stopped"))
+        notify(after: 1, title: String(localized: "Step Guard stopped"))
     }
 
     /// The part of `from..<to` on each local day.

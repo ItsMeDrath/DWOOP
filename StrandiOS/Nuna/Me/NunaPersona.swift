@@ -178,7 +178,7 @@ struct NunaPersonaView: View {
     }
 }
 
-// MARK: - Travel mode
+// MARK: - Step Guard
 
 /// Starts a trip that ends at a chosen time, during which steps past the allowance are not counted, or ends it early.
 /// The end time on the left, Start on the right; while it runs the button is a red End.
@@ -207,8 +207,8 @@ struct NunaTravelModeRow: View {
             let running = trips.last { now < $0.end }
             VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Travel mode").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                    Text("Suppress step tracking during bumpy drives or road trips.")
+                    Text("Step Guard").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                    Text("Filters false steps caused by travel and repetitive movement.")
                         .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
                 }
                 HStack(alignment: .center, spacing: 12) {

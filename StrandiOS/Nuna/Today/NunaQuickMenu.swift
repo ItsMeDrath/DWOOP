@@ -22,7 +22,7 @@ struct NunaQuickPlus: View {
     }
 }
 
-/// The car beside the plus while travel mode is on, the plus button's size; nothing shows otherwise. It opens the page with the timer.
+/// The Step Guard shield beside the plus while it is on, the plus button's size; nothing shows otherwise. It opens the page with the timer.
 struct NunaTravelBadge: View {
     let action: () -> Void
     @State private var on = TravelMode.active() != nil
@@ -31,17 +31,12 @@ struct NunaTravelBadge: View {
         ZStack {
             if on {
                 Button(action: action) {
-                    Image(systemName: "car.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
+                    Image("StepGuard").resizable().scaledToFit()
                         .frame(width: 30, height: 30)
-                        .background(NunaPalette.cardHighlight, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(NunaPalette.textPrimary.opacity(0.12), lineWidth: 1))
-                        .overlay(alignment: .topTrailing) {
-                            Image(systemName: "clock.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Color.orange).padding(3)
-                        }
                         .padding(8).contentShape(Rectangle()).padding(-8)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text("Travel mode"))
+                .accessibilityLabel(Text("Step Guard"))
             } else {
                 Color.clear.frame(width: 0, height: 30)
             }
