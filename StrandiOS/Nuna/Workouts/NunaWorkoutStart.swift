@@ -799,7 +799,7 @@ private struct NunaLiveHRTrace: Shape {
     }
 }
 
-/// The start screen's heart rate: a black disc with a blue heart, the reading and BPM, on a faint blue grid, with a line through it edge to edge.
+/// The start screen's heart rate: a translucent black disc with a blue heart, the reading and BPM, on a faint blue grid, with a line through it edge to edge.
 private struct NunaStartPulseDisc: View {
     let bpm: Int?
     let live: LiveState
@@ -824,7 +824,7 @@ private struct NunaStartPulseDisc: View {
                     ctx.stroke(path, with: .color(Color(hex: "#2C7BC4").opacity(0.22)), lineWidth: 1)
                 }
                 .mask(RadialGradient(colors: [.white, .clear], center: .center, startRadius: 40, endRadius: 230))
-                // Live BPM history scrolls from right to left behind the disc.
+                // Live BPM history scrolls from right to left behind the translucent disc.
                 NunaLiveHRTrace(samples: hrSamples)
                     .stroke(blue, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
                     .blur(radius: 4)
@@ -836,7 +836,9 @@ private struct NunaStartPulseDisc: View {
                     .animation(.linear(duration: 0.25), value: hrSamples.count)
             }
             Circle()
-                .fill(Color.black)
+                // Translucent like WHOOP: the live ECG remains visible through the HR disc.
+                .fill(Color.black.opacity(0.48))
+                .background(.ultraThinMaterial.opacity(0.18), in: Circle())
                 .frame(width: 176, height: 176)
             VStack(spacing: 2) {
                 Image(systemName: "heart.fill")
