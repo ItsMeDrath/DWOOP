@@ -171,7 +171,7 @@ struct NunaDayStreakView: View {
     }
 
     private func share(_ s: NunaStreak) -> some View {
-        ShareLink(item: String(localized: "I'm on a \(s.current) day streak with PHMN.")) {
+        ShareLink(item: String(localized: "I'm on a \(s.current) day streak with WHOOP.")) {
             Image(systemName: "square.and.arrow.up").font(.system(size: 22, weight: .regular)).foregroundStyle(NunaPalette.textSecondary).frame(width: 44, height: 44)
         }
     }
