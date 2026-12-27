@@ -71,12 +71,12 @@ struct NunaChargeDetailView: View {
         let latest = series.latest(asOf: cutoff)
         // The day sits in the header where the metric dropdown used to be; the info button goes with it.
         NunaDetailScreen(NunaSelectedDay.caption(offset: router.todayDayOffset, today: "Today"),
-                         trailing: hasNote ? AnyView(NunaInfoButton(isOn: $showInfo)) : nil, centersTitle: true) {
+                         trailing: AnyView(NunaBadgeInfoButton(id: "greenMonster", isOn: $showInfo)), centersTitle: true) {
             NunaScoreHero(caption: "",
                           fraction: (day.charge.pct ?? latest?.value ?? 0) / 100,
                           number: (day.charge.pct ?? latest?.value).map { String(format: "%.0f", $0) } ?? "–",
                           unit: "%", name: "Recovery", color: (day.charge.pct ?? latest?.value).map(nunaChargeColor) ?? NunaPalette.charge,
-                          hasNote: hasNote, showsCaptionRow: false, ringWordmark: true, ringSize: 252, unitScale: 1.38, info: $showInfo) {
+                          hasNote: hasNote, showsCaptionRow: false, ringWordmark: true, ringSize: 272.16, unitScale: 1.38, info: $showInfo) {
                 if let v = day.charge.pct ?? latest?.value, let base = series.baseline {
                     let d = Int((v - base).rounded())
                     let readiness = chip.map { $0.0 + ". " } ?? ""
@@ -256,13 +256,13 @@ struct NunaEffortDetailView: View {
     var body: some View {
         // The day sits in the header and the ring starts the page, as on the Charge page.
         NunaDetailScreen(NunaSelectedDay.caption(offset: router.todayDayOffset, today: "Today"),
-                         trailing: AnyView(NunaInfoButton(isOn: $showInfo)), centersTitle: true) {
+                         trailing: AnyView(NunaBadgeInfoButton(id: "strainSeeker", isOn: $showInfo)), centersTitle: true) {
             NunaScoreHero(caption: "",
                           fraction: min(day.effort ?? 0, 99) / 100,  // The figure tops out at 99, and the ring with it.
                           number: day.effort.map { UnitFormatter.effortDisplay($0, scale: scale) } ?? "–",
                           name: "Strain", target: nunaEffortTargetFractions(charge: day.charge.pct),
                           color: NunaScoreStyle.effortRing,
-                          showsCaptionRow: false, ringWordmark: true, ringSize: 252, info: $showInfo) {
+                          showsCaptionRow: false, ringWordmark: true, ringSize: 272.16, info: $showInfo) {
                 Text(verbatim: router.todayDayOffset > 0 ? String(localized: "Cardio load for the day") : (targetNote ?? String(localized: "Cardio load so far today"))).font(.nuna(size: 14.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
                     .fixedSize(horizontal: false, vertical: true).textCase(nil)
             }

@@ -177,6 +177,8 @@ struct NunaNotificationsView: View {
             NunaSettingsSection("Reminders") {
                 NunaSettingsCard {
                     NavigationLink(value: NunaAnyaRoute.brief) { NunaListRow("Morning brief", subtitle: LocalizedStringKey(brief ? String(localized: "Every day at \(NunaAnyaSettingsView.clock(CoachBriefScheduler.timeMinutes))") : String(localized: "Off")), systemImage: "sunrise", showsChevron: true) }.buttonStyle(.plain)
+                    NunaDivider()
+                    NavigationLink { NunaWindDownView() } label: { NunaListRow("Bedtime reminder", subtitle: "A nudge before your usual bedtime", systemImage: NunaIcons.windDown, showsChevron: true) }.buttonStyle(.plain)
                 }
             }
             NunaSettingsSection("Alerts") {

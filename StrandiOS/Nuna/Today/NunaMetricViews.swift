@@ -39,8 +39,6 @@ enum NunaTodayRoute: Hashable {
     case behaviorInsights
     /// The vital signs page: the live heart rate, the five vitals against their range, fitness age and the early warning.
     case vitalSigns
-    /// What the Rest screen's top-right button opens: smart alarm, bedtime reminder, nap detection.
-    case sleepSettings
     /// The seven-night sleep overview (what the Health tab used to show for sleep).
     case sleepOverview
     /// How Charge and Effort move together: the page the Last 7 days card opens.
@@ -84,7 +82,6 @@ extension View {
             case .behaviorInsights: NunaBehaviorInsightsView()
             case .hydration: NunaHydrationView()
             case .vitalSigns: NunaHealthView(vitalsOnly: true)
-            case .sleepSettings: NunaSleepSettingsView()
             case .sleepOverview: NunaHealthView()
             case .chargeEffort: NunaChargeEffortView()
             case .journal: NunaJournalView()

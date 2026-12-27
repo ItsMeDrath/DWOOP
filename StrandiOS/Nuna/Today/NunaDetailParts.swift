@@ -333,6 +333,46 @@ struct NunaGaugeHeroCard<Note: View>: View {
 
 /// The top of the Charge, Effort and Rest screens: a large ring straight on the screen (no card) with the score inside and its
 /// name underneath, the status chip above and a short note below. The contributors follow as plain rows.
+/// An achievement badge and how often it was earned, in the corner of a score page. It does what the "i" button does there.
+struct NunaBadgeInfoButton: View {
+    /// The achievement's id in `NunaAchievementCatalog`.
+    let id: String
+    @Binding var isOn: Bool
+    @EnvironmentObject private var repo: Repository
+    @ObservedObject private var sleepModel = NunaSleepModel.shared
+    @State private var count: Int?
+
+    var body: some View {
+        Button { withAnimation(.snappy) { isOn.toggle() } } label: {
+            HStack(spacing: 6) {
+                Image("ach-" + Self.pictureName(id)).resizable().scaledToFit().frame(width: 26, height: 26)
+                    .saturation((count ?? 0) > 0 ? 1 : 0)
+                Text(verbatim: count.map(String.init) ?? "–").font(.nuna(size: 14, weight: .bold, design: NunaType.design)).tracking(0)
+                    .foregroundStyle(NunaPalette.textPrimary).lineLimit(1).fixedSize()
+            }
+            .padding(.horizontal, 10).frame(height: 34)
+            .background(Color.black.opacity(isOn ? 0.45 : 0.25), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .frame(height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("About this score"))
+        .accessibilityValue(Text(verbatim: count.map(String.init) ?? ""))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .task(id: "\(repo.refreshSeq)-\(sleepModel.loaded)") {
+            count = NunaAchievementCatalog.build(days: repo.days, workouts: [], performance: NunaProfileSnapshot.scores(sleepModel))
+                .first { $0.id == id }?.level
+        }
+    }
+
+    private static func pictureName(_ id: String) -> String {
+        switch id {
+        case "greenMonster": return "green-monster"
+        case "sleepSpecialist": return "sleep-specialist"
+        default: return "strain-seeker"
+        }
+    }
+}
+
 /// The "i" button that opens or closes a short explanation under a ring, the same control as on the Stress screen.
 struct NunaInfoButton: View {
     @Binding var isOn: Bool
@@ -404,15 +444,17 @@ struct NunaScoreHero<Note: View>: View {
             }
             // Grow only the circular gauge by 10%; keep the wordmark, score, unit and label sized from the original ringSize.
             let circleSize = ringSize * 1.10
+            // What is not sized from `ringSize` directly grows with it from the 252 pt the pages were drawn at.
+            let k = ringSize / 252
             NunaRingGauge(fraction: fraction, color: color, gradient: gradient, target: target, markerExtraWidth: 0, size: circleSize, lineWidth: 24.72 * 1.10 * 1.05 * 1.05 * 1.10 * circleSize / 300) {
-                VStack(spacing: 6) {
+                VStack(spacing: 6 * k) {
                     if ringWordmark {
                         // The supplied vector wordmark, soft grey like the word it replaces; the letters' ratio is 236:40.
                         WhoopWordmark()
                             .frame(width: 82.6 * ringSize / 252, height: 14 * ringSize / 252)
                             .opacity(0.55)
-                            .padding(.bottom, 4)
-                            .offset(y: 6) // About 1 mm lower on the iPhone's 3x display
+                            .padding(.bottom, 4 * k)
+                            .offset(y: 6 * k) // About 1 mm lower on the iPhone's 3x display
                     } else if let ringTitle {
                         Text(ringTitle).font(.nuna(size: 22 * ringSize / 300, weight: .medium)).tracking(3).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                     }
@@ -423,16 +465,16 @@ struct NunaScoreHero<Note: View>: View {
                             Text(verbatim: unit).font(.nuna(size: 34 * unitScale * ringSize / 300, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                         }
                     }
-                    if !suffix.isEmpty { Text(verbatim: suffix).font(.nuna(size: 13, weight: .bold)).foregroundStyle(NunaPalette.textSecondary) }
-                    Text(name).font(.nuna(size: 15, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(nameColor ?? NunaPalette.textPrimary)
+                    if !suffix.isEmpty { Text(verbatim: suffix).font(.nuna(size: 13 * k, weight: .bold)).foregroundStyle(NunaPalette.textSecondary) }
+                    Text(name).font(.nuna(size: 15 * k, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(nameColor ?? NunaPalette.textPrimary)
                         .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.8).frame(maxWidth: ringSize * 0.56)
                     if let ringLevel {
-                        HStack(spacing: 4) {
+                        HStack(spacing: 4 * k) {
                             ForEach(0..<3, id: \.self) { i in
-                                Capsule().fill(ringLevel.rawValue == i ? ringLevel.color : NunaPalette.ink.opacity(0.14)).frame(width: 22, height: 4)
+                                Capsule().fill(ringLevel.rawValue == i ? ringLevel.color : NunaPalette.ink.opacity(0.14)).frame(width: 22 * k, height: 4 * k)
                             }
                         }
-                        .padding(.top, 8)
+                        .padding(.top, 8 * k)
                     }
                 }
             }

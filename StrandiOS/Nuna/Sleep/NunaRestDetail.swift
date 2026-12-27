@@ -50,8 +50,8 @@ struct NunaRestDetailView: View {
     }
 
     var body: some View {
-        // The night sits in the header, as the day does on the Charge page, with the info and settings buttons at the right.
-        NunaDetailScreen(restCaption, trailing: AnyView(headerButtons), centersTitle: true) {
+        // The night sits in the header, as the day does on the Charge page, with the Sleep Specialist badge at the right.
+        NunaDetailScreen(restCaption, trailing: AnyView(NunaBadgeInfoButton(id: "sleepSpecialist", isOn: $showInfo)), centersTitle: true) {
             if selectionResolved || readyToShow {
                 hero
                 if let night = model.night { components(night) }
@@ -91,21 +91,6 @@ struct NunaRestDetailView: View {
         .nunaAnyaFloating(context: "sleep", line: (model.index == 0 && router.todayDayOffset == 0) ? anyaLine : nil,
                           analyses: model.index == 0 && router.todayDayOffset == 0)
         .environment(\.nunaDetailSwitch, nil)
-    }
-
-    private var headerButtons: some View {
-        HStack(spacing: 0) {
-            if againstRecent != nil { NunaInfoButton(isOn: $showInfo) }
-            settingsButton
-        }
-    }
-
-    private var settingsButton: some View {
-        NavigationLink(value: NunaTodayRoute.sleepSettings) {
-            Image(systemName: "gearshape").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.plain).accessibilityLabel(Text("Sleep settings"))
     }
 
     // MARK: Detail cards
@@ -188,7 +173,7 @@ struct NunaRestDetailView: View {
                       name: "Sleep performance",
                       color: Self.ringBlue, hasNote: againstRecent != nil,
                       showsCaptionRow: false, ringWordmark: true, ringLevel: rest.map { NunaLevel.of($0, sufficientFrom: 70, optimalFrom: 85) },
-                      ringSize: 252, unitScale: 1.38, info: $showInfo) {
+                      ringSize: 272.16, unitScale: 1.38, info: $showInfo) {
             if let d = againstRecent {
                 Text(verbatim: comparison(d)).font(.nuna(size: 14.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true).textCase(nil)

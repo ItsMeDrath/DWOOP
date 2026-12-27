@@ -10,7 +10,7 @@ import StrandAnalytics
 /// Whether naps the strap finds are listed. Naps added by hand are always listed.
 enum NunaNapPrefs {
     static let autoDetectKey = "nuna.sleep.autoDetectNaps"
-    static var autoDetect: Bool { UserDefaults.standard.object(forKey: autoDetectKey) as? Bool ?? true }
+    static var autoDetect: Bool { true }
 }
 
 private func hm(_ minutes: Double) -> String {
@@ -322,35 +322,6 @@ struct NunaEfficiencyCard: View {
             }
         }
         .frame(height: 16)
-    }
-}
-
-// MARK: - Settings
-
-/// What the Rest screen's top-right button opens: the smart alarm, the bedtime reminder and whether naps are found on their own.
-struct NunaSleepSettingsView: View {
-    @EnvironmentObject private var behavior: BehaviorStore
-    @AppStorage(NunaNapPrefs.autoDetectKey) private var autoNaps = true
-
-    var body: some View {
-        NunaDetailScreen("Sleep settings") {
-            NunaCard(small: true) {
-                VStack(spacing: 0) {
-                    NavigationLink(value: NunaTodayRoute.smartAlarm) {
-                        NunaListRow("Smart alarm", subtitle: behavior.smartAlarmEnabled ? "On" : "Off", systemImage: "alarm", showsChevron: true)
-                    }.buttonStyle(.plain)
-                    NunaDivider()
-                    NavigationLink(value: NunaTodayRoute.windDown) {
-                        NunaListRow("Bedtime reminder", subtitle: "A nudge before your usual bedtime", systemImage: "moon.stars", showsChevron: true)
-                    }.buttonStyle(.plain)
-                    NunaDivider()
-                    NunaToggleRow("Detect naps automatically", subtitle: "Naps found from your strap are listed. Naps you add yourself always are.",
-                                  systemImage: NunaIcons.nap, isOn: $autoNaps).padding(.vertical, 8)
-                }
-            }
-            Text("Turning nap detection off only changes what is listed. Your strap keeps recording as before.")
-                .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).textCase(nil)
-        }
     }
 }
 #endif
