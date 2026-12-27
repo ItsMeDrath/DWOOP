@@ -68,7 +68,8 @@ struct NunaOffBodyBanner: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            Image(systemName: "applewatch.slash").font(.system(size: 17, weight: .light)).foregroundStyle(Color.white.opacity(0.85))
+            WhoopMonogram().fill(Color.white.opacity(0.85))
+                .frame(width: 21, height: 15.5)
                 .frame(width: 21)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Your WHOOP is off-body").font(.nunaWords(size: 11.3, semibold: true)).tracking(1.13).textCase(.uppercase)
