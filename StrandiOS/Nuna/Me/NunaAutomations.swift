@@ -24,7 +24,7 @@ struct NunaAutomationsView: View {
         NunaDetailScreen("Strap automations") {
             Text("Let the strap act: a tap does something, a vibration coaches you, and it tells you things without opening the phone.").font(.nuna(size: 14.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
             NunaCard(highlight: wrist) {
-                NunaToggleRow("Wrist alerts", subtitle: "The master switch for all vibrations, the wake alarm included. Off means the strap stays silent", systemImage: "applewatch.radiowaves.left.and.right", isOn: $wrist).padding(.vertical, 8)
+                NunaWhoopToggleRow("Wrist alerts", subtitle: "The master switch for all vibrations, the wake alarm included. Off means the strap stays silent", isOn: $wrist).padding(.vertical, 8)
             }
             .onChange(of: wrist) { _, _ in model.applySmartAlarm() }
             NunaSettingsSection("Gestures and presence") {
@@ -47,7 +47,7 @@ struct NunaAutomationsView: View {
                 NunaSettingsSwitch("Stress check with vibration", subtitle: "A minute of guided breathing when HRV drops while you are still", systemImage: NunaIcons.breathing, isOn: $behavior.stressCheckIn)
             }
             NunaSettingsSection("Reminders") {
-                NunaSettingsSwitch("Strap off-body", subtitle: "A notification when the strap has been off your wrist for 10 minutes", systemImage: "applewatch.slash", isOn: $offWristReminder)
+                NunaSettingsSwitch("Strap off-body", subtitle: "A notification when the strap has been off your wrist for 10 minutes", whoopIcon: true, isOn: $offWristReminder)
                 NunaSettingsCard {
                     NavigationLink(value: NunaMeRoute.sedentary) {
                         NunaListRow("Sitting too long", subtitle: LocalizedStringKey(inactivity.enabled ? String(localized: "Vibrates after \(inactivity.thresholdMinutes) minutes") : String(localized: "Off")), systemImage: "chair", showsChevron: true)
