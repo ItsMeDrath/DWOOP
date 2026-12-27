@@ -87,6 +87,7 @@ struct NunaBehaviorPage<Content: View>: View {
                     .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 60)
             }
             .scrollIndicators(.hidden)
+            .nunaTopFade()
         }
         .background(
             LinearGradient(stops: [.init(color: Color(red: 0.17, green: 0.21, blue: 0.25), location: 0), .init(color: Color(red: 0.09, green: 0.12, blue: 0.14), location: 0.45),

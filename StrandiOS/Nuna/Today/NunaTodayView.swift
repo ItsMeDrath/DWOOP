@@ -104,6 +104,14 @@ private struct NunaCycleGate<Content: View>: View {
 
 final class NunaCollapse: ObservableObject {
     @Published var t: CGFloat = 0
+    /// The height of the pinned header as drawn, so the page can fade out right below it.
+    @Published var headerHeight: CGFloat = 0
+}
+
+/// The Today page's soft edge, redrawn on its own while the header shrinks.
+private struct NunaPinnedFade: ViewModifier {
+    @ObservedObject var state: NunaCollapse
+    func body(content: Content) -> some View { content.nunaTopFade(inset: state.headerHeight) }
 }
 
 /// The score rings, redrawn on their own while the page scrolls.
@@ -130,11 +138,6 @@ private struct NunaPinnedBrand: View {
             .offset(y: -3 * (1 - state.t))
             .opacity(Double(max(0, 1 - state.t * 1.8)))
     }
-}
-
-private struct NunaPinnedHairline: View {
-    @ObservedObject var state: NunaCollapse
-    var body: some View { Rectangle().fill(NunaPalette.hairline).frame(height: 1).opacity(Double(state.t)) }
 }
 
 /// Mirrors the number of saved gym sessions into the screen, writing only when it changes.
@@ -320,7 +323,9 @@ struct NunaTodayView: View {
                     }
                     .scrollIndicators(.hidden)
                     .refreshable { await sync.run() }
+                    .modifier(NunaPinnedFade(state: collapse))
                     pinnedHeader
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { collapse.headerHeight = $0 }
                 }
             }
         }
@@ -546,10 +551,7 @@ struct NunaTodayView: View {
         }
         .padding(.horizontal, NunaSpacing.screenH - 4)
         .padding(.top, 2).padding(.bottom, 8)
-        .background(
-            NunaBackdrop(top: true)
-                .overlay(alignment: .bottom) { NunaPinnedHairline(state: collapse) }
-        )
+        .background(NunaBackdrop(top: true))
     }
 
     /// "<  Today  >": a capsule with the arrows at its two ends and the day, in a lighter capsule, between them. The arrows step one day, the middle

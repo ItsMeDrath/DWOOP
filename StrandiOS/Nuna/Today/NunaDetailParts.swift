@@ -4,6 +4,28 @@ import StrandDesign
 import StrandAnalytics
 import WhoopStore
 
+// MARK: - Soft edge under a fixed header
+
+/// Height of the fade where a page scrolls under its header.
+let nunaTopFadeHeight: CGFloat = 10
+
+extension View {
+    /// Fades a scroll view out over the last points below a fixed header, so the page does not end in a hard line there.
+    /// `inset` is the height of a header that lies over the scroll view; leave it at 0 when the header sits above it.
+    func nunaTopFade(inset: CGFloat = 0) -> some View {
+        mask {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: inset)
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                    .frame(height: nunaTopFadeHeight)
+                Color.black
+            }
+            // The page still runs on under the tab bar and the home indicator.
+            .ignoresSafeArea(edges: .bottom)
+        }
+    }
+}
+
 // MARK: - Header with the white Anya button
 
 struct NunaDetailHeader: View {
@@ -159,6 +181,7 @@ struct NunaDetailScreen<Content: View>: View {
                     }
                 }
                 .scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
+                .nunaTopFade()
             } else {
                 VStack(spacing: NunaSpacing.section) {
                     content
