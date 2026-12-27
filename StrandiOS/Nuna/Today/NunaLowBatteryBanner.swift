@@ -90,11 +90,16 @@ struct NunaOffBodyWatcher: View {
     @Binding var offBody: Bool
     @AppStorage(AppModel.offWristSinceKey) private var since = 0.0
     @EnvironmentObject private var live: LiveState
+
+    /// Show the Home banner one minute after off-body detection. Keep this separate from
+    /// AppModel.offWristReminderDelay, which controls the independent notification timing.
+    private let bannerDelay: TimeInterval = 60
+
     var body: some View {
         Color.clear.frame(width: 0, height: 0)
             .task(id: since) {
                 guard since > 0 else { offBody = false; return }
-                let wait = since + AppModel.offWristReminderDelay - Date().timeIntervalSince1970
+                let wait = since + bannerDelay - Date().timeIntervalSince1970
                 if wait > 0 {
                     offBody = false
                     try? await Task.sleep(for: .seconds(wait))
