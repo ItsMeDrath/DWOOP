@@ -70,6 +70,9 @@ struct NunaOffBodyBanner: View {
         HStack(alignment: .center, spacing: 8) {
             NunaStrapIcon().foregroundStyle(Color.white.opacity(0.85))
                 .frame(width: 18, height: 23.96)
+                .overlay(alignment: .topTrailing) {
+                    Circle().fill(NunaPalette.alert).frame(width: 8, height: 8).offset(x: 2, y: -2)
+                }
                 .frame(width: 21)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Your WHOOP is off-body").font(.nunaWords(size: 11.3, semibold: true)).tracking(1.13).textCase(.uppercase)
