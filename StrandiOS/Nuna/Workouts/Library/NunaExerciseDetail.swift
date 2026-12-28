@@ -331,7 +331,7 @@ struct NunaExerciseDetailView: View {
                         }
                         ForEach(Array(s.sets.enumerated()), id: \.element.id) { i, set in
                             HStack(spacing: 8) {
-                                Text(verbatim: set.isWarmup ? String(localized: "W") : "\(set.setIndex)").font(.nuna(size: 13, weight: .bold, design: NunaType.design))
+                                Text(verbatim: set.isWarmup ? String(localized: "W") : (LiftSetMark(rawValue: set.note ?? "")?.letter ?? "\(set.setIndex)")).font(.nuna(size: 13, weight: .bold, design: NunaType.design))
                                     .foregroundStyle(set.isWarmup ? NunaPalette.warning : NunaPalette.textSecondary).frame(width: 40, alignment: .leading)
                                 Text(verbatim: setText(set)).font(.nuna(size: 14.5, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
                                 Spacer()

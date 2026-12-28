@@ -38,6 +38,14 @@ enum LiftSessionPersistence {
         /// Whether the session screen was open when this was written, so a session picked up again after the app was killed
         /// comes back on its screen and not only as the small bar. Optional: older snapshots decode as nil, which keeps the bar.
         var presented: Bool?
+        /// Failure and drop marks. Optional for the same reason.
+        var setMarks: [MarkBox]? = nil
+
+        struct MarkBox: Codable, Equatable {
+            var exerciseIndex: Int
+            var setIndex: Int
+            var mark: String
+        }
 
         struct PendingValue: Codable, Equatable {
             var exerciseIndex: Int
@@ -67,6 +75,7 @@ enum LiftSessionPersistence {
             /// set count could be changed mid-session, which decodes to nil and simply skips the
             /// write-back — the session itself is unaffected.
             var programItemId: String?
+            var supersetGroup: Int? = nil
         }
 
         /// The stage as a flat, forward-compatible record rather than an encoded enum: a persisted
@@ -139,6 +148,7 @@ enum LiftSessionPersistence {
                          programName: String?,
                          pendingValues: [LiftSlot: LiftSessionController.PendingSetValues],
                          pendingWarmups: Set<LiftSlot>,
+                         setMarks: [LiftSlot: LiftSetMark] = [:],
                          presented: Bool? = nil) -> Snapshot {
         Snapshot(
             startSec: engine.startTs,
@@ -155,7 +165,8 @@ enum LiftSessionPersistence {
                                   targetRpe: $0.targetRpe,
                                   targetWeightKg: $0.targetWeightKg,
                                   note: $0.note,
-                                  programItemId: $0.programItemId)
+                                  programItemId: $0.programItemId,
+                                  supersetGroup: $0.supersetGroup)
             },
             stage: box(engine.stage),
             sets: engine.sets.map {
@@ -176,7 +187,10 @@ enum LiftSessionPersistence {
             pendingWarmups: pendingWarmups
                 .sorted { ($0.exerciseIndex, $0.setIndex) < ($1.exerciseIndex, $1.setIndex) }
                 .map { Snapshot.SlotBox(exerciseIndex: $0.exerciseIndex, setIndex: $0.setIndex) },
-            presented: presented)
+            presented: presented,
+            setMarks: setMarks
+                .sorted { ($0.key.exerciseIndex, $0.key.setIndex) < ($1.key.exerciseIndex, $1.key.setIndex) }
+                .map { Snapshot.MarkBox(exerciseIndex: $0.key.exerciseIndex, setIndex: $0.key.setIndex, mark: $0.value.rawValue) })
     }
 
     /// The numbers typed in advance, back as the controller holds them.
@@ -194,6 +208,12 @@ enum LiftSessionPersistence {
         Set((s.pendingWarmups ?? []).map { LiftSlot(exerciseIndex: $0.exerciseIndex, setIndex: $0.setIndex) })
     }
 
+    static func setMarks(from s: Snapshot) -> [LiftSlot: LiftSetMark] {
+        var out: [LiftSlot: LiftSetMark] = [:]
+        for m in s.setMarks ?? [] { out[LiftSlot(exerciseIndex: m.exerciseIndex, setIndex: m.setIndex)] = LiftSetMark(rawValue: m.mark) }
+        return out
+    }
+
     /// Rebuild an engine from a snapshot. Unknown muscle tokens are dropped rather than failing the
     /// read, matching `LiftMuscle.decodeList`: a snapshot written by a newer build must not strand a
     /// session in an older one.
@@ -209,7 +229,8 @@ enum LiftSessionPersistence {
                          targetRpe: $0.targetRpe,
                          targetWeightKg: $0.targetWeightKg,
                          note: $0.note,
-                         programItemId: $0.programItemId)
+                         programItemId: $0.programItemId,
+                         supersetGroup: $0.supersetGroup)
         }
         let sets = s.sets.map {
             LiftRecordedSet(exerciseIndex: $0.exerciseIndex, setIndex: $0.setIndex,

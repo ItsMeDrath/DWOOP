@@ -88,7 +88,12 @@ final class LiftSessionController: ObservableObject {
     /// way in, not afterwards, but an unperformed set has no record to carry the flag — and inventing
     /// one would create a set nobody did. So the mark is held here and applied the instant the set is
     /// recorded. Owned by the controller rather than a view so it survives the sheet being minimised.
-    @Published private(set) var pendingWarmups: Set<LiftSlot> = []
+    @Published private(set) var pendingWarmups: Set<LiftSlot> = [] {
+        didSet { engine?.warmupSlots = pendingWarmups }
+    }
+
+    /// Sets marked failure or drop, performed or not. Never a warm-up at the same time.
+    @Published private(set) var setMarks: [LiftSlot: LiftSetMark] = [:]
 
     /// Numbers typed into a set BEFORE it was performed, held exactly the way a warm-up mark is.
     ///
@@ -170,6 +175,7 @@ final class LiftSessionController: ObservableObject {
         // to prevent, whether it is lost to a blur or to a relaunch.
         pendingValues = LiftSessionPersistence.pendingValues(from: snapshot)
         pendingWarmups = LiftSessionPersistence.pendingWarmups(from: snapshot)
+        setMarks = LiftSessionPersistence.setMarks(from: snapshot)
         now = Int(Date().timeIntervalSince1970)
         // Suppress the warning for a rest that is ALREADY inside its final seconds. Without this,
         // reopening a session mid-rest greets the user with three buzzes for a rest they have been
@@ -212,6 +218,7 @@ final class LiftSessionController: ObservableObject {
         programName = nil
         warnedFor = nil
         pendingWarmups = []
+        setMarks = [:]
         pendingValues = [:]
         if !keepScreen { isPresented = false }
         ScreenIdle.hold(.gymSession, false)
@@ -374,6 +381,7 @@ final class LiftSessionController: ObservableObject {
     /// Mark a slot as a warm-up (or not). Applies immediately when the set already exists, and is
     /// remembered for when it does not yet.
     func setWarmup(_ slot: LiftSlot, _ isWarmup: Bool) {
+        if isWarmup { setMarks[slot] = nil }
         if isWarmup { pendingWarmups.insert(slot) } else { pendingWarmups.remove(slot) }
         if let row = engine?.recordedSet(for: slot) {
             engine?.updateSet(slot, weightKg: row.weightKg, reps: row.reps,
@@ -385,6 +393,34 @@ final class LiftSessionController: ObservableObject {
     func isWarmup(_ slot: LiftSlot) -> Bool {
         if let row = engine?.recordedSet(for: slot) { return row.isWarmup }
         return pendingWarmups.contains(slot)
+    }
+
+    /// A tap on the set number: normal, warm-up, failure, drop, and round again.
+    func cycleSetKind(_ slot: LiftSlot) {
+        if isWarmup(slot) {
+            setWarmup(slot, false)
+            setMarks[slot] = .failure
+        } else if setMarks[slot] == .failure {
+            setMarks[slot] = .drop
+        } else if setMarks[slot] == .drop {
+            setMarks[slot] = nil
+        } else {
+            setWarmup(slot, true)
+            return
+        }
+        persist()
+    }
+
+    func addToSuperset(_ index: Int, with other: Int) {
+        guard engine != nil else { return }
+        engine?.addToSuperset(index, with: other)
+        persist()
+    }
+
+    func removeFromSuperset(_ index: Int) {
+        guard engine != nil else { return }
+        engine?.removeFromSuperset(index)
+        persist()
     }
 
     /// Carry a pre-marked warm-up, and any numbers typed in advance, onto the set just recorded.
@@ -453,6 +489,7 @@ final class LiftSessionController: ObservableObject {
     func replaceExercise(at index: Int, with item: LiftPlanItem) -> Bool {
         guard engine?.replaceExercise(at: index, with: item) == true else { return false }
         pendingWarmups = pendingWarmups.filter { $0.exerciseIndex != index }
+        setMarks = setMarks.filter { $0.key.exerciseIndex != index }
         pendingValues = pendingValues.filter { $0.key.exerciseIndex != index }
         persist()
         return true
@@ -479,6 +516,7 @@ final class LiftSessionController: ObservableObject {
         // A slot that no longer exists must not keep a warm-up mark or typed numbers: adding the set
         // back would return them silently, from input the user gave a set they then removed.
         pendingWarmups.remove(dropped)
+        setMarks[dropped] = nil
         pendingValues.removeValue(forKey: dropped)
         persist()
         return true
@@ -493,6 +531,9 @@ final class LiftSessionController: ObservableObject {
         }
         self.engine?.removeSet(slot)
         pendingWarmups = Set(pendingWarmups.filter { $0 != slot }.map(moved))
+        var marks: [LiftSlot: LiftSetMark] = [:]
+        for (k, v) in setMarks where k != slot { marks[moved(k)] = v }
+        setMarks = marks
         var values: [LiftSlot: PendingSetValues] = [:]
         for (k, v) in pendingValues where k != slot { values[moved(k)] = v }
         pendingValues = values
@@ -556,6 +597,7 @@ final class LiftSessionController: ObservableObject {
         var startTs: Int?
         var endTs: Int?
         var restSec: Int?
+        var mark: LiftSetMark? = nil
     }
 
     /// The sets the session saves.
@@ -573,7 +615,7 @@ final class LiftSessionController: ObservableObject {
                 let shown = values(of: set.slot)
                 return FinishedSet(slot: set.slot, weightKg: shown.weightKg, reps: shown.reps,
                                    rpe: set.rpe, isWarmup: set.isWarmup, startTs: set.startTs,
-                                   endTs: set.endTs, restSec: set.restSec)
+                                   endTs: set.endTs, restSec: set.restSec, mark: setMarks[set.slot])
             }
         guard completingUnfinished else { return out }
         for slot in engine.allSlots where !engine.isCompleted(slot) {
@@ -582,7 +624,7 @@ final class LiftSessionController: ObservableObject {
             out.append(FinishedSet(slot: slot, weightKg: typed?.weightKg ?? grey.weightKg,
                                    reps: typed?.reps ?? grey.reps, rpe: typed?.rpe,
                                    isWarmup: pendingWarmups.contains(slot),
-                                   startTs: nil, endTs: nil, restSec: nil))
+                                   startTs: nil, endTs: nil, restSec: nil, mark: setMarks[slot]))
         }
         return out
     }
@@ -673,7 +715,7 @@ final class LiftSessionController: ObservableObject {
         guard UserDefaults.standard.bool(forKey: Self.autoContinueKey),
               now - endsAt <= Self.autoContinueGraceSec,
               case .resting(let slot, _) = engine.stage,
-              let next = engine.slotAfter(slot), next.exerciseIndex == slot.exerciseIndex else { return }
+              let next = engine.slotAfter(slot), engine.supersetMembers(of: slot.exerciseIndex).contains(next.exerciseIndex) else { return }
         advance()
     }
 
@@ -696,6 +738,7 @@ final class LiftSessionController: ObservableObject {
                                             programName: programName,
                                             pendingValues: pendingValues,
                                             pendingWarmups: pendingWarmups,
+                                            setMarks: setMarks,
                                             presented: isPresented))
     }
 }

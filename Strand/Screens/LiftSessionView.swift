@@ -799,7 +799,7 @@ struct LiftSessionView: View {
                 secondaryMuscles: item?.secondaryMuscles ?? [],
                 setIndex: s.slot.setIndex, weightKg: s.weightKg, reps: s.reps, rpe: s.rpe,
                 isWarmup: s.isWarmup, startTs: s.startTs, endTs: s.endTs,
-                restSec: s.restSec, note: nil)
+                restSec: s.restSec, note: s.mark?.rawValue)
         }
         _ = try? await store.upsertLiftSets(rows)
         if programChoice == .update {

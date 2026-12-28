@@ -25,6 +25,12 @@ struct LiftSlot: Hashable {
     var setIndex: Int
 }
 
+/// A working set of a special kind, on top of the warm-up flag. Saved in the set's `note` column, so no schema change is needed.
+enum LiftSetMark: String {
+    case failure, drop
+    var letter: String { self == .failure ? "F" : "D" }
+}
+
 /// One planned exercise line, flattened from a program for the session to run.
 struct LiftPlanItem: Equatable {
     var exercise: String
@@ -44,6 +50,8 @@ struct LiftPlanItem: Equatable {
     /// can be offered back to the program when it is finished. Nil for a line with no program behind
     /// it, which is then never offered.
     var programItemId: String?
+    /// Lines with the same number are one superset. Nil for a line on its own.
+    var supersetGroup: Int?
 
     /// Rest used when a program line does not specify one. Two minutes sits in the middle of the
     /// range the hypertrophy literature uses for compound work, and is only a starting value: what
@@ -60,7 +68,8 @@ struct LiftPlanItem: Equatable {
          targetRpe: Double? = nil,
          targetWeightKg: Double? = nil,
          note: String? = nil,
-         programItemId: String? = nil) {
+         programItemId: String? = nil,
+         supersetGroup: Int? = nil) {
         self.exercise = exercise
         self.primaryMuscle = primaryMuscle
         self.secondaryMuscles = secondaryMuscles
@@ -72,6 +81,7 @@ struct LiftPlanItem: Equatable {
         self.targetWeightKg = targetWeightKg
         self.note = note
         self.programItemId = programItemId
+        self.supersetGroup = supersetGroup
     }
 }
 
@@ -134,6 +144,9 @@ struct LiftSessionEngine: Equatable {
     /// hand-written inverse can.
     private var history: [Snapshot] = []
 
+    /// Sets marked warm-up, performed or not. The controller keeps it in step; it is not a step of the session, so undo leaves it.
+    var warmupSlots: Set<LiftSlot> = []
+
     /// The plan travels in the snapshot with the stage and the sets, and is restored with them.
     ///
     /// It has to. Once the set count can move, a stage saved under one count is only meaningful
@@ -175,8 +188,64 @@ struct LiftSessionEngine: Equatable {
         return (1...plan[index].targetSets).map { LiftSlot(exerciseIndex: index, setIndex: $0) }
     }
 
-    /// Every slot in the whole session, in plan order.
-    var allSlots: [LiftSlot] { plan.indices.flatMap { slots(forExercise: $0) } }
+    /// The order the exercises are shown and worked in: plan order, with each superset gathered where its first member stands. Only the
+    /// order changes, so every set keeps the exercise index it is stored under.
+    var displayOrder: [Int] {
+        var out: [Int] = []
+        for i in plan.indices where !out.contains(i) { out.append(contentsOf: supersetMembers(of: i)) }
+        return out
+    }
+
+    /// The lines sharing a superset with this one, itself included, in plan order.
+    func supersetMembers(of index: Int) -> [Int] {
+        guard plan.indices.contains(index), let group = plan[index].supersetGroup else { return [index] }
+        return plan.indices.filter { plan[$0].supersetGroup == group }
+    }
+
+    /// The superset's place among the supersets (0 for the first one shown), for its colour. Nil for a line on its own.
+    func supersetRank(of index: Int) -> Int? {
+        guard plan.indices.contains(index), let group = plan[index].supersetGroup else { return nil }
+        var seen: [Int] = []
+        for i in displayOrder { if let g = plan[i].supersetGroup, !seen.contains(g) { seen.append(g) } }
+        return seen.firstIndex(of: group)
+    }
+
+    /// Put `other` into the superset of `index`, making one if neither has one.
+    mutating func addToSuperset(_ index: Int, with other: Int) {
+        guard index != other, plan.indices.contains(index), plan.indices.contains(other) else { return }
+        pushHistory()
+        let group = plan[index].supersetGroup ?? plan[other].supersetGroup ?? (plan.compactMap(\.supersetGroup).max() ?? 0) + 1
+        plan[index].supersetGroup = group
+        plan[other].supersetGroup = group
+        dissolveLoneSupersets()
+    }
+
+    mutating func removeFromSuperset(_ index: Int) {
+        guard plan.indices.contains(index), plan[index].supersetGroup != nil else { return }
+        pushHistory()
+        plan[index].supersetGroup = nil
+        dissolveLoneSupersets()
+    }
+
+    private mutating func dissolveLoneSupersets() {
+        for i in plan.indices where plan[i].supersetGroup != nil && supersetMembers(of: i).count < 2 { plan[i].supersetGroup = nil }
+    }
+
+    /// Every slot in the whole session, in the order shown.
+    var allSlots: [LiftSlot] { displayOrder.flatMap { slots(forExercise: $0) } }
+
+    func isWarmupSlot(_ slot: LiftSlot) -> Bool { warmupSlots.contains(slot) || recordedSet(for: slot)?.isWarmup == true }
+
+    /// The sets of a line that count: all but the warm-ups.
+    func workingSlots(forExercise index: Int) -> [LiftSlot] { slots(forExercise: index).filter { !isWarmupSlot($0) } }
+
+    /// Still to be done. A warm-up that was passed over (a later set of the exercise is done) is not.
+    private func isPending(_ slot: LiftSlot) -> Bool {
+        if isCompleted(slot) { return false }
+        return !(isWarmupSlot(slot) && sets.contains { $0.exerciseIndex == slot.exerciseIndex && $0.setIndex > slot.setIndex })
+    }
+
+    func isExerciseDone(_ index: Int) -> Bool { !slots(forExercise: index).contains { isPending($0) } }
 
     func recordedSet(for slot: LiftSlot) -> LiftRecordedSet? {
         sets.first { $0.slot == slot }
@@ -199,7 +268,7 @@ struct LiftSessionEngine: Equatable {
     /// This is the SHEET's answer, used to open a session and to know when everything is done. It is
     /// deliberately NOT what `advance` follows after a set — see `slotAfter(_:)`.
     var nextPendingSlot: LiftSlot? {
-        allSlots.first { !isCompleted($0) }
+        allSlots.first { isPending($0) }
     }
 
     /// Where the session goes after finishing `slot`: the next uncompleted set of the SAME exercise,
@@ -216,14 +285,21 @@ struct LiftSessionEngine: Equatable {
     /// your sets on the machine you are standing at. The skipped exercise is not forgotten — it is
     /// still pending, and it is what you get once the current one is done.
     func slotAfter(_ slot: LiftSlot) -> LiftSlot? {
-        slots(forExercise: slot.exerciseIndex).first { !isCompleted($0) } ?? nextPendingSlot
+        // In a superset the turn passes to the next member that has a set left, and comes round to this one last.
+        let members = supersetMembers(of: slot.exerciseIndex)
+        let at = members.firstIndex(of: slot.exerciseIndex) ?? 0
+        for step in 1...members.count {
+            let index = members[(at + step) % members.count]
+            if let next = slots(forExercise: index).first(where: { isPending($0) }) { return next }
+        }
+        return nextPendingSlot
     }
 
     var allCompleted: Bool { nextPendingSlot == nil }
     var isFinished: Bool { stage == .finished }
     var canUndo: Bool { !history.isEmpty }
 
-    var plannedWorkingSets: Int { plan.reduce(0) { $0 + $1.targetSets } }
+    var plannedWorkingSets: Int { plan.indices.reduce(0) { $0 + workingSlots(forExercise: $1).count } }
     var completedWorkingSets: Int { sets.filter { !$0.isWarmup }.count }
 
     func planItem(for slot: LiftSlot) -> LiftPlanItem? {

@@ -26,6 +26,8 @@ struct NunaLiftSessionView: View {
     @State private var replacements: [LiftSessionController.ExerciseReplacement] = []
     /// The exercise line being swapped for another one.
     @State private var replacing: ReplaceTarget?
+    /// The exercise choosing a partner for a superset.
+    @State private var supersetting: ReplaceTarget?
     /// Exercises the user opened by hand, on top of the one being worked.
     @State private var opened: Set<Int> = []
     /// The library entry whose demo is open in a sheet.
@@ -99,6 +101,7 @@ struct NunaLiftSessionView: View {
         }
         .sheet(isPresented: $showingSettings) { settingsSheet }
         .sheet(item: $replacing) { target in replacePicker(target) }
+        .sheet(item: $supersetting) { target in supersetPicker(target) }
         .sheet(item: Binding(get: { video.map { NunaVideoTarget(name: $0) } }, set: { video = $0?.name })) { t in NunaExerciseVideoSheet(name: t.name) }
     }
 
@@ -221,7 +224,7 @@ struct NunaLiftSessionView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         statsCard(engine)
-                        ForEach(Array(engine.plan.enumerated()), id: \.offset) { i, item in exerciseCard(engine, index: i, item: item).id(i) }
+                        ForEach(engine.displayOrder, id: \.self) { i in supersetCard(engine, index: i).id(i) }
                         musclesCard(engine)
                         bottomButtons
                     }
@@ -239,7 +242,7 @@ struct NunaLiftSessionView: View {
                 }
                 // An exercise whose sets are all done folds itself away, unless it was opened by hand afterwards.
                 .onChange(of: engine.sets.count) { _ in
-                    opened = opened.filter { i in !engine.slots(forExercise: i).allSatisfy { engine.isCompleted($0) } }
+                    opened = opened.filter { i in !engine.isExerciseDone(i) }
                 }
             }
             controlBar(engine)
@@ -283,7 +286,7 @@ struct NunaLiftSessionView: View {
     private func miniBodies(_ engine: LiftSessionEngine) -> some View {
         var level: [Muscle: Double] = [:]
         for (i, item) in engine.plan.enumerated() {
-            let slots = engine.slots(forExercise: i)
+            let slots = engine.workingSlots(forExercise: i)
             let done = Double(slots.filter { engine.isCompleted($0) }.count) / Double(max(slots.count, 1))
             if let p = item.primaryMuscle { level[p.bodyMap] = max(level[p.bodyMap] ?? 0, 0.18 + 0.82 * done) }
             for m in item.secondaryMuscles { level[m.bodyMap] = max(level[m.bodyMap] ?? 0, 0.12 + 0.4 * done) }
@@ -302,7 +305,7 @@ struct NunaLiftSessionView: View {
     /// The exercise the session is on: the one being worked, or after its last set the next one waiting. Opened for the user; the rest fold.
     private func focusIndex(_ engine: LiftSessionEngine) -> Int? {
         guard let slot = engine.currentSlot else { return engine.sets.isEmpty ? 0 : engine.nextPendingSlot?.exerciseIndex }
-        let finished = engine.slots(forExercise: slot.exerciseIndex).allSatisfy { engine.isCompleted($0) }
+        let finished = engine.isExerciseDone(slot.exerciseIndex)
         return finished ? (engine.nextPendingSlot?.exerciseIndex ?? slot.exerciseIndex) : slot.exerciseIndex
     }
 
@@ -312,7 +315,8 @@ struct NunaLiftSessionView: View {
 
     @ViewBuilder private func exerciseCard(_ engine: LiftSessionEngine, index: Int, item: LiftPlanItem) -> some View {
         let slots = engine.slots(forExercise: index)
-        let done = slots.filter { engine.isCompleted($0) }.count
+        let working = engine.workingSlots(forExercise: index)
+        let done = working.filter { engine.isCompleted($0) }.count
         let lib = NunaExerciseLibrary.match(item.exercise)
         let kind = NunaExerciseKind.of(item.exercise)
         if isOpen(engine, index) {
@@ -327,7 +331,7 @@ struct NunaLiftSessionView: View {
                                 Text(verbatim: LiftMuscleSummary.line(primary: item.primaryMuscle, secondaries: item.secondaryMuscles)).font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil).lineLimit(1)
                             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain)
-                        Text(verbatim: "\(done)/\(slots.count)").font(.nuna(size: 13, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textSecondary)
+                        Text(verbatim: "\(done)/\(working.count)").font(.nuna(size: 13, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textSecondary)
                         exerciseMenu(engine, index: index, item: item, lib: lib)
                     }
                     if let note = item.note, !note.isEmpty {
@@ -357,7 +361,7 @@ struct NunaLiftSessionView: View {
                             NunaExerciseThumb(lib, width: 50, height: 38)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(verbatim: item.exercise).font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).lineLimit(2).multilineTextAlignment(.leading)
-                                Text(verbatim: collapsedLine(item, done: done, total: slots.count)).font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil).lineLimit(1)
+                                Text(verbatim: collapsedLine(item, done: done, total: working.count)).font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil).lineLimit(1)
                             }
                             Spacer(minLength: 4)
                             Image(systemName: "chevron.down").font(.nuna(size: 13, weight: .bold)).foregroundStyle(NunaPalette.textMuted)
@@ -366,6 +370,58 @@ struct NunaLiftSessionView: View {
                 }
             }
         }
+    }
+
+    private static func supersetColor(_ rank: Int) -> Color {
+        [NunaPalette.charge, Color(hex: "#FFD60A"), NunaPalette.alert][rank % 3]
+    }
+
+    /// An exercise card; in a superset it has a bracket in the group's colour down its side, and the badge between it and the one above.
+    @ViewBuilder private func supersetCard(_ engine: LiftSessionEngine, index: Int) -> some View {
+        let card = exerciseCard(engine, index: index, item: engine.plan[index])
+        if let rank = engine.supersetRank(of: index) {
+            let color = Self.supersetColor(rank)
+            VStack(alignment: .leading, spacing: 8) {
+                if engine.supersetMembers(of: index).first != index {
+                    HStack(spacing: 5) {
+                        Image(systemName: "link").font(.nuna(size: 11, weight: .bold))
+                        Text("Superset").font(.nuna(size: 11, weight: .heavy)).textCase(.uppercase)
+                    }
+                    .foregroundStyle(Color.black).padding(.horizontal, 10).frame(height: 24).background(color, in: Capsule())
+                }
+                card.overlay(alignment: .leading) {
+                    Capsule().fill(color).frame(width: 3).padding(.vertical, 10).offset(x: -7)
+                }
+            }
+        } else {
+            card
+        }
+    }
+
+    private func supersetPicker(_ target: ReplaceTarget) -> some View {
+        NavigationStack {
+            NunaDetailScreen("Add to superset") {
+                if let engine = session.engine {
+                    ForEach(engine.displayOrder.filter { !engine.supersetMembers(of: target.index).contains($0) }, id: \.self) { i in
+                        Button {
+                            session.addToSuperset(target.index, with: i)
+                            supersetting = nil
+                        } label: {
+                            NunaCard(small: true) {
+                                HStack(spacing: 12) {
+                                    NunaExerciseThumb(NunaExerciseLibrary.match(engine.plan[i].exercise), width: 50, height: 38)
+                                    Text(verbatim: engine.plan[i].exercise).font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).multilineTextAlignment(.leading)
+                                    Spacer(minLength: 0)
+                                    Image(systemName: "link").font(.nuna(size: 13, weight: .bold)).foregroundStyle(NunaPalette.textMuted)
+                                }.contentShape(Rectangle())
+                            }
+                        }.buttonStyle(.plain)
+                    }
+                }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .preferredColorScheme(NunaTheme.colorScheme).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
     }
 
     /// The three dots of an exercise: weight on a bodyweight move, the RPE column, and folding it away. The demo is on its picture and name;
@@ -381,6 +437,12 @@ struct NunaLiftSessionView: View {
             }
             if let next = engine.slots(forExercise: index).first(where: { !engine.isCompleted($0) }), engine.currentSlot?.exerciseIndex != index {
                 NunaMenuItem("Start this exercise", icon: "play") { session.jump(to: next); opened.insert(index) }
+            }
+            if engine.plan.count > engine.supersetMembers(of: index).count {
+                NunaMenuItem("Add to superset", icon: "link") { supersetting = ReplaceTarget(index: index) }
+            }
+            if item.supersetGroup != nil {
+                NunaMenuItem("Remove from superset", icon: "minus.circle") { session.removeFromSuperset(index) }
             }
             NunaMenuItem(showRpe ? "Hide RPE" : "Show RPE", icon: "gauge.with.needle") { showRpe.toggle() }
             NunaMenuItem("Fold away", icon: "chevron.up") { opened.remove(index) }
@@ -447,13 +509,19 @@ struct NunaLiftSessionView: View {
         let recorded = engine.recordedSet(for: slot)
         let isWorking = engine.stage == .working(slot)
         let warm = session.isWarmup(slot)
+        let mark = session.setMarks[slot]
+        let letter = warm ? String(localized: "W") : (mark?.letter ?? "\(slot.setIndex)")
+        let tint: Color = warm ? NunaPalette.warning : mark == .failure ? NunaPalette.alert : mark == .drop ? Color(hex: "#1E90FF")
+            : (isWorking ? NunaPalette.restText : NunaPalette.textPrimary)
+        let kindLabel: Text = warm ? Text("Warm-up set") : mark == .failure ? Text("Failure set") : mark == .drop ? Text("Drop set") : Text("Set \(slot.setIndex)")
         return HStack(spacing: 8) {
-            Button { session.setWarmup(slot, !warm) } label: {
-                Text(verbatim: warm ? String(localized: "W") : "\(slot.setIndex)").font(.nuna(size: 15, weight: .bold, design: NunaType.design))
-                    .foregroundStyle(warm ? NunaPalette.warning : (isWorking ? NunaPalette.restText : NunaPalette.textPrimary))
+            Button { session.cycleSetKind(slot) } label: {
+                Text(verbatim: letter).font(.nuna(size: 15, weight: .bold, design: NunaType.design))
+                    .foregroundStyle(tint)
                     .frame(width: setColumn, height: 40).background(NunaPalette.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous)).contentShape(Rectangle())
             }.buttonStyle(.plain)
-                .accessibilityLabel(warm ? Text("Warm-up set — tap to make it a working set") : Text("Set \(slot.setIndex) — tap to mark it a warm-up"))
+                .accessibilityLabel(kindLabel)
+                .accessibilityHint(Text("Tap to change the kind of set"))
             Group {
                 if isWorking {
                     HStack(spacing: 6) {
@@ -786,7 +854,7 @@ struct NunaLiftSessionView: View {
             return LiftSetRow(id: UUID().uuidString, deviceId: repo.deviceId, sessionId: sessionId, ord: ord, exercise: item?.exercise ?? "",
                               primaryMuscle: item?.primaryMuscle, secondaryMuscles: item?.secondaryMuscles ?? [],
                               setIndex: s.slot.setIndex, weightKg: s.weightKg, reps: s.reps, rpe: s.rpe, isWarmup: s.isWarmup,
-                              startTs: s.startTs, endTs: s.endTs, restSec: s.restSec, note: nil)
+                              startTs: s.startTs, endTs: s.endTs, restSec: s.restSec, note: s.mark?.rawValue)
         }
         _ = try? await store.upsertLiftSets(rows)
         if programChoice == .update { await writeSetCountsToProgram(store: store, plan: engine.plan) }

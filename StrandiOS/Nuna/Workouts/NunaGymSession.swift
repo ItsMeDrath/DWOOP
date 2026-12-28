@@ -451,7 +451,8 @@ struct NunaGymSessionView: View {
                         .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
                         HStack {
-                            Text(verbatim: r.isWarmup ? String(localized: "Warm-up") : String(localized: "Set \(rows.prefix(i + 1).filter { !$0.isWarmup }.count)"))
+                            Text(verbatim: (r.isWarmup ? String(localized: "Warm-up") : String(localized: "Set \(rows.prefix(i + 1).filter { !$0.isWarmup }.count)"))
+                                 + (LiftSetMark(rawValue: r.note ?? "").map { " · " + $0.letter } ?? ""))
                                 .font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
                             Spacer()
                             Text(verbatim: setText(r)).font(.nuna(size: 14.5, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
