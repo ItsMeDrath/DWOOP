@@ -1852,9 +1852,9 @@ struct NunaLiveWorkoutView: View {
         }()
         let fraction = w.liveStrain / 100
         let number = String(format: "%.1f", locale: AppLanguage.activeLocale, liveActivityStrain)
-        // As thick, against the ring's diameter, as the ring on the Strain page (`NunaScoreHero`).
-        let stroke = 24.72 * 1.10 * 1.05 * 1.05 * 1.10 * (size * 1.05) / 300
-        // The ring is 5% larger than `size`; the figure, wordmark and label inside stay sized by `size`.
+        // Set on its own: a little thicker against its diameter than the ring on the Strain page (`NunaScoreHero`).
+        let stroke = size * 0.11537
+        // The ring is a little larger than `size`; the figure, wordmark and label inside stay sized by `size`.
         return NunaRingGauge(
             fraction: fraction,
             color: NunaScoreStyle.effortRing,
@@ -1862,7 +1862,7 @@ struct NunaLiveWorkoutView: View {
             midMark: false,
             marker: mark,
             markerExtraWidth: 0,
-            size: size * 1.05,
+            size: size * 1.029,
             lineWidth: stroke
         ) {
             ZStack {
