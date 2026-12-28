@@ -115,7 +115,15 @@ struct NunaWhoopToggleRow: View {
                     Image(asset).renderingMode(.template).resizable().scaledToFit()
                         .foregroundStyle(NunaPalette.textSecondary).frame(width: 28, height: 28).accessibilityHidden(true)
                 } else {
-                    NunaStrapIcon().foregroundStyle(NunaPalette.textSecondary).frame(width: 18, height: 24)
+                    // The off-body reminder's glyph, with the banner's red dot at the banner's size and place.
+                    NunaStrapIcon().foregroundStyle(NunaPalette.textSecondary)
+                        .frame(width: NunaStrapIconArt.width, height: NunaStrapIconArt.height)
+                        .overlay(alignment: .topLeading) {
+                            Circle().fill(NunaPalette.alert)
+                                .frame(width: NunaStrapIconArt.dotDiameter, height: NunaStrapIconArt.dotDiameter)
+                                .offset(x: NunaStrapIconArt.dotCenter.x - NunaStrapIconArt.dotDiameter / 2,
+                                        y: NunaStrapIconArt.dotCenter.y - NunaStrapIconArt.dotDiameter / 2)
+                        }
                 }
             }
             .frame(width: 30, height: 30)
