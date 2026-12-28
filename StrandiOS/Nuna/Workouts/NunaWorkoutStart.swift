@@ -104,6 +104,7 @@ struct NunaWorkoutStartView: View {
     @ObservedObject private var programGroups = NunaProgramGroupsModel.shared
     /// The program (a folder of routines) picked here: its id, empty for Ungrouped, "auto" until one is picked.
     @AppStorage("nuna.start.program") private var pickedProgram = "auto"
+    @State private var showProgramChoices = false
     @State private var planned: NavRouter.PlannedSession?
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     @AppStorage(UnitPrefs.distanceSystemKey) private var distanceSystemRaw = ""
@@ -457,58 +458,65 @@ struct NunaWorkoutStartView: View {
         return programGroups.groups.isEmpty ? String(localized: "Programs") : String(localized: "Ungrouped")
     }
 
-    /// In the target's place: the program on top (tap to pick another), its routines below, switched on one at a time.
+    /// In the target's place: Strength Trainer on top (tap to open it, hold to pick the program), up to five of the program's routines below,
+    /// ticked one at a time.
     private var programCard: some View {
         VStack(alignment: .leading, spacing: 0) {
-            NunaMenu {
+            HStack(spacing: 14) {
+                Image(systemName: "dumbbell")
+                    .font(.nuna(size: 21, weight: .semibold))
+                Text("Strength Trainer")
+                    .font(.nuna(size: 21, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.nuna(size: 15, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.65))
+            }
+            .foregroundStyle(Color.white)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            // Not a Button: a button would also fire when the hold that opens the program list is let go.
+            .onTapGesture { pushWorkout(.gym) }
+            .onLongPressGesture {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                showProgramChoices = true
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { pushWorkout(.gym) }
+            .accessibilityAction(named: Text("Select program")) { showProgramChoices = true }
+            .padding(.bottom, 8)
+            .confirmationDialog("Select program", isPresented: $showProgramChoices, titleVisibility: .visible) {
                 ForEach(programChoices, id: \.self) { id in
-                    NunaMenuItem(verbatim: programName(id), selected: id == shownProgram) {
+                    Button {
                         pickedProgram = id
                         programId = nil
+                    } label: {
+                        Text(verbatim: (id == shownProgram ? "✓ " : "") + programName(id))
                     }
                 }
-                NunaMenuItem("Strength Trainer", icon: "dumbbell") { pushWorkout(.gym) }
-            } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "folder")
-                        .font(.nuna(size: 21, weight: .semibold))
-                    Text(verbatim: programName(shownProgram))
-                        .font(.nuna(size: 21, weight: .semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.down")
-                        .font(.nuna(size: 15, weight: .bold))
-                        .foregroundStyle(Color.white.opacity(0.65))
-                }
-                .foregroundStyle(Color.white)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
             }
-            .accessibilityHint(Text("Select program"))
-            .padding(.bottom, 8)
 
-            ForEach(shownRoutines, id: \.id) { routine in
-                let on = Binding<Bool>(get: { programId == routine.id }, set: { programId = $0 ? routine.id : nil })
+            ForEach(Array(shownRoutines.prefix(5)), id: \.id) { routine in
+                let selected = programId == routine.id
                 rowDivider
-                HStack(spacing: 16) {
-                    Toggle("", isOn: on)
-                        .labelsHidden()
-                        .tint(Self.accentGreen)
-                        .accessibilityLabel(Text(verbatim: routine.name))
-                    Button { on.wrappedValue.toggle() } label: {
+                Button { programId = selected ? nil : routine.id } label: {
+                    HStack(spacing: 14) {
+                        tickBox(selected)
                         Text(verbatim: routine.name)
                             .font(.nuna(size: 18, weight: .semibold))
                             .foregroundStyle(Color.white)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Spacer(minLength: 0)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHidden(true)
+                    .frame(minHeight: 70)
+                    .contentShape(Rectangle())
                 }
-                .padding(.vertical, 8)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(20)
@@ -605,16 +613,7 @@ struct NunaWorkoutStartView: View {
                 if !goal.isFree { lastGoal = goal }
                 UISelectionFeedbackGenerator().selectionChanged()
             } label: {
-                ZStack {
-                    if on.wrappedValue {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color(hex: "#5BAEEA"))
-                        Image(systemName: "checkmark").font(.nuna(size: 15, weight: .heavy)).foregroundStyle(Color(hex: "#0B2338"))
-                    } else {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.white.opacity(0.45), lineWidth: 2.5)
-                    }
-                }
-                .frame(width: 28, height: 28)
-                .frame(width: 44, height: 44)
+                tickBox(on.wrappedValue)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(title))
@@ -634,6 +633,20 @@ struct NunaWorkoutStartView: View {
             trailing()
         }
         .frame(minHeight: 70)
+    }
+
+    /// The square tick of a target row, also used to pick a routine.
+    private func tickBox(_ on: Bool) -> some View {
+        ZStack {
+            if on {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color(hex: "#5BAEEA"))
+                Image(systemName: "checkmark").font(.nuna(size: 15, weight: .heavy)).foregroundStyle(Color(hex: "#0B2338"))
+            } else {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).stroke(Color.white.opacity(0.45), lineWidth: 2.5)
+            }
+        }
+        .frame(width: 28, height: 28)
+        .frame(width: 44, height: 44)
     }
 
     private var locationStatus: some View {
@@ -713,7 +726,7 @@ struct NunaWorkoutStartView: View {
                 .frame(height: 28)
                 .allowsHitTesting(false)
             Button { begin() } label: {
-                Text(verbatim: model.activeWorkout == nil
+                Text(verbatim: model.activeWorkout == nil && !liftSession.isActive
                      ? String(localized: "START")
                      : String(localized: "VIEW ACTIVE WORKOUT"))
                     .font(.nuna(size: 18, weight: .heavy))
@@ -787,10 +800,10 @@ struct NunaWorkoutStartView: View {
 
     private func begin() {
         if model.activeWorkout != nil { live = true; return }
+        // A gym session is a workout too: nothing else starts beside it, START opens it.
+        if liftSession.isActive { liftSession.present(); return }
         // A routine switched on: the same 3-2-1, then straight into its gym session.
         let program = isStrength ? routines.first(where: { $0.id == programId }) : nil
-        // A gym session already running is shown at once, with no countdown.
-        if program != nil, liftSession.isActive { liftSession.present(); return }
         countdown = 3
         Task {
             for n in stride(from: 3, through: 1, by: -1) {

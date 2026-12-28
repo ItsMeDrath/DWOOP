@@ -70,7 +70,8 @@ struct NunaLiftSessionView: View {
                 NunaLiveWorkoutView(goal: NunaWorkoutGoal(), zoneBuzz: false,
                                     dayEffort: repo.today?.strain, recovery: repo.today?.recovery,
                                     lift: liveContext(engine),
-                                    onClose: { session.isPresented = false })
+                                    // Both: the flag for the rest of the app, and the screen's own way out in case nothing is listening to the flag.
+                                    onClose: { session.isPresented = false; dismiss() })
             } else {
                 Text("No session running").font(.nuna(size: 16, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary)
             }

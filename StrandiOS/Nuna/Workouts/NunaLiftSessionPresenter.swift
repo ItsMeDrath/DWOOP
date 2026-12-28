@@ -1,6 +1,7 @@
 #if os(iOS)
 import SwiftUI
 import UIKit
+import Combine
 import StrandDesign
 
 /// Shows the gym session full screen over whatever is on top, without closing it.
@@ -13,18 +14,24 @@ import StrandDesign
 final class NunaLiftSessionPresenter {
     private weak var host: SessionHost?
     private var generation = 0
+    private var closing: AnyCancellable?
 
     /// A hosting controller that reports when it has left the screen.
     private final class SessionHost: UIHostingController<AnyView> {
         var onGone: (() -> Void)?
         override func viewDidDisappear(_ animated: Bool) {
             super.viewDidDisappear(animated)
-            if isBeingDismissed || view.window == nil { onGone?() }
+            // Only a real dismissal: a full-screen page opened over the session also takes this view out of the window.
+            if isBeingDismissed || presentingViewController == nil { onGone?() }
         }
     }
 
     func present(repo: Repository, model: AppModel, session: LiftSessionController, router: NavRouter) {
         NunaLiftLiveMeter.shared.attach(session: session, model: model)
+        // Heard here too: the shell is covered by this screen and cannot be relied on to notice the close.
+        closing = session.$isPresented.dropFirst().sink { [weak self] shown in
+            if !shown { self?.dismiss() }
+        }
         guard host == nil else { return }
         generation += 1
         attempt(generation: generation, tries: 0, repo: repo, model: model, session: session, router: router)
