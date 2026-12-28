@@ -13,8 +13,8 @@ extension NunaSeriesModel {
 }
 
 /// Minutes in the easy (1 to 3) and hard (4 and 5) heart-rate zones for each day, worked out from that day's heart rate, for the Effort page's
-/// 30-day comparison and its weekly zone cards. Zone time is not a stored series, so it is read and binned here. A finished day never changes,
-/// so it is worked out once per session and kept; today is always read again.
+/// 30-day comparison and its weekly zone cards. Zone time is not a stored series, so it is read and binned here. A day three or more days old is
+/// kept for the session once it has a figure; newer days are read again, since a late sync can still fill them.
 @MainActor
 final class NunaEffortZoneHistory: ObservableObject {
     /// Minutes in each of the five zones.
@@ -25,7 +25,7 @@ final class NunaEffortZoneHistory: ObservableObject {
     }
 
     @Published private(set) var byDay: [String: Minutes] = [:]
-    private static var finished: [String: Minutes?] = [:]
+    private static var finished: [String: Minutes] = [:]
 
     /// The days from `endingOffset` days ago back `days` days, filled in as each is read so the page does not wait for all of them.
     func load(repo: Repository, profile: ProfileStore, endingOffset: Int, days: Int = 36) async {
@@ -38,8 +38,9 @@ final class NunaEffortZoneHistory: ObservableObject {
             let key = Repository.localDayKey(date)
             let resting = repo.days.first { $0.day == key }?.restingHr.map(Double.init) ?? StrainScorer.defaultRestingHR
             let cacheKey = "\(key)|\(Int(resting))|\(Int(maxHR))"
-            if key != todayKey, let cached = Self.finished[cacheKey] {
-                if let cached { out[key] = cached }
+            let settled = key != todayKey && endingOffset + back >= 3
+            if settled, let cached = Self.finished[cacheKey] {
+                out[key] = cached
                 continue
             }
             let from = Int(date.timeIntervalSince1970)
@@ -50,7 +51,7 @@ final class NunaEffortZoneHistory: ObservableObject {
                 let t = HRZones.timeInZone(hr, zoneSet: .reserveBands(maxHR: maxHR, restingHR: resting))
                 minutes = Minutes(zones: t.seconds.prefix(5).map { $0 / 60 })
             }
-            if key != todayKey { Self.finished[cacheKey] = .some(minutes) }
+            if settled { Self.finished[cacheKey] = minutes }
             if let minutes { out[key] = minutes; byDay = out }
         }
         byDay = out

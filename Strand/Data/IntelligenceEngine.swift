@@ -590,7 +590,7 @@ final class IntelligenceEngine: ObservableObject {
 
         let saturdays = BodyAgeHistory.saturdays(before: newestDay)
         guard let first = saturdays.first, let last = saturdays.last, let from = BodyAgeHistory.addDays(first, -29) else { return false }
-        let dailies = Dictionary((await repo.dailyMetrics(fromDay: from, toDay: last)).map { ($0.day, $0) }, uniquingKeysWith: { _, l in l })
+        let dailies = Dictionary((await repo.mergedDailyMetrics(fromDay: from, toDay: last)).map { ($0.day, $0) }, uniquingKeysWith: { _, l in l })
         let estimates = Dictionary(((try? await store.metricSeries(deviceId: computedId, key: "vo2max_est", from: first, to: last)) ?? [])
             .map { ($0.day, $0.value) }, uniquingKeysWith: { _, l in l })
         var weeks: [(saturday: String, data: VitalityEngine.WeekData)] = []
@@ -2688,7 +2688,7 @@ final class IntelligenceEngine: ObservableObject {
         let bodyAgeWeek = IntelligenceEngine.saturdayKey(onOrBefore: newestDay)
         let friday = BodyAgeHistory.addDays(bodyAgeWeek, -1) ?? newestDay
         let bodyAgeFrom = BodyAgeHistory.addDays(friday, -29) ?? friday
-        let bodyAgeDaily = await repo.dailyMetrics(fromDay: bodyAgeFrom, toDay: friday)
+        let bodyAgeDaily = await repo.mergedDailyMetrics(fromDay: bodyAgeFrom, toDay: friday)
         var bodyAgeByDay: [String: DailyMetric] = [:]
         for d in bodyAgeDaily { bodyAgeByDay[d.day] = d }
         for d in dailies where d.day >= bodyAgeFrom && d.day <= friday { bodyAgeByDay[d.day] = d }

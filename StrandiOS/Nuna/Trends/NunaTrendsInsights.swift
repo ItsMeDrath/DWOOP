@@ -216,7 +216,7 @@ enum NunaSignals {
         .init(id: "resp_rate", source: "my-whoop", title: String(localized: "Respiratory rate"), group: "Breathing and oxygen", unit: "/min", digits: 1),
         .init(id: "skin_temp", source: "my-whoop", title: String(localized: "Skin temperature"), group: "Body", unit: "°C", digits: 1),
         .init(id: "weight", source: "apple-health", title: String(localized: "Weight"), group: "Body", unit: "kg", digits: 1),
-        .init(id: "body_age", source: "my-whoop", title: String(localized: "Fitness age"), group: "Body", unit: "yr", digits: 0),
+        .init(id: "body_age", source: "my-whoop", title: String(localized: "WHOOP Age"), group: "Body", unit: "yr", digits: 1),
         .init(id: "steps_est", source: "my-whoop", title: String(localized: "Steps"), group: "Activity", unit: "", digits: 0),
         .init(id: "stress", source: "my-whoop", title: String(localized: "Stress"), group: "Activity", unit: "/ 3", digits: 1),
         .init(id: "sleep_total_min", source: "my-whoop", title: String(localized: "Sleep duration"), group: "Sleep", unit: "min", digits: 0),
@@ -237,7 +237,13 @@ final class NunaSignalStore: ObservableObject {
         guard series[s.id] == nil, !loading.contains(s.id) else { return }
         loading.insert(s.id)
         let rows = await repo.exploreSeries(key: s.id, source: s.source, days: 400)
-        let clean = Dictionary(rows.map { ($0.day, $0.value) }, uniquingKeysWith: { _, l in l }).map { (day: $0.key, value: $0.value) }.sorted { $0.day < $1.day }
+        var clean = Dictionary(rows.map { ($0.day, $0.value) }, uniquingKeysWith: { _, l in l }).map { (day: $0.key, value: $0.value) }.sorted { $0.day < $1.day }
+        // This week's WHOOP Age is the figure on the Healthspan orb, as on every other screen.
+        if s.id == "body_age", let live = NunaHealthspan.lastBodyAge {
+            let saturday = IntelligenceEngine.saturdayKey(onOrBefore: Repository.localDayKey(Date()))
+            clean.removeAll { $0.day >= saturday }
+            clean.append((day: saturday, value: live))
+        }
         series[s.id] = clean
         loading.remove(s.id)
     }

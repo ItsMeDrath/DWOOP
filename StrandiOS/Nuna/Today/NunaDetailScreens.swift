@@ -65,7 +65,13 @@ struct NunaChargeDetailView: View {
     /// The mean of the last 30 readings before the day shown, what each figure under the ring is compared with.
     private func average30(_ m: NunaSeriesModel) -> Double? { m.average30(before: cutoff ?? Repository.localDayKey(Date())) }
 
-    private var hasNote: Bool { (day.charge.pct ?? series.latest(asOf: cutoff)?.value) != nil && series.baseline != nil }
+    /// The 30-day mean Recovery is compared with: the readings before the one the ring shows, so a past day never counts itself or later days.
+    private var recoveryBaseline: Double? {
+        let shown = cutoff ?? Repository.localDayKey(Date())
+        return series.average30(before: day.charge.pct != nil ? shown : (series.latest(asOf: cutoff)?.day ?? shown))
+    }
+
+    private var hasNote: Bool { (day.charge.pct ?? series.latest(asOf: cutoff)?.value) != nil && recoveryBaseline != nil }
 
     var body: some View {
         let latest = series.latest(asOf: cutoff)
@@ -73,11 +79,11 @@ struct NunaChargeDetailView: View {
         NunaDetailScreen(NunaSelectedDay.caption(offset: router.todayDayOffset, today: "Today"),
                          trailing: AnyView(NunaBadgeInfoButton(id: "greenMonster", isOn: $showInfo)), centersTitle: true) {
             NunaScoreHero(caption: "",
-                          fraction: (day.charge.pct ?? latest?.value ?? 0) / 100,
-                          number: (day.charge.pct ?? latest?.value).map { String(format: "%.0f", $0) } ?? "–",
+                          fraction: nunaChargeDisplayValue(day.charge.pct ?? latest?.value ?? 0) / 100,
+                          number: (day.charge.pct ?? latest?.value).map { String(format: "%.0f", nunaChargeDisplayValue($0)) } ?? "–",
                           unit: "%", name: "Recovery", color: (day.charge.pct ?? latest?.value).map(nunaChargeColor) ?? NunaPalette.charge,
                           hasNote: hasNote, showsCaptionRow: false, ringWordmark: true, ringSize: 265.356, unitScale: 1.38, info: $showInfo) {
-                if let v = day.charge.pct ?? latest?.value, let base = series.baseline {
+                if let v = day.charge.pct ?? latest?.value, let base = recoveryBaseline {
                     let d = Int((v - base).rounded())
                     let readiness = chip.map { $0.0 + ". " } ?? ""
                     Text(verbatim: readiness + (d == 0 ? String(localized: "In line with your 30-day average")
@@ -232,7 +238,6 @@ struct NunaEffortDetailView: View {
     /// Minutes in the heart-rate zones day by day, for the 30-day comparison and the weekly zone cards.
     @StateObject private var zones = NunaEffortZoneHistory()
     /// Steps for the 30-day comparison (the stored estimate), and the workouts of every day, for the strength time and its 30-day average.
-    @StateObject private var stepsSeries = NunaSeriesModel(seeding: "steps_est", source: "my-whoop")
     @State private var allWorkouts: [WorkoutRow] = []
     /// Steps day by day, the on-device estimate with Apple Health's count for the days that have none: the weekly steps card.
     @State private var stepsPoints: [(day: String, value: Double)] = []
@@ -281,7 +286,6 @@ struct NunaEffortDetailView: View {
             // ahead of them; `day.load` (the ring's live Effort, extras, stress) and the weekly cards' data follow.
             day.applyDaily(repo: repo)
             applyCachedDay()
-            await stepsSeries.load(repo: repo, key: "steps_est", source: "my-whoop", cached: true)
             await loadDay()
             await day.load(repo: repo, profile: profile)
             await loadCalories()
@@ -411,12 +415,18 @@ struct NunaEffortDetailView: View {
                 NunaDivider()
                 NavigationLink { NunaTrendHost(initial: .steps, endingDaysAgo: router.todayDayOffset) } label: {
                     NunaSignalRow(title: "Steps", icon: "met:steps", value: day.steps.map { String(format: "%.0f", locale: AppLanguage.activeLocale, $0) },
-                                  trend: trend(day.steps, stepsSeries.average30(before: dayKey), good: true, format: { String(format: "%.0f", locale: AppLanguage.activeLocale, $0) }))
+                                  trend: trend(day.steps, stepsAverage(before: dayKey), good: true, format: { String(format: "%.0f", locale: AppLanguage.activeLocale, $0) }))
                 }.buttonStyle(.plain)
             }
             NunaTrendLegend(day: router.todayDayOffset == 0 ? "Today" : "This day", against: router.todayDayOffset == 0 ? "vs. last 30 days" : "vs. the 30 days before")
                 .padding(.top, 8)
         }
+    }
+
+    /// The mean of the last 30 days with steps before `key` (nil with fewer than five), from the same counts the weekly Steps card draws.
+    private func stepsAverage(before key: String) -> Double? {
+        let v = stepsPoints.filter { $0.day < key }.sorted { $0.day > $1.day }.prefix(30).map(\.value)
+        return v.count >= 5 ? v.reduce(0, +) / Double(v.count) : nil
     }
 
     /// Minutes in logged strength activities on the day with this key.

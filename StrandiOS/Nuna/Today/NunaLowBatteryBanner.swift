@@ -114,7 +114,7 @@ struct NunaOffBodyWatcher: View {
             }
             // A heartbeat this long after it came off means it is back on and the strap's "on wrist" event was missed.
             .onChange(of: live.heartRate) { _, bpm in
-                if offBody, let bpm, bpm >= 30 { since = 0 }
+                if offBody, let bpm, bpm >= 30 { AppModel.cancelOffWristReminder() }
             }
     }
 }

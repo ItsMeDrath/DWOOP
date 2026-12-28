@@ -50,8 +50,10 @@ struct NunaFitnessAgeView: View {
 
     private func date(_ day: String) -> Date? { Self.dayParser.date(from: day) }
 
-    /// The latest 30 days, the only data the age is made from.
-    private var days: [DailyMetric] { Array(repo.days.sorted { $0.day < $1.day }.suffix(30)) }
+    /// The days the age is made from, the same window `NunaHealthspan.latest` reads.
+    private var days: [DailyMetric] {
+        NunaHealthspan.window(repo.days, saturday: IntelligenceEngine.saturdayKey(onOrBefore: Repository.localDayKey(Date()))).days
+    }
     private var bodyAge: Double? { healthspan?.bodyAge }
 
     /// Calendar age minus WHOOP Age, to one decimal; positive is younger.

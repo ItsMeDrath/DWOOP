@@ -56,10 +56,10 @@ enum NunaAchievementTier: Int, CaseIterable {
 
 /// Works the badges out from the stored days and saved workouts, on this phone. Nothing is filled in: a badge with no days behind it stays locked.
 enum NunaAchievementCatalog {
-    /// Signed whole-year difference: negative means WHOOP Age is younger; positive means it is older.
-    static func healthspanAgeOffset(age: Int, bodyAge: Double?) -> Int {
-        guard let bodyAge, age > 0 else { return 0 }
-        return Int((bodyAge - Double(age)).rounded())
+    /// Signed difference in full years, counted from the age with its fraction as the screens count it: negative means WHOOP Age is younger; positive means it is older.
+    static func healthspanAgeOffset(calendarAge: Double, bodyAge: Double?) -> Int {
+        guard let bodyAge, calendarAge > 0 else { return 0 }
+        return Int((-nunaAgeGap(calendarAge: calendarAge, bodyAge: bodyAge)).rounded(.towardZero))
     }
 
     /// `consistency` is imported sleep consistency (0–100); `healthspanAgeOffset` is negative when WHOOP Age is younger and positive when older.
@@ -183,7 +183,7 @@ struct NunaAchievementsView: View {
         return NunaAchievementCatalog.build(days: repo.days, workouts: workouts,
                                              consistency: repo.importedSleep.compactMapValues(\.consistencyPct),
                                              performance: sleepScores,
-                                             healthspanAgeOffset: NunaAchievementCatalog.healthspanAgeOffset(age: profile.age, bodyAge: bodyAge))
+                                             healthspanAgeOffset: NunaAchievementCatalog.healthspanAgeOffset(calendarAge: profile.exactAge, bodyAge: bodyAge))
     }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .top), count: 3)
 

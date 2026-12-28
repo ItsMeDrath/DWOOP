@@ -503,7 +503,8 @@ public final class FrameRouter {
                 if ev.hasPrefix("DOUBLE_TAP") {
                     dispatchDoubleTapOnce(eventTimestamp: parsed.parsed["event_timestamp"]?.intValue)
                 } else if ev.hasPrefix("WRIST_ON") {
-                    if !state.worn { state.worn = true; state.onWristChange?(true) }
+                    // `worn` starts true after a relaunch: a reminder left from before is still taken back.
+                    if !state.worn { state.worn = true; state.onWristChange?(true) } else { AppModel.cancelOffWristReminder() }
                 } else if ev.hasPrefix("WRIST_OFF") {
                     if state.worn { state.worn = false; state.onWristChange?(false) }
                 } else if ev.hasPrefix("STRAP_DRIVEN_ALARM_EXECUTED") {
@@ -816,7 +817,8 @@ public final class FrameRouter {
         if ev.hasPrefix("DOUBLE_TAP") {
             dispatchDoubleTapOnce(eventTimestamp: ts)
         } else if ev.hasPrefix("WRIST_ON") {
-            if !state.worn { state.worn = true; state.onWristChange?(true) }
+            // `worn` starts true after a relaunch: a reminder left from before is still taken back.
+            if !state.worn { state.worn = true; state.onWristChange?(true) } else { AppModel.cancelOffWristReminder() }
         } else if ev.hasPrefix("WRIST_OFF") {
             if state.worn { state.worn = false; state.onWristChange?(false) }
         }

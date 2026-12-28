@@ -75,11 +75,7 @@ enum NunaHealthspan {
         guard repo.loaded else { return stored.result }
         // WHOOP Age changes once a week: it is read from the 30 days up to Friday, so it holds from one Saturday to the next.
         let saturday = IntelligenceEngine.saturdayKey(onOrBefore: Repository.localDayKey(Date()))
-        let all = repo.days.sorted { $0.day < $1.day }
-        let before = all.filter { $0.day < saturday }
-        // A new wearer with too little before Saturday still gets a figure from what there is.
-        let frozen = before.count >= BodyAgeHistory.minDays
-        let days = Array((frozen ? before : all).suffix(30))
+        let (days, frozen) = window(repo.days, saturday: saturday)
         let key = "\(AppVersion.installed)-\(saturday)-\(profile.age)-\(Int(profile.dateOfBirth.timeIntervalSince1970))-\(profile.sex)-\(profile.waistCm)-\(fingerprint(days))"
         if stored.key == key { return stored.result }
         let vo2 = (await repo.exploreSeries(key: "vo2max_est", source: "my-whoop", days: 400)).last { !frozen || $0.day < saturday }?.value
@@ -88,6 +84,15 @@ enum NunaHealthspan {
         stored.result = result
         save()
         return result
+    }
+
+    /// The days the age is read from, and whether they stop before this week's Saturday. A new wearer with too little before Saturday still gets
+    /// a figure from what there is.
+    static func window(_ days: [DailyMetric], saturday: String) -> (days: [DailyMetric], frozen: Bool) {
+        let all = days.sorted { $0.day < $1.day }
+        let before = all.filter { $0.day < saturday }
+        let frozen = before.count >= BodyAgeHistory.minDays
+        return (Array((frozen ? before : all).suffix(30)), frozen)
     }
 
     /// FNV-1a over the days, stable across launches (unlike `Hasher`).
