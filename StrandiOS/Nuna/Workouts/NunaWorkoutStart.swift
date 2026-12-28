@@ -95,8 +95,15 @@ struct NunaWorkoutStartView: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var profile: ProfileStore
     @EnvironmentObject private var router: NavRouter
+    @EnvironmentObject private var liftSession: LiftSessionController
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Every routine that can be started, the last used first. The one switched on is what START runs.
+    @State private var routines: [LiftProgramRow] = []
+    @State private var programId: String?
+    @ObservedObject private var programGroups = NunaProgramGroupsModel.shared
+    /// The program (a folder of routines) picked here: its id, empty for Ungrouped, "auto" until one is picked.
+    @AppStorage("nuna.start.program") private var pickedProgram = "auto"
     @State private var planned: NavRouter.PlannedSession?
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     @AppStorage(UnitPrefs.distanceSystemKey) private var distanceSystemRaw = ""
@@ -189,6 +196,7 @@ struct NunaWorkoutStartView: View {
             if let sport { chosen = sport } else if let a = model.activeWorkout { chosen = a.sport }
             updateLocationPreview()
         }
+        .task { await loadRoutines() }
         .task {
             dayPlan = await NunaDayPlanResult.load(repo: repo, profile: profile)
             applyAnyaDefaults()
@@ -400,33 +408,137 @@ struct NunaWorkoutStartView: View {
         return 10
     }
 
+    /// The way into Strength Trainer while there is no program to offer.
+    private var gymLink: some View {
+        Button { pushWorkout(.gym) } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "dumbbell")
+                    .font(.nuna(size: 23, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                Text("Log sets and reps")
+                    .font(.nuna(size: 21, weight: .semibold))
+                    .foregroundStyle(Color.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.nuna(size: 15, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.65))
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 22)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Self.cardFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Open Strength Trainer to log exercises, sets and reps"))
+    }
+
+    /// The programs that have a routine to start; "" stands for Ungrouped.
+    private var programChoices: [String] {
+        let ids = programGroups.groups.filter { !programGroups.programs(in: $0, from: routines).isEmpty }.map(\.id)
+        return programGroups.ungrouped(routines).isEmpty ? ids : ids + [""]
+    }
+
+    /// The picked program, or until one is picked (or when it has gone) the one holding the routine used last.
+    private var shownProgram: String {
+        if programChoices.contains(pickedProgram) { return pickedProgram }
+        return routines.first.flatMap { programGroups.group(of: $0.id)?.id } ?? ""
+    }
+
+    private var shownRoutines: [LiftProgramRow] {
+        guard let group = programGroups.groups.first(where: { $0.id == shownProgram }) else { return programGroups.ungrouped(routines) }
+        return programGroups.programs(in: group, from: routines)
+    }
+
+    private func programName(_ id: String) -> String {
+        if let group = programGroups.groups.first(where: { $0.id == id }) { return group.name }
+        return programGroups.groups.isEmpty ? String(localized: "Programs") : String(localized: "Ungrouped")
+    }
+
+    /// In the target's place: the program on top (tap to pick another), its routines below, switched on one at a time.
+    private var programCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            NunaMenu {
+                ForEach(programChoices, id: \.self) { id in
+                    NunaMenuItem(verbatim: programName(id), selected: id == shownProgram) {
+                        pickedProgram = id
+                        programId = nil
+                    }
+                }
+                NunaMenuItem("Strength Trainer", icon: "dumbbell") { pushWorkout(.gym) }
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "folder")
+                        .font(.nuna(size: 21, weight: .semibold))
+                    Text(verbatim: programName(shownProgram))
+                        .font(.nuna(size: 21, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.down")
+                        .font(.nuna(size: 15, weight: .bold))
+                        .foregroundStyle(Color.white.opacity(0.65))
+                }
+                .foregroundStyle(Color.white)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .accessibilityHint(Text("Select program"))
+            .padding(.bottom, 8)
+
+            ForEach(shownRoutines, id: \.id) { routine in
+                let on = Binding<Bool>(get: { programId == routine.id }, set: { programId = $0 ? routine.id : nil })
+                rowDivider
+                HStack(spacing: 16) {
+                    Toggle("", isOn: on)
+                        .labelsHidden()
+                        .tint(Self.accentGreen)
+                        .accessibilityLabel(Text(verbatim: routine.name))
+                    Button { on.wrappedValue.toggle() } label: {
+                        Text(verbatim: routine.name)
+                            .font(.nuna(size: 18, weight: .semibold))
+                            .foregroundStyle(Color.white)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHidden(true)
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .padding(20)
+        .background(Self.cardFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .onChange(of: programId) { _, _ in UISelectionFeedbackGenerator().selectionChanged() }
+    }
+
+    /// Newest use first; routines never run yet follow, the last edited first.
+    private func loadRoutines() async {
+        guard let store = await repo.storeHandle() else { return }
+        let all = (try? await store.liftPrograms(deviceId: repo.deviceId)) ?? []
+        let now = Int(Date().timeIntervalSince1970)
+        let sessions = ((try? await store.liftSessions(deviceId: repo.deviceId, fromTs: 0, toTs: now + 86_400)) ?? [])
+            .sorted { $0.startTs > $1.startTs }
+        var ordered: [LiftProgramRow] = []
+        for id in sessions.compactMap(\.programId) + all.map(\.id) {
+            guard !ordered.contains(where: { $0.id == id }), let routine = all.first(where: { $0.id == id }) else { continue }
+            // A routine with no exercises cannot be started, so it is not offered.
+            if ((try? await store.liftProgramItems(programId: id)) ?? []).isEmpty { continue }
+            ordered.append(routine)
+        }
+        routines = ordered
+        if let programId, !ordered.contains(where: { $0.id == programId }) { self.programId = nil }
+    }
+
     /// Strength activities use the same card slot for direct set-and-rep logging; other
     /// activities retain their duration, distance, strain and heart-zone targets.
     @ViewBuilder private var targetCard: some View {
         if isStrength {
-            Button { pushWorkout(.gym) } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "dumbbell")
-                        .font(.nuna(size: 23, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                    Text("Log sets and reps")
-                        .font(.nuna(size: 21, weight: .semibold))
-                        .foregroundStyle(Color.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.nuna(size: 15, weight: .bold))
-                        .foregroundStyle(Color.white.opacity(0.65))
-                }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 22)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Self.cardFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(Text("Open Strength Trainer to log exercises, sets and reps"))
+            if routines.isEmpty { gymLink } else { programCard }
         } else {
         let hours = Binding<Double>(get: { Double(goal.minutes) / 60 }, set: { goal.minutes = max(1, Int(($0 * 60).rounded())) })
         let perKm = UnitFormatter.milesPerKilometer
@@ -675,6 +787,10 @@ struct NunaWorkoutStartView: View {
 
     private func begin() {
         if model.activeWorkout != nil { live = true; return }
+        // A routine switched on: the same 3-2-1, then straight into its gym session.
+        let program = isStrength ? routines.first(where: { $0.id == programId }) : nil
+        // A gym session already running is shown at once, with no countdown.
+        if program != nil, liftSession.isActive { liftSession.present(); return }
         countdown = 3
         Task {
             for n in stride(from: 3, through: 1, by: -1) {
@@ -686,6 +802,10 @@ struct NunaWorkoutStartView: View {
             guard countdown != nil else { return }
             countdown = nil
             RecentSportsPrefs.recordSelection(chosen)
+            if let program {
+                await NunaGymStore.start(program: program, repo: repo, session: liftSession)
+                return
+            }
             // The weather and air at the start, so the session can be read against them afterwards.
             Task { await EnvironmentStore.shared.refreshIfNeeded(maxAge: 20 * 60) }
             model.startWorkout(sport: chosen, trackRoute: isDistance ? trackRoute : nil)
