@@ -372,27 +372,33 @@ struct NunaLiftSessionView: View {
         }
     }
 
+    /// The recovery colours: green, yellow, red.
     private static func supersetColor(_ rank: Int) -> Color {
-        [NunaPalette.charge, Color(hex: "#FFD60A"), NunaPalette.alert][rank % 3]
+        [NunaPalette.scoreHigh, NunaPalette.scoreMid, NunaPalette.scoreLow][rank % 3]
     }
 
-    /// An exercise card; in a superset it has a bracket in the group's colour down its side, and the badge between it and the one above.
+    /// An exercise card; in a superset it carries its part of the bracket down both sides, and the badge in the gap above it.
     @ViewBuilder private func supersetCard(_ engine: LiftSessionEngine, index: Int) -> some View {
         let card = exerciseCard(engine, index: index, item: engine.plan[index])
         if let rank = engine.supersetRank(of: index) {
             let color = Self.supersetColor(rank)
-            VStack(alignment: .leading, spacing: 8) {
-                if engine.supersetMembers(of: index).first != index {
-                    HStack(spacing: 5) {
-                        Image(systemName: "link").font(.nuna(size: 11, weight: .bold))
-                        Text("Superset").font(.nuna(size: 11, weight: .heavy)).textCase(.uppercase)
+            let members = engine.supersetMembers(of: index)
+            let first = members.first == index
+            card
+                .overlay { NunaSupersetBracket(color: color, first: first, last: members.last == index, gap: NunaSpacing.section) }
+                .overlay(alignment: .top) {
+                    if !first {
+                        HStack(spacing: 6) {
+                            Image(systemName: "link").font(.nuna(size: 12, weight: .bold))
+                            Text("Superset").font(.nuna(size: 12, weight: .heavy)).textCase(.uppercase)
+                        }
+                        .foregroundStyle(rank % 3 == 2 ? Color.white : Color.black)
+                        .padding(.horizontal, 12).frame(height: 24).background(color, in: Capsule())
+                        // Centred on the gap between the two cards.
+                        .offset(y: -(NunaSpacing.section / 2 + 12))
+                        .allowsHitTesting(false)
                     }
-                    .foregroundStyle(Color.black).padding(.horizontal, 10).frame(height: 24).background(color, in: Capsule())
                 }
-                card.overlay(alignment: .leading) {
-                    Capsule().fill(color).frame(width: 3).padding(.vertical, 10).offset(x: -7)
-                }
-            }
         } else {
             card
         }
@@ -943,6 +949,55 @@ struct NunaLiftBar: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(NunaPalette.hairline, lineWidth: 1))
                 .padding(.horizontal, 12).padding(.bottom, 6)
             }.buttonStyle(.plain)
+        }
+    }
+}
+
+/// One card's share of a superset's bracket: a line just outside each side of the card, turning in to a dot level with the exercise's
+/// picture on the first and last card, and running on across the gap to the next card.
+private struct NunaSupersetBracket: View {
+    let color: Color
+    let first: Bool
+    let last: Bool
+    let gap: CGFloat
+    /// From a card's top to the middle of its picture, folded or open.
+    private let anchor: CGFloat = 30
+    private let out: CGFloat = 8
+    private let turn: CGFloat = 8
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                side(edge: 0, outward: -out, height: geo.size.height)
+                side(edge: geo.size.width, outward: out, height: geo.size.height)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func side(edge: CGFloat, outward: CGFloat, height: CGFloat) -> some View {
+        let x = edge + outward
+        let inward: CGFloat = outward < 0 ? turn : -turn
+        return ZStack {
+            Path { p in
+                if first {
+                    p.move(to: CGPoint(x: edge, y: anchor))
+                    p.addLine(to: CGPoint(x: x + inward, y: anchor))
+                    p.addQuadCurve(to: CGPoint(x: x, y: anchor + turn), control: CGPoint(x: x, y: anchor))
+                } else {
+                    p.move(to: CGPoint(x: x, y: 0))
+                }
+                if last {
+                    p.addLine(to: CGPoint(x: x, y: anchor - turn))
+                    p.addQuadCurve(to: CGPoint(x: x + inward, y: anchor), control: CGPoint(x: x, y: anchor))
+                    p.addLine(to: CGPoint(x: edge, y: anchor))
+                } else {
+                    p.addLine(to: CGPoint(x: x, y: height + gap))
+                }
+            }
+            .stroke(color, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            if first || last { Circle().fill(color).frame(width: 8, height: 8).position(x: edge, y: anchor) }
         }
     }
 }
