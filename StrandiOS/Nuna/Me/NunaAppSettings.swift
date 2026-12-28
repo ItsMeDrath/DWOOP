@@ -14,7 +14,7 @@ struct NunaAppSettingsView: View {
                 NunaSettingsLink(route: .appearance, icon: NunaIcons.appearance, title: "Appearance")
                 NunaSettingsLink(route: .data, icon: NunaIcons.data, title: "Data & Integrations")
                 NunaSettingsLink(route: .notifications, icon: NunaIcons.notifications, title: "Notifications")
-                NunaSettingsLink(route: .automations, icon: "applewatch.radiowaves.left.and.right", title: "Strap automations", whoopIcon: true)
+                NunaSettingsLink(route: .automations, icon: "met:strap-vibrate", title: "Strap automations")
                 NunaSettingsLink(route: .language, icon: "globe", title: "Language Preferences")
                 NunaSettingsLink(route: .applications, icon: "square.grid.2x2", title: "Application")
                 NunaSettingsLink(route: .advanced, icon: NunaIcons.advanced, title: "Advanced and experiments")

@@ -104,13 +104,21 @@ struct NunaSettingsSwitch: View {
 struct NunaWhoopToggleRow: View {
     let title: LocalizedStringKey
     var subtitle: LocalizedStringKey?
+    /// A template picture to show in place of the strap glyph.
+    var asset: String?
     @Binding var isOn: Bool
 
     var body: some View {
         HStack(spacing: 14) {
-            NunaStrapIcon().foregroundStyle(NunaPalette.textSecondary)
-                .frame(width: 18, height: 24)
-                .frame(width: 30, height: 30)
+            Group {
+                if let asset {
+                    Image(asset).renderingMode(.template).resizable().scaledToFit()
+                        .foregroundStyle(NunaPalette.textSecondary).frame(width: 28, height: 28).accessibilityHidden(true)
+                } else {
+                    NunaStrapIcon().foregroundStyle(NunaPalette.textSecondary).frame(width: 18, height: 24)
+                }
+            }
+            .frame(width: 30, height: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.nuna(size: 14.5, weight: .heavy)).tracking(nunaTrackingLabel)
                     .foregroundStyle(NunaPalette.textPrimary)

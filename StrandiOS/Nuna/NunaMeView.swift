@@ -23,7 +23,7 @@ struct NunaMeView: View {
                 NunaSettingsHeading("Account & settings").padding(.top, 22).padding(.bottom, 12)
                 VStack(spacing: 10) {
                     NunaSettingsLink(route: .profile, icon: "person.crop.circle", title: "My Account")
-                    NunaSettingsLink(route: .devices, icon: "applewatch", title: "Device Settings")
+                    NunaSettingsLink(route: .devices, icon: "met:strap", title: "Device Settings")
                     NunaSettingsLink(route: .appSettings, icon: "doc.text", title: "App Settings")
                     NunaSettingsLink(route: .privacy, icon: NunaIcons.privacy, title: "Privacy Settings")
                 }
