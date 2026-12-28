@@ -1399,6 +1399,15 @@ final class Repository: ObservableObject {
         return await unionDailyMetrics(store: store, from: fromDay, to: toDay)
     }
 
+    /// The imported and the on-device computed daily rows for a day range, merged as `days` is (imports win field by field). A strap with no
+    /// import has its days only under the computed ids, so `dailyMetrics` alone reads nothing for it.
+    func mergedDailyMetrics(fromDay: String, toDay: String) async -> [DailyMetric] {
+        guard let store = await ensureStore() else { return [] }
+        let imported = await unionDailyMetrics(store: store, from: fromDay, to: toDay)
+        let computed = await unionComputedDailyMetrics(store: store, from: fromDay, to: toDay)
+        return Self.mergeDaily(imported: imported, computed: computed).sorted { $0.day < $1.day }
+    }
+
     /// #856: the same dedup over an EXPLICIT id list, so a workout's zone minutes bin the rows its own
     /// recording strap banked rather than the day-level active ∪ canonical. Order is precedence.
     func hrSamplesRaw(deviceIds: [String], from: Int, to: Int, limit: Int = 8000) async -> [HRSample] {
