@@ -423,6 +423,8 @@ struct NunaLiveCameraView: View {
     @State private var videoMode = false
     @State private var idleWasDisabled = false
     let hideBpm: Bool
+    /// A gym session is read from its own meter; it is not `AppModel.activeWorkout`.
+    var gym = false
 
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -482,7 +484,7 @@ struct NunaLiveCameraView: View {
 
     /// Reads the running session. After it ends the last reading stays on screen.
     private func refresh() {
-        guard let w = model.activeWorkout else { return }
+        guard let w = gym ? NunaLiftLiveMeter.shared.workout : model.activeWorkout else { return }
         reading = NunaLiveCameraReading(bpm: model.bpm, hideBpm: hideBpm, strain: w.liveStrain,
                                         calories: NunaLiveMetrics.kcal(w, model: model),
                                         trace: w.samples.suffix(180).map { Int($0.bpm) })

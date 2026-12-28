@@ -1395,7 +1395,7 @@ struct NunaLiveWorkoutView: View {
             }
             VStack(spacing: 0) {
                 VStack(spacing: 18) {
-                    header(w, elapsed: elapsed)
+                    header(w, elapsed: elapsed, isLog: isLog)
                     tabPills(tabOptions, current: tab)
                 }
                 .padding(.horizontal, NunaSpacing.screenH)
@@ -1467,7 +1467,7 @@ struct NunaLiveWorkoutView: View {
                 .padding(.top, isLog ? 4 : 12)
                 .padding(.bottom, 8)
         }
-        .fullScreenCover(isPresented: $showCamera) { NunaLiveCameraView(hideBpm: hideBpm).environmentObject(model) }
+        .fullScreenCover(isPresented: $showCamera) { NunaLiveCameraView(hideBpm: hideBpm, gym: lift != nil).environmentObject(model) }
         // There is no switch for hiding the heart rate any more, so a value stored earlier must not keep it hidden.
         .onAppear { hideBpm = false }
         .onChange(of: Int(elapsed)) { _, _ in
@@ -1495,7 +1495,7 @@ struct NunaLiveWorkoutView: View {
 
     /// Close on the left (the session goes on; this only minimises the screen), then the activity's name in grey and the clock large, with the
     /// seconds smaller. A pause icon stands before the clock while the session is paused.
-    private func header(_ w: AppModel.ActiveWorkout, elapsed: TimeInterval) -> some View {
+    private func header(_ w: AppModel.ActiveWorkout, elapsed: TimeInterval, isLog: Bool) -> some View {
         let title = String(localized: String.LocalizationValue(WorkoutSource.displaySport(w.sport)))
         let t = Int(elapsed)
         let main = String(format: "%d:%02d", t / 3600, (t % 3600) / 60)
@@ -1551,9 +1551,9 @@ struct NunaLiveWorkoutView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Minimise"))
         }
-        // The camera button on the close button's line, on every tab: its ring is centred in a 44 pt row like the X, its LIVE label hangs below.
+        // The camera button on the close button's line, on every tab but the gym's Log, which has its settings there: its ring is centred in a 44 pt row like the X, its LIVE label hangs below.
         .overlay(alignment: .topTrailing) {
-            if let lift {
+            if let lift, isLog {
                 Button(action: lift.showSettings) {
                     Image(systemName: "gearshape")
                         .font(.nuna(size: 20, weight: .semibold))
