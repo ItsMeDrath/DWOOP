@@ -187,12 +187,12 @@ struct NunaLiftSessionView: View {
         let timer: NunaLiftLiveContext.Timer
         switch engine.stage {
         case .resting(let slot, _):
-            timer = .init(title: String(localized: "Rest"), remaining: max(0, engine.restRemaining(now: session.now) ?? 0),
+            timer = .init(isSet: false, remaining: max(0, engine.restRemaining(now: session.now) ?? 0),
                           total: engine.planItem(for: slot)?.restSec ?? LiftPlanItem.defaultRestSec)
         case .working:
-            timer = .init(title: String(localized: "Set"), remaining: max(0, total - (session.now - engine.stageStartedAt)), total: total)
+            timer = .init(isSet: true, remaining: max(0, total - (session.now - engine.stageStartedAt)), total: total)
         default:
-            timer = .init(title: String(localized: "Set"), remaining: total, total: total)
+            timer = .init(isSet: true, remaining: total, total: total)
         }
         let start = Date(timeIntervalSince1970: TimeInterval(engine.startTs))
         return NunaLiftLiveContext(

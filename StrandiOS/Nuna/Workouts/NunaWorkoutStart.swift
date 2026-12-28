@@ -1004,7 +1004,8 @@ private struct NunaWorkoutStartSettings: View {
 struct NunaLiftLiveContext {
     /// The one timer of the session, counting the rest or the set that is running.
     struct Timer {
-        let title: String
+        /// The set's own timer (green from the start); otherwise the rest's (white until it is over).
+        let isSet: Bool
         let remaining: Int
         let total: Int
     }
@@ -1286,8 +1287,12 @@ struct NunaLiveWorkoutView: View {
                             .padding(.horizontal, NunaSpacing.screenH)
                         }
                         .scrollIndicators(.hidden)
+                        // The same soft edge as the home screen's header.
+                        .nunaTopFade()
                     }
                 }
+                // Under the tab pills: 8 pt that nothing scrolls into, then the 10 pt fade. The map fills the page, so it gets neither.
+                .padding(.top, tab == .map ? 0 : 8)
                 // The tabs swap at once: only the pills above change. A fade between a ring and a beating disc made the switch feel late.
                 .transaction(value: selectedTab) { $0.animation = nil }
                 // The zone bar is fixed: on the Strain and Heart rate tabs it stands in the same place, right above the three figures
@@ -1426,19 +1431,15 @@ struct NunaLiveWorkoutView: View {
     /// The gym's rest and set timer, drawn like the time target's bar: it fills as the time goes by and turns green when it is up.
     private func timerBar(_ timer: NunaLiftLiveContext.Timer) -> some View {
         let progress = min(max(1 - Double(timer.remaining) / Double(max(timer.total, 1)), 0), 1)
-        return VStack(spacing: 5) {
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.18))
-                Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 129.6 * progress)
-            }
-            .frame(width: 129.6, height: 4.8)
-            Text(verbatim: timer.title + " " + String(format: "%d:%02d", timer.remaining / 60, timer.remaining % 60))
-                .font(.nuna(size: 13, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(Color.white.opacity(0.6))
+        return ZStack(alignment: .leading) {
+            Capsule().fill(Color.white.opacity(0.18))
+            Capsule().fill(timer.isSet || progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 129.6 * progress)
         }
-        .accessibilityElement(children: .combine)
+        .frame(width: 129.6, height: 4.8)
         .padding(.top, 6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(timer.isSet ? Text("Set timer") : Text("Rest timer"))
+        .accessibilityValue(Text(verbatim: progress.formatted(.percent.precision(.fractionLength(0)))))
     }
 
     /// Strain, Heart Rate and (with GPS) Map as pills: the chosen one white with dark text, the others dark grey.
