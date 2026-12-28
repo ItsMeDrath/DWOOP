@@ -121,6 +121,8 @@ struct NunaWorkoutStartView: View {
     @State private var live = false
     @StateObject private var locationPreview = NunaWorkoutLocationPreview()
     @AppStorage(RecentSportsPrefs.key) private var recentSportsRaw = ""
+    /// The last pick from the full list. It holds a tile only while this screen is open: START is what saves a recent.
+    @State private var picked: String?
     /// GPS is opt-in: new activity sessions start with it off.
     /// Turning it on records the route and adds the Map tab on the live screen for distance sports.
     @State private var trackRoute = false
@@ -340,21 +342,23 @@ struct NunaWorkoutStartView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Five activity shortcuts (the chosen one, then the recent ones) and a search tile that opens the full list: dark squares, the chosen
-    /// one with a blue outline.
+    /// Five activity shortcuts (the recent ones, filled up with the usual ones) and a search tile that opens the full list: dark squares,
+    /// the chosen one with a blue outline.
     private var quickPicks: some View {
         let defaults = ["Running", "Cycling", "Weightlifting", "Soccer", "Hiking"]
         let recents = RecentSportsPrefs.decode(recentSportsRaw)
-        var names = recents.isEmpty ? defaults : recents
-        let canonical = WorkoutSource.canonicalSport(chosen)
-        // Keep shortcut positions stable when the selected activity changes.
-        // Add an activity from the full picker only when there is an unused slot.
-        if !names.contains(where: { WorkoutSource.canonicalSport($0) == canonical }), names.count < 5 {
-            names.append(chosen)
+        var names = picked.map { [$0] } ?? []
+        for name in recents + defaults where !names.contains(where: { WorkoutSource.canonicalSport($0) == WorkoutSource.canonicalSport(name) }) {
+            names.append(name)
         }
-        let shown = Array(names.prefix(5))
+        names = Array(names.prefix(5))
+        let canonical = WorkoutSource.canonicalSport(chosen)
+        // Tapping a shortcut keeps the positions. A chosen activity that has no tile (a preset one) takes the last, so one is always lit.
+        if !names.contains(where: { WorkoutSource.canonicalSport($0) == canonical }) {
+            names[names.count - 1] = chosen
+        }
         return HStack(spacing: 9) {
-            ForEach(shown, id: \.self) { name in
+            ForEach(names, id: \.self) { name in
                 let selected = WorkoutSource.canonicalSport(name) == canonical
                 Button { chosen = name } label: {
                     ZStack {
@@ -760,7 +764,11 @@ struct NunaWorkoutStartView: View {
     }
 
     private var sportPicker: some View {
-        NunaSportPicker(selection: $chosen) { showPicker = false }
+        // A pick from the full list takes the first tile, without being saved as a recent.
+        NunaSportPicker(selection: Binding(get: { chosen }, set: { name in
+            chosen = name
+            picked = name
+        })) { showPicker = false }
     }
 
     /// The target starts as Anya's session, once, unless a plan was already sent here or the sport has no target to set.
