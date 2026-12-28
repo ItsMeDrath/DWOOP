@@ -24,6 +24,7 @@ final class NunaLiftSessionPresenter {
     }
 
     func present(repo: Repository, model: AppModel, session: LiftSessionController, router: NavRouter) {
+        NunaLiftLiveMeter.shared.attach(session: session, model: model)
         guard host == nil else { return }
         generation += 1
         attempt(generation: generation, tries: 0, repo: repo, model: model, session: session, router: router)

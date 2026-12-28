@@ -1000,12 +1000,40 @@ private struct NunaWorkoutStartSettings: View {
 
 // MARK: - Live (in-exercise)
 
+/// What the gym session puts into the live screen: its own figures for the Live Workout tab, the Log tab's page and the rest timer.
+struct NunaLiftLiveContext {
+    struct Rest {
+        let remaining: Int
+        let total: Int
+        let adjust: (Int) -> Void
+    }
+    let workout: AppModel.ActiveWorkout
+    let rest: Rest?
+    let log: AnyView
+    let togglePause: () -> Void
+    let showSettings: () -> Void
+    let finish: () -> Void
+}
+
 struct NunaLiveWorkoutView: View {
+    /// Set for a gym session: the tabs are Live Workout and Log, and nothing is read from `model.activeWorkout`.
+    let lift: NunaLiftLiveContext?
     let goal: NunaWorkoutGoal
     let zoneBuzz: Bool
     let dayEffort: Double?
     let recovery: Double?
     let onClose: () -> Void
+
+    init(goal: NunaWorkoutGoal, zoneBuzz: Bool, dayEffort: Double?, recovery: Double?, lift: NunaLiftLiveContext? = nil,
+         onClose: @escaping () -> Void) {
+        self.goal = goal
+        self.zoneBuzz = zoneBuzz
+        self.dayEffort = dayEffort
+        self.recovery = recovery
+        self.lift = lift
+        self.onClose = onClose
+    }
+
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var repo: Repository
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1040,7 +1068,7 @@ struct NunaLiveWorkoutView: View {
     @State private var recenterToken = 0
 
     private var zoneSet: HRZoneSet { model.profile.hrZoneSet }
-    private enum LiveTab: Hashable { case effort, heartRate, map }
+    private enum LiveTab: Hashable { case effort, heartRate, map, log }
     private struct StepWindow: Hashable {
         let start: Int
         let end: Int
@@ -1057,7 +1085,7 @@ struct NunaLiveWorkoutView: View {
         NavigationStack {
             ZStack {
                 NunaBackdrop()
-                if let w = model.activeWorkout {
+                if let w = lift?.workout ?? model.activeWorkout {
                     TimelineView(.periodic(from: .now, by: 1)) { tick in
                         content(w, now: tick.date)
                     }
@@ -1208,14 +1236,17 @@ struct NunaLiveWorkoutView: View {
         // GPS on: a third tab with the map. With GPS off the screen has just Strain and Heart rate.
         let routeOn = usesRoute(w)
         let tab: LiveTab = (selectedTab == .map && !routeOn) ? .effort : selectedTab
+        // The figures under the zone bar and the glow belong to the live tabs; the gym's Log tab is its own page.
+        let isLog = tab == .log
         var tabOptions: [(value: LiveTab, title: LocalizedStringKey)] = [(.effort, "Strain"), (.heartRate, "Heart Rate")]
         if routeOn { tabOptions.append((.map, "Map")) }
+        if lift != nil { tabOptions = [(.effort, "Live Workout"), (.log, "Log")] }
         return ZStack {
             // The map covers the whole screen behind the header, the figures and the buttons.
             if tab == .map { mapBackdrop }
             // The heart-rate zone's colour fades in from the top right corner on the Strain and Heart rate tabs.
             // Zone 0 glows white, the colour of its strip in the zone bar, a little softer than the coloured zones.
-            if tab != .map, bpm != nil {
+            if tab != .map, !isLog, bpm != nil {
                 zoneGlow(zone > 0 ? Self.zoneColors[min(zone, 5) - 1] : Color.white, strength: zone > 0 ? 1 : 0.55)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: zone)
             }
@@ -1227,7 +1258,9 @@ struct NunaLiveWorkoutView: View {
                 .padding(.horizontal, NunaSpacing.screenH)
                 .padding(.top, 8)
                 GeometryReader { viewport in
-                    if tab == .map {
+                    if let lift, isLog {
+                        lift.log
+                    } else if tab == .map {
                         mapDistance(distance: gps.distanceM)
                     } else {
                         ScrollView {
@@ -1258,7 +1291,7 @@ struct NunaLiveWorkoutView: View {
                 .transaction(value: selectedTab) { $0.animation = nil }
                 // The zone bar is fixed: on the Strain and Heart rate tabs it stands in the same place, right above the three figures
                 // (it sits about 5% of the screen lower than it did, close to them).
-                if tab != .map {
+                if tab != .map, !isLog {
                     zoneBar(seconds: zoneSeconds(w, now: now), current: bpm == nil ? nil : zone,
                             level: bpm.map { zoneLevel(bpm: $0, zone: zone) })
                         .padding(.horizontal, NunaSpacing.screenH)
@@ -1272,17 +1305,19 @@ struct NunaLiveWorkoutView: View {
                     case .heartRate: heartTabStatistics(w, calories: calories, elapsed: elapsed)
                     case .map: mapStatistics(w)
                     case .effort: strainTabStatistics(w, bpm: bpm, calories: calories, elapsed: elapsed)
+                    case .log: EmptyView()
                     }
                 }
                 .transaction(value: selectedTab) { $0.animation = nil }
                 .padding(.horizontal, NunaSpacing.screenH)
-                .padding(.bottom, 8)
+                .padding(.bottom, isLog ? 0 : 8)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            // The same PAUSE / RESUME / FINISH on every tab; on the gym's Log tab they sit under its undo and set buttons.
             controls(w, elapsed: elapsed)
                 .padding(.horizontal, NunaSpacing.screenH)
-                .padding(.top, 12)
+                .padding(.top, isLog ? 4 : 12)
                 .padding(.bottom, 8)
         }
         .fullScreenCover(isPresented: $showCamera) { NunaLiveCameraView(hideBpm: hideBpm).environmentObject(model) }
@@ -1356,6 +1391,7 @@ struct NunaLiveWorkoutView: View {
                 .accessibilityLabel(Text("Time target"))
                 .accessibilityValue(Text(verbatim: progress.formatted(.percent.precision(.fractionLength(0)))))
             }
+            if let rest = lift?.rest { restBar(rest) }
         }
         .frame(maxWidth: .infinity)
         .overlay(alignment: .topLeading) {
@@ -1370,9 +1406,52 @@ struct NunaLiveWorkoutView: View {
         }
         // The camera button on the close button's line, on every tab: its ring is centred in a 44 pt row like the X, its LIVE label hangs below.
         .overlay(alignment: .topTrailing) {
-            NunaLiveCameraButton { showCamera = true }
-                .frame(height: 44)
+            if let lift {
+                Button(action: lift.showSettings) {
+                    Image(systemName: "gearshape")
+                        .font(.nuna(size: 20, weight: .semibold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Settings"))
+            } else {
+                NunaLiveCameraButton { showCamera = true }
+                    .frame(height: 44)
+            }
         }
+    }
+
+    /// The gym's rest timer, drawn like the time target's bar: it fills as the rest goes by and turns green when it is over.
+    private func restBar(_ rest: NunaLiftLiveContext.Rest) -> some View {
+        let progress = min(max(1 - Double(rest.remaining) / Double(max(rest.total, 1)), 0), 1)
+        func chip(_ title: String, _ seconds: Int) -> some View {
+            Button { rest.adjust(seconds) } label: {
+                Text(verbatim: title)
+                    .font(.nuna(size: 12, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.7))
+                    .frame(width: 44, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        return HStack(spacing: 6) {
+            chip("−15", -15)
+            VStack(spacing: 5) {
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.18))
+                    Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 129.6 * progress)
+                }
+                .frame(width: 129.6, height: 4.8)
+                Text(verbatim: String(localized: "Rest") + " " + String(format: "%d:%02d", rest.remaining / 60, rest.remaining % 60))
+                    .font(.nuna(size: 13, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.white.opacity(0.6))
+            }
+            .accessibilityElement(children: .combine)
+            chip("+15", 15)
+        }
+        .padding(.top, 4)
     }
 
     /// Strain, Heart Rate and (with GPS) Map as pills: the chosen one white with dark text, the others dark grey.
@@ -1975,19 +2054,23 @@ struct NunaLiveWorkoutView: View {
         return Group {
             if w.isPaused {
                 HStack(spacing: 12) {
-                    pill("RESUME", light: true) { model.toggleWorkoutPause() }
+                    pill("RESUME", light: true) { togglePause() }
                         .accessibilityLabel(Text("Resume"))
                     // Finishing is offered only while paused: a running session cannot be ended by a stray tap.
-                    pill("FINISH", light: false) { confirmEnd = true }
+                    pill("FINISH", light: false) { if let lift { lift.finish() } else { confirmEnd = true } }
                         .accessibilityLabel(Text("Finish"))
                 }
             } else {
-                pill("PAUSE", light: false) { model.toggleWorkoutPause() }
+                pill("PAUSE", light: false) { togglePause() }
                     .accessibilityLabel(Text("Pause"))
                     .accessibilityValue(Text("Session time \(clock(elapsed))"))
             }
         }
         .animation(.easeInOut(duration: 0.2), value: w.isPaused)
+    }
+
+    private func togglePause() {
+        if let lift { lift.togglePause() } else { model.toggleWorkoutPause() }
     }
 
     // MARK: zone guidance

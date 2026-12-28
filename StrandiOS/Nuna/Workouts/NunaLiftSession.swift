@@ -14,6 +14,7 @@ struct NunaLiftSessionView: View {
     @EnvironmentObject private var session: LiftSessionController
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var meter = NunaLiftLiveMeter.shared
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     @State private var showingFinish = false
     @State private var confirmingDiscard = false
@@ -66,53 +67,15 @@ struct NunaLiftSessionView: View {
             if let summaryId {
                 NavigationStack { NunaGymSessionView(sessionId: summaryId).nunaWorkoutDestinations() }
             } else if let engine {
-                VStack(spacing: 0) {
-                    // Pinned: the header and the running timer stay on screen however many exercises are below.
-                    VStack(spacing: 10) {
-                        header(engine)
-                        statusCard(engine)
-                    }
-                    .padding(.horizontal, NunaSpacing.screenH).padding(.top, 12).padding(.bottom, 10)
-                    .background(NunaPalette.canvas)
-                    .overlay(alignment: .bottom) { Rectangle().fill(NunaPalette.hairline).frame(height: 0.5) }
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(spacing: NunaSpacing.section) {
-                                if let name = session.programName {
-                                    // The whole name, under the header, however long it is.
-                                    Text(verbatim: name).font(.nuna(size: NunaTypeSize.h2, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
-                                        .fixedSize(horizontal: false, vertical: true).textCase(nil)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                }
-                                statsCard(engine)
-                                ForEach(Array(engine.plan.enumerated()), id: \.offset) { i, item in exerciseCard(engine, index: i, item: item).id(i) }
-                                musclesCard(engine)
-                                bottomButtons
-                            }
-                            .padding(.horizontal, NunaSpacing.screenH).padding(.top, 14).padding(.bottom, 24)
-                        }
-                        .scrollIndicators(.hidden)
-                        .scrollDismissesKeyboard(.interactively)
-                        .onChange(of: focusIndex(engine)) { index in
-                            guard let index else { return }
-                            withAnimation { proxy.scrollTo(index, anchor: .top) }
-                        }
-                        // An exercise whose sets are all done folds itself away, unless it was opened by hand afterwards.
-                        .onChange(of: engine.sets.count) { _ in
-                            opened = opened.filter { i in !engine.slots(forExercise: i).allSatisfy { engine.isCompleted($0) } }
-                        }
-                    }
-                    controlBar(engine)
-                }
+                NunaLiveWorkoutView(goal: NunaWorkoutGoal(), zoneBuzz: false,
+                                    dayEffort: repo.today?.strain, recovery: repo.today?.recovery,
+                                    lift: liveContext(engine),
+                                    onClose: { session.isPresented = false })
             } else {
                 Text("No session running").font(.nuna(size: 16, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary)
             }
         }
         .preferredColorScheme(NunaTheme.colorScheme)
-        .toolbar { ToolbarItemGroup(placement: .keyboard) {
-            Spacer()
-            Button("Done") { focused = nil }
-        } }
         .task { await loadLastTime() }
         // Match the Health Monitor: acquire the live-HR stream while this screen is visible,
         // and release it when the screen disappears. Reopening always requests a fresh stream.
@@ -214,57 +177,66 @@ struct NunaLiftSessionView: View {
         .padding(.top, 6)
     }
 
-    // MARK: Header, figures, status
+    // MARK: Live Workout and Log
 
-    private func header(_ engine: LiftSessionEngine) -> some View {
-        HStack(spacing: 10) {
-            // X minimises the session (it keeps running, as with the two-finger swipe); Finish is the only way to end it.
-            Button { session.isPresented = false } label: {
-                Image(systemName: "xmark")
-                    .font(.nuna(size: 15, weight: .bold))
-                    .foregroundStyle(NunaPalette.textPrimary)
-                    .frame(width: 40, height: 40)
-                    .background(NunaPalette.glassStrong, in: Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Minimise"))
-            Text("Strength Training")
-                .font(.nuna(size: 24, weight: .heavy, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.8)
-            Spacer(minLength: 8)
-            TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                let fresh = model.live.lastHeartRateAt.map { timeline.date.timeIntervalSince($0) <= 5 } ?? false
-                let isLive = model.live.connected && fresh
-                // Read the observable live sample directly on each TimelineView tick. A cached @State
-                // value here can mask every newer BLE reading and leave the chip frozen at session start.
-                let bpm = model.live.heartRate ?? model.bpm
-                if let bpm {
-                    // Use the profile's effective zone set so manual HR-max and custom BPM boundaries
-                    // colour this chip exactly like the rest of the app.
-                    let zone = model.profile.hrZoneSet.zoneNumber(forBPM: Double(bpm))
-                    let zoneColor = NunaHeartBeat.zoneColors[min(max(zone, 1), 5) - 1]
-                    HStack(spacing: 5) {
-                        Image(systemName: "heart.fill")
-                            .font(.nuna(size: 11, weight: .bold))
-                            .foregroundStyle(zoneColor)
-                        Text(verbatim: "\(bpm)")
-                            .font(.nuna(size: 14, weight: .bold, design: NunaType.design))
-                            .monospacedDigit()
-                    }
-                    .foregroundStyle(NunaPalette.textPrimary).padding(.horizontal, 10).frame(height: 36)
-                    .background(NunaPalette.glassStrong, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
-                    .accessibilityLabel(Text(isLive ? "Live heart rate, \(bpm) beats per minute" : "Last heart rate, \(bpm) beats per minute"))
-                }
-            }
-            Button { showingSettings = true } label: { NunaBareIcon("gearshape", target: 40) }
-                .buttonStyle(.plain).accessibilityLabel(Text("Settings"))
-            Button {
+    private func liveContext(_ engine: LiftSessionEngine) -> NunaLiftLiveContext {
+        var rest: NunaLiftLiveContext.Rest?
+        if case .resting(let slot, _) = engine.stage {
+            rest = .init(remaining: max(0, engine.restRemaining(now: session.now) ?? 0),
+                         total: engine.planItem(for: slot)?.restSec ?? LiftPlanItem.defaultRestSec,
+                         adjust: { session.adjustRest(by: $0) })
+        }
+        let start = Date(timeIntervalSince1970: TimeInterval(engine.startTs))
+        return NunaLiftLiveContext(
+            workout: meter.workout ?? AppModel.ActiveWorkout(start: start, sport: LiftSessionView.sport),
+            rest: rest,
+            log: AnyView(logPage(engine)),
+            togglePause: { meter.togglePause() },
+            showSettings: { showingSettings = true },
+            finish: {
+                focused = nil
                 unfinishedChoice = nil; programChoice = nil; setCountChanges = []
                 showingFinish = true
-            } label: {
-                Text("Finish").font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.onAccent)
-                    .padding(.horizontal, 18).frame(height: 40).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
-            }.buttonStyle(.plain)
+            })
+    }
+
+    private func logPage(_ engine: LiftSessionEngine) -> some View {
+        VStack(spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: NunaSpacing.section) {
+                        if let name = session.programName {
+                            // The whole name, under the header, however long it is.
+                            Text(verbatim: name).font(.nuna(size: NunaTypeSize.h2, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true).textCase(nil)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        statsCard(engine)
+                        ForEach(Array(engine.plan.enumerated()), id: \.offset) { i, item in exerciseCard(engine, index: i, item: item).id(i) }
+                        musclesCard(engine)
+                        bottomButtons
+                    }
+                    .padding(.horizontal, NunaSpacing.screenH).padding(.top, 14).padding(.bottom, 24)
+                }
+                .scrollIndicators(.hidden)
+                .scrollDismissesKeyboard(.interactively)
+                // The page is built afresh each time the tab is picked, so it goes to the current exercise as it appears.
+                .onAppear { if let index = focusIndex(engine) { proxy.scrollTo(index, anchor: .top) } }
+                .onChange(of: focusIndex(engine)) { index in
+                    guard let index else { return }
+                    withAnimation { proxy.scrollTo(index, anchor: .top) }
+                }
+                // An exercise whose sets are all done folds itself away, unless it was opened by hand afterwards.
+                .onChange(of: engine.sets.count) { _ in
+                    opened = opened.filter { i in !engine.slots(forExercise: i).allSatisfy { engine.isCompleted($0) } }
+                }
+            }
+            controlBar(engine)
         }
+        .toolbar { ToolbarItemGroup(placement: .keyboard) {
+            Spacer()
+            Button("Done") { focused = nil }
+        } }
     }
 
     // MARK: Figures
@@ -277,7 +249,7 @@ struct NunaLiftSessionView: View {
         }
         return NunaCard(small: true) {
             HStack(alignment: .center, spacing: 14) {
-                stat("Duration", LiftFormat.duration(max(0, session.now - engine.startTs)), nil)
+                stat("Duration", LiftFormat.duration(max(0, session.now - engine.startTs - Int(meter.pausedSeconds()))), nil)
                 stat("Volume", volume > 0 ? NunaTrendsFormat.num(volume) : "0", UnitFormatter.massUnit(system))
                 stat("Sets", "\(engine.completedWorkingSets)/\(engine.plannedWorkingSets)", nil)
                 Spacer(minLength: 0)
@@ -312,58 +284,6 @@ struct NunaLiftSessionView: View {
             }
         }
         .accessibilityHidden(true)
-    }
-
-    /// The timer, compact, pinned under the header: the rest counting down, the set being timed, or a hint before the first set.
-    @ViewBuilder private func statusCard(_ engine: LiftSessionEngine) -> some View {
-        switch engine.stage {
-        case .resting(let slot, _):
-            let remaining = engine.restRemaining(now: session.now) ?? 0
-            let total = Double(max(engine.planItem(for: slot)?.restSec ?? LiftPlanItem.defaultRestSec, 1))
-            let done = engine.allCompleted
-            VStack(spacing: 8) {
-                HStack(spacing: 12) {
-                    Text(verbatim: LiftFormat.duration(remaining)).font(.nuna(size: 30, weight: .bold, design: NunaType.design)).monospacedDigit().foregroundStyle(NunaPalette.textPrimary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Rest period").font(.nuna(size: 11, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.restText)
-                        Text(verbatim: done ? String(localized: "All sets done") : String(localized: "Set \(engine.slotAfter(slot)?.setIndex ?? slot.setIndex) is ready soon"))
-                            .font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil).lineLimit(1).minimumScaleFactor(0.8)
-                    }
-                    Spacer(minLength: 4)
-                    restChip("−15 s") { session.adjustRest(by: -15) }
-                    restChip("+15 s") { session.adjustRest(by: 15) }
-                }
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(NunaPalette.glassStrong)
-                        Capsule().fill(NunaPalette.rest).frame(width: g.size.width * (done ? 1 : min(1, Double(remaining) / total)))
-                    }
-                }.frame(height: 4)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(NunaPalette.tile, in: RoundedRectangle(cornerRadius: NunaRadius.card, style: .continuous))
-        case .working:
-            HStack(spacing: 12) {
-                Text(verbatim: LiftFormat.duration(max(0, session.now - engine.stageStartedAt))).font(.nuna(size: 30, weight: .bold, design: NunaType.design)).monospacedDigit().foregroundStyle(NunaPalette.textPrimary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("This set").font(.nuna(size: 11, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.charge)
-                    Text("Tap Set done when you finish").font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil).lineLimit(1).minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 14).padding(.vertical, 10)
-            .background(NunaPalette.tile, in: RoundedRectangle(cornerRadius: NunaRadius.card, style: .continuous))
-        default:
-            Text("Start the first set when you are ready.").font(.nuna(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 12)
-                .background(NunaPalette.tile, in: RoundedRectangle(cornerRadius: NunaRadius.card, style: .continuous))
-        }
-    }
-
-    private func restChip(_ t: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(verbatim: t).font(.nuna(size: 13, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).padding(.horizontal, 12).frame(height: 32).background(NunaPalette.glassStrong, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
-        }.buttonStyle(.plain)
     }
 
     // MARK: Exercises
@@ -680,7 +600,7 @@ struct NunaLiftSessionView: View {
                     .frame(maxWidth: .infinity).frame(height: 56).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
             }.buttonStyle(.plain)
         }
-        .padding(.horizontal, NunaSpacing.screenH).padding(.top, 10).padding(.bottom, 14)
+        .padding(.horizontal, NunaSpacing.screenH).padding(.top, 10).padding(.bottom, 6)
         .background(.ultraThinMaterial)
         .overlay(alignment: .top) { Rectangle().fill(NunaPalette.hairline).frame(height: 0.5) }
     }
@@ -861,7 +781,7 @@ struct NunaLiftSessionView: View {
         if programChoice == .update { await writeSetCountsToProgram(store: store, plan: engine.plan) }
         // Through the same path a manual workout takes; strain stays nil so the engine fills it from the measured heart rate.
         let workout = WorkoutRow(startTs: engine.startTs, endTs: endTs, sport: LiftSessionView.sport, source: "manual",
-                                 durationS: Double(max(0, endTs - engine.startTs)), energyKcal: nil, avgHr: nil, maxHr: nil, strain: nil,
+                                 durationS: max(0, Double(endTs - engine.startTs) - meter.pausedSeconds()), energyKcal: nil, avgHr: nil, maxHr: nil, strain: nil,
                                  distanceM: nil, zonesJSON: nil, notes: session.programName, steps: nil)
         await repo.saveManualWorkout(workout)
         // A session logged here may go to Strava (one that came from Hevy or Apple Health never does, see `StravaOwnGym`). In automatic mode
