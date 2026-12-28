@@ -1002,13 +1002,14 @@ private struct NunaWorkoutStartSettings: View {
 
 /// What the gym session puts into the live screen: its own figures for the Live Workout tab, the Log tab's page and the rest timer.
 struct NunaLiftLiveContext {
-    struct Rest {
+    /// The one timer of the session, counting the rest or the set that is running.
+    struct Timer {
+        let title: String
         let remaining: Int
         let total: Int
-        let adjust: (Int) -> Void
     }
     let workout: AppModel.ActiveWorkout
-    let rest: Rest?
+    let timer: Timer
     let log: AnyView
     let togglePause: () -> Void
     let showSettings: () -> Void
@@ -1246,7 +1247,7 @@ struct NunaLiveWorkoutView: View {
             if tab == .map { mapBackdrop }
             // The heart-rate zone's colour fades in from the top right corner on the Strain and Heart rate tabs.
             // Zone 0 glows white, the colour of its strip in the zone bar, a little softer than the coloured zones.
-            if tab != .map, !isLog, bpm != nil {
+            if tab != .map, bpm != nil {
                 zoneGlow(zone > 0 ? Self.zoneColors[min(zone, 5) - 1] : Color.white, strength: zone > 0 ? 1 : 0.55)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.6), value: zone)
             }
@@ -1391,7 +1392,7 @@ struct NunaLiveWorkoutView: View {
                 .accessibilityLabel(Text("Time target"))
                 .accessibilityValue(Text(verbatim: progress.formatted(.percent.precision(.fractionLength(0)))))
             }
-            if let rest = lift?.rest { restBar(rest) }
+            if let timer = lift?.timer { timerBar(timer) }
         }
         .frame(maxWidth: .infinity)
         .overlay(alignment: .topLeading) {
@@ -1422,36 +1423,22 @@ struct NunaLiveWorkoutView: View {
         }
     }
 
-    /// The gym's rest timer, drawn like the time target's bar: it fills as the rest goes by and turns green when it is over.
-    private func restBar(_ rest: NunaLiftLiveContext.Rest) -> some View {
-        let progress = min(max(1 - Double(rest.remaining) / Double(max(rest.total, 1)), 0), 1)
-        func chip(_ title: String, _ seconds: Int) -> some View {
-            Button { rest.adjust(seconds) } label: {
-                Text(verbatim: title)
-                    .font(.nuna(size: 12, weight: .bold))
-                    .foregroundStyle(Color.white.opacity(0.7))
-                    .frame(width: 44, height: 28)
-                    .contentShape(Rectangle())
+    /// The gym's rest and set timer, drawn like the time target's bar: it fills as the time goes by and turns green when it is up.
+    private func timerBar(_ timer: NunaLiftLiveContext.Timer) -> some View {
+        let progress = min(max(1 - Double(timer.remaining) / Double(max(timer.total, 1)), 0), 1)
+        return VStack(spacing: 5) {
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.18))
+                Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 129.6 * progress)
             }
-            .buttonStyle(.plain)
+            .frame(width: 129.6, height: 4.8)
+            Text(verbatim: timer.title + " " + String(format: "%d:%02d", timer.remaining / 60, timer.remaining % 60))
+                .font(.nuna(size: 13, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(Color.white.opacity(0.6))
         }
-        return HStack(spacing: 6) {
-            chip("−15", -15)
-            VStack(spacing: 5) {
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.18))
-                    Capsule().fill(progress >= 1 ? Color(hex: "#00F19F") : Color.white).frame(width: 129.6 * progress)
-                }
-                .frame(width: 129.6, height: 4.8)
-                Text(verbatim: String(localized: "Rest") + " " + String(format: "%d:%02d", rest.remaining / 60, rest.remaining % 60))
-                    .font(.nuna(size: 13, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.white.opacity(0.6))
-            }
-            .accessibilityElement(children: .combine)
-            chip("+15", 15)
-        }
-        .padding(.top, 4)
+        .accessibilityElement(children: .combine)
+        .padding(.top, 6)
     }
 
     /// Strain, Heart Rate and (with GPS) Map as pills: the chosen one white with dark text, the others dark grey.
@@ -1852,9 +1839,8 @@ struct NunaLiveWorkoutView: View {
         }()
         let fraction = w.liveStrain / 100
         let number = String(format: "%.1f", locale: AppLanguage.activeLocale, liveActivityStrain)
-        // Set on its own: a little thicker against its diameter than the ring on the Strain page (`NunaScoreHero`).
-        let stroke = size * 0.11537
-        // The ring is a little larger than `size`; the figure, wordmark and label inside stay sized by `size`.
+        // The ring is the Strain page's own, to the point; the figure, wordmark and label inside stay sized by `size`.
+        let stroke = NunaScoreRingMetrics.pageRingSize * NunaScoreRingMetrics.lineWidth
         return NunaRingGauge(
             fraction: fraction,
             color: NunaScoreStyle.effortRing,
@@ -1862,7 +1848,7 @@ struct NunaLiveWorkoutView: View {
             midMark: false,
             marker: mark,
             markerExtraWidth: 0,
-            size: size * 1.029,
+            size: NunaScoreRingMetrics.pageRingSize * NunaScoreRingMetrics.diameter,
             lineWidth: stroke
         ) {
             ZStack {

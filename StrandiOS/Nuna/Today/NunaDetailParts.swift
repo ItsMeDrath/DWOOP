@@ -388,6 +388,13 @@ struct NunaInfoButton: View {
     }
 }
 
+/// The score pages' ring, against `ringSize`. The live screen's Strain ring reads the same figures, so the two stay one size.
+enum NunaScoreRingMetrics {
+    static let pageRingSize: CGFloat = 265.356
+    static let diameter: CGFloat = 1.05644
+    static let lineWidth: CGFloat = 0.10601
+}
+
 struct NunaScoreHero<Note: View>: View {
     let caption: LocalizedStringKey
     var chip: LocalizedStringKey?
@@ -443,10 +450,10 @@ struct NunaScoreHero<Note: View>: View {
                 }
             }
             // The gauge alone is sized from these two; the wordmark, score, unit and label stay sized from `ringSize`.
-            let circleSize = ringSize * 1.078
+            let circleSize = ringSize * NunaScoreRingMetrics.diameter
             // What is not sized from `ringSize` directly grows with it from the 252 pt the pages were drawn at.
             let k = ringSize / 252
-            NunaRingGauge(fraction: fraction, color: color, gradient: gradient, target: target, markerExtraWidth: 0, size: circleSize, lineWidth: ringSize * 0.10605) {
+            NunaRingGauge(fraction: fraction, color: color, gradient: gradient, target: target, markerExtraWidth: 0, size: circleSize, lineWidth: ringSize * NunaScoreRingMetrics.lineWidth) {
                 VStack(spacing: 6 * k) {
                     if ringWordmark {
                         // The supplied vector wordmark, soft grey like the word it replaces; the letters' ratio is 236:40.

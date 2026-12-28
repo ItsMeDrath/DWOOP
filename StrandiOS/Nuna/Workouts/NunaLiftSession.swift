@@ -179,17 +179,25 @@ struct NunaLiftSessionView: View {
 
     // MARK: Live Workout and Log
 
+    /// The time a set's timer counts down: 2:30. The rest has its own, chosen per exercise.
+    private static let setTimerSeconds = 150
+
     private func liveContext(_ engine: LiftSessionEngine) -> NunaLiftLiveContext {
-        var rest: NunaLiftLiveContext.Rest?
-        if case .resting(let slot, _) = engine.stage {
-            rest = .init(remaining: max(0, engine.restRemaining(now: session.now) ?? 0),
-                         total: engine.planItem(for: slot)?.restSec ?? LiftPlanItem.defaultRestSec,
-                         adjust: { session.adjustRest(by: $0) })
+        let total = Self.setTimerSeconds
+        let timer: NunaLiftLiveContext.Timer
+        switch engine.stage {
+        case .resting(let slot, _):
+            timer = .init(title: String(localized: "Rest"), remaining: max(0, engine.restRemaining(now: session.now) ?? 0),
+                          total: engine.planItem(for: slot)?.restSec ?? LiftPlanItem.defaultRestSec)
+        case .working:
+            timer = .init(title: String(localized: "Set"), remaining: max(0, total - (session.now - engine.stageStartedAt)), total: total)
+        default:
+            timer = .init(title: String(localized: "Set"), remaining: total, total: total)
         }
         let start = Date(timeIntervalSince1970: TimeInterval(engine.startTs))
         return NunaLiftLiveContext(
             workout: meter.workout ?? AppModel.ActiveWorkout(start: start, sport: LiftSessionView.sport),
-            rest: rest,
+            timer: timer,
             log: AnyView(logPage(engine)),
             togglePause: { meter.togglePause() },
             showSettings: { showingSettings = true },
@@ -220,6 +228,8 @@ struct NunaLiftSessionView: View {
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.interactively)
+                // The same soft edge under the tabs as the home screen has under its header.
+                .nunaTopFade()
                 // The page is built afresh each time the tab is picked, so it goes to the current exercise as it appears.
                 .onAppear { if let index = focusIndex(engine) { proxy.scrollTo(index, anchor: .top) } }
                 .onChange(of: focusIndex(engine)) { index in
