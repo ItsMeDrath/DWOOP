@@ -160,7 +160,10 @@ final class StressEngine {
             let from = Int(day.timeIntervalSince1970), to = Int(next.timeIntervalSince1970) - 1
             let key = Repository.localDayKey(day)
             day = next
-            guard let fp = await repo.hrFingerprint(from: from, to: to), fp.count > 3_600 else { continue }
+            guard let fp = await repo.hrFingerprint(from: from, to: to) else { continue }
+            // A trimmed day has no raw samples left, but its kept readings still count toward the long window.
+            if fp.count == 0, let k = kept[key], await repo.isSealedDay(from: from) { used[key] = k; continue }
+            guard fp.count > 3_600 else { continue }
             if let k = kept[key], k.count == fp.count, k.maxTs == fp.maxTs, !k.sleepHR.isEmpty || k.hr.isEmpty { used[key] = k; continue }
             let hr = await repo.hrSamples(from: from - 600, to: to, limit: 200_000)
             let rr = await repo.rrIntervals(from: from - 600, to: to, limit: 200_000)

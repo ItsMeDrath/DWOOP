@@ -173,6 +173,14 @@ extension Repository {
         return out
     }
 
+    /// Whether the day starting at `from` was sealed: its raw rows are gone because they were trimmed, not because there never were any.
+    func isSealedDay(from: Int) async -> Bool {
+        guard let store = await ensureStore() else { return false }
+        let key = Self.localDayKey(Date(timeIntervalSince1970: TimeInterval(from)))
+        return (try? await store.dayDigestPayload(deviceIds: rawPhysiologyReadIds(store: store), day: key,
+                                                  kind: DayDigestKind.hr)) != nil
+    }
+
     /// A sealed day's stored stress reading, for a day whose raw HR is gone. Nil when none was stored.
     func storedStressDay(from: Int, to: Int) async -> WhoopStress.Result? {
         guard from < Self.digestCutoff(), let store = await ensureStore() else { return nil }

@@ -211,7 +211,7 @@ final class NunaStressHistory: ObservableObject {
             let key = Repository.localDayKey(day)
             guard let fingerprint = await repo.hrFingerprint(from: Int(day.timeIntervalSince1970), to: Int(end.timeIntervalSince1970)) else { continue }
             // A day whose raw HR was trimmed after sealing has 0 samples; keep the stored zones, never overwrite with empty.
-                if fingerprint.count == 0, entries[key] != nil { continue }
+                if fingerprint.count == 0, entries[key] != nil, await repo.isSealedDay(from: Int(day.timeIntervalSince1970)) { continue }
                 if let stored = entries[key], stored.samples == fingerprint.count { continue }
             var entry = Entry(empty: fingerprint.count)
             if let r = await StressEngine.shared.day(repo: repo, from: Int(day.timeIntervalSince1970), to: Int(end.timeIntervalSince1970)) {
