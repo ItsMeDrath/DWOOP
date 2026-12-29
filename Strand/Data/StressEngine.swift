@@ -59,6 +59,7 @@ final class StressEngine {
     private var inFlight: Task<StressStatus, Never>?
     private var dayMemo: [String: WhoopStress.Result] = [:]
     private var dayMemoOrder: [String] = []
+    private var dayTasks: [String: Task<WhoopStress.Result?, Never>] = [:]
 
     private init() {
         if let data = UserDefaults.standard.data(forKey: Self.calibrationKey),
@@ -88,7 +89,10 @@ final class StressEngine {
     private func computeStatus(repo: Repository) async -> StressStatus {
         let sessions = await repo.allSleepSessions(days: 4000)
         let mains = Self.mainNights(sessions)
-        guard let newest = mains.last else { return .calibrating(nights: 0) }
+        guard let newest = mains.last else {
+            if let dir = Self.savedDirectory { try? FileManager.default.removeItem(at: dir) }
+            return .calibrating(nights: 0)
+        }
         let stamp = "\(newest.day)-\(mains.count)-\(sessions.count)"
         if let c = statusCache, c.stamp == stamp, !(c.status.isReady && calibrationCache == nil) { return c.status }
 
@@ -116,6 +120,7 @@ final class StressEngine {
 
         guard readable.count >= Self.requiredNights else {
             calibrationCache = nil
+            if let dir = Self.savedDirectory { try? FileManager.default.removeItem(at: dir) }
             let s = StressStatus.calibrating(nights: readable.count)
             statusCache = (stamp, s)
             return s
@@ -178,7 +183,39 @@ final class StressEngine {
     // MARK: A day of stress
 
     /// The reading of the span `from` to `to` (unix seconds), or nil while the calibration is still being built.
+    /// Callers asking for the same span at once share one calculation. A finished day is also kept on disk (`saved`).
     func day(repo: Repository, from: Int, to: Int) async -> WhoopStress.Result? {
+        let span = "\(from)-\(to)"
+        if let running = dayTasks[span] { return await running.value }
+        let task = Task { await self.computeDay(repo: repo, from: from, to: to) }
+        dayTasks[span] = task
+        let result = await task.value
+        dayTasks[span] = nil
+        let today = Int(Calendar.current.startOfDay(for: Date()).timeIntervalSince1970)
+        if to < today, let result, let url = Self.savedURL(from: from, to: to), let data = StressDigestCodec.encode(result) {
+            try? data.write(to: url, options: .atomic)
+        }
+        return result
+    }
+
+    /// The last reading worked out for a finished day, to draw at once while `day` checks it again.
+    func saved(from: Int, to: Int) -> WhoopStress.Result? {
+        guard let url = Self.savedURL(from: from, to: to), let data = try? Data(contentsOf: url) else { return nil }
+        return StressDigestCodec.decode(data)
+    }
+
+    /// In Caches: everything here can be worked out again.
+    private static var savedDirectory: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("stress-days", isDirectory: true)
+    }
+
+    private static func savedURL(from: Int, to: Int) -> URL? {
+        guard let dir = savedDirectory else { return nil }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("\(from)-\(to).bin")
+    }
+
+    private func computeDay(repo: Repository, from: Int, to: Int) async -> WhoopStress.Result? {
         guard let cal = await calibration(repo: repo) else { return nil }
         guard let fp = await repo.hrFingerprint(from: from, to: to) else { return nil }
         // Raw HR for an old day may be trimmed after sealing: serve the stored reading instead of nothing.

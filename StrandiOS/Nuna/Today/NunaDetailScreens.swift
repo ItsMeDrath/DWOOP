@@ -1387,6 +1387,10 @@ struct NunaStressDetailView: View {
             if day.isToday, let now = StressDayCurve.latestLevel(curve) { return now }
             if !day.isToday, let mean = curve.dayMean { return min(max(mean, 0), 3) }
         }
+        // An earlier day's line can be up before the day model has its reading.
+        if !day.isToday, let trail, let mean = WhoopStress.daytimeResult(trail, tzOffsetSeconds: TimeZone.current.secondsFromGMT(for: day.displayDate)).dayMean {
+            return min(max(mean, 0), 3)
+        }
         return day.stress.map { min(max($0, 0), 3) }
     }
 
@@ -1434,10 +1438,13 @@ struct NunaStressDetailView: View {
         }
         .task(id: "\(repo.refreshSeq)-\(day.dayOffset)") {
             applyCached()
+            // An earlier day's chart does not need the rest of the screen's data, so it is drawn first.
+            if !day.isToday { await loadChart(); await loadAnnotations() }
             await day.load(repo: repo, profile: profile)
-            await loadChart()
+            if day.isToday { await loadChart(); await loadAnnotations() }
+            await prefetchPreviousDay()
             await history.ensure(days: [selectedDate] + previousDays, repo: repo)
-            await loadAnnotations()
+            guard !Task.isCancelled else { return }
             Self.chartCache[chartKey] = ChartSnapshot(trail: trail, workouts: trailWorkouts, domain: chartDomain, sleep: sleepSpan)
         }
         // Follows the day: the gauge and the line are re-read every minute while this screen is up.
@@ -1569,17 +1576,41 @@ struct NunaStressDetailView: View {
 
     /// Reads what the chart draws: the last 24 hours up to now for today (so last night is in it), the calendar day for an earlier one.
     private func loadChart() async {
-        guard day.stressStatus.isReady else { trail = nil; return }
-        let from: Int, to: Int
         if day.isToday {
-            to = Int(Date().timeIntervalSince1970); from = to - 86_400
-            trail = await StressEngine.shared.day(repo: repo, from: from, to: to)
+            guard day.stressStatus.isReady else { trail = nil; return }
+            let to = Int(Date().timeIntervalSince1970), from = to - 86_400
+            let result = await StressEngine.shared.day(repo: repo, from: from, to: to)
+            guard !Task.isCancelled else { return }
+            trail = result
+            chartDomain = from...to
         } else {
-            from = Int(Calendar.current.startOfDay(for: day.displayDate).timeIntervalSince1970); to = from + 86_400 - 1
-            trail = day.stressWhoop
+            let (from, to) = span(of: day.displayDate)
+            // The saved reading goes up at once (nil clears the previous day's line), then the fresh one replaces it.
+            trail = StressEngine.shared.saved(from: from, to: to)
+            chartDomain = from...to
+            let result = await StressEngine.shared.day(repo: repo, from: from, to: to)
+            guard !Task.isCancelled else { return }
+            trail = result
         }
-        chartDomain = from...to
-        trailWorkouts = (await repo.workoutRows(days: 10)).filter { $0.startTs < to && $0.endTs > from }
+        guard let domain = chartDomain else { return }
+        let rows = await repo.workoutRows(days: day.dayOffset + 10)
+        guard !Task.isCancelled else { return }
+        trailWorkouts = rows.filter { $0.startTs < domain.upperBound && $0.endTs > domain.lowerBound }
+    }
+
+    /// The first and last second of a calendar day.
+    private func span(of date: Date) -> (Int, Int) {
+        let cal = Calendar.current, start = cal.startOfDay(for: date)
+        let next = cal.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        return (Int(start.timeIntervalSince1970), Int(next.timeIntervalSince1970) - 1)
+    }
+
+    /// Works out the day one step back ahead of the tap.
+    private func prefetchPreviousDay() async {
+        guard !Task.isCancelled, let date = Calendar.current.date(byAdding: .day, value: -1, to: selectedDate) else { return }
+        let (from, to) = span(of: date)
+        guard StressEngine.shared.saved(from: from, to: to) == nil else { return }
+        _ = await StressEngine.shared.day(repo: repo, from: from, to: to)
     }
 
     /// The night of the window the chart covers, for the moon and the band above the line.
