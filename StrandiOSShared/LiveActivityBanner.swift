@@ -8,9 +8,9 @@ import UIKit
 import ActivityKit
 #endif
 
-// The "Banner" design of the workout Live Activity: one dark card. At the top the heart (a muted heart, the heart rate large, "bpm" small) on the left
-// and the session clock in a blue pill on the right; under them the heart-rate bar, five segments from Zone 1 to Zone 5, filled in white as far as the
-// heart rate has climbed with a white marker at it, and the name of the zone under its segment; at the foot three columns split by hairlines: a figure
+// The "Banner" design of the workout Live Activity: one dark card. At the top the heart (a heart in the zone's colour, the heart rate large, "bpm" small) on the left
+// and the session clock in a blue pill on the right; under them the heart-rate bar, five segments from Zone 1 to Zone 5, with only the current
+// zone's segment coloured and a white marker at it, and the name of the zone under its segment; at the foot three columns split by hairlines: a figure
 // with its name, the WHOOP wordmark, and a second figure. Every colour is fixed, so it reads the same on any wallpaper and in either appearance.
 
 enum NOOPBannerPalette {
@@ -71,8 +71,18 @@ struct NOOPBannerLockScreen: View {
         }
         .padding(.horizontal, 20).padding(.vertical, 15)
         .frame(maxWidth: .infinity)
-        .background(LinearGradient(colors: [NOOPBannerPalette.top, NOOPBannerPalette.bottom], startPoint: .top, endPoint: .bottom))
+        .background {
+            ZStack {
+                LinearGradient(colors: [NOOPBannerPalette.top, NOOPBannerPalette.bottom], startPoint: .top, endPoint: .bottom)
+                // The current zone's colour washes in from the left and is gone before the clock.
+                LinearGradient(stops: [.init(color: zoneTint.opacity(0.28), location: 0), .init(color: zoneTint.opacity(0.10), location: 0.4),
+                                       .init(color: zoneTint.opacity(0), location: 0.7)], startPoint: .leading, endPoint: .trailing)
+            }
+        }
     }
+
+    /// The colour of the current zone; muted before the first reading.
+    private var zoneTint: Color { state.bpm == nil ? NOOPBannerPalette.muted : NOOPBannerPalette.zone(zone) }
 
     // MARK: Top row
 
@@ -85,10 +95,10 @@ struct NOOPBannerLockScreen: View {
         .frame(height: 38)
     }
 
-    /// A muted heart, the number, "bpm" small beside it on the number's baseline.
+    /// A heart in the zone's colour, the number, "bpm" small beside it on the number's baseline.
     private var heartRate: some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Image(systemName: "heart.fill").font(.system(size: 17, weight: .heavy)).foregroundStyle(NOOPBannerPalette.muted)
+            Image(systemName: "heart.fill").font(.system(size: 17, weight: .heavy)).foregroundStyle(zoneTint)
                 .alignmentGuide(.firstTextBaseline) { d in d[.bottom] + 5 }
             Text(verbatim: state.bpm.map(String.init) ?? "–").font(NOOPBannerPalette.din(32)).monospacedDigit()
                 .foregroundStyle(NOOPBannerPalette.ink).lineLimit(1).minimumScaleFactor(0.6)
@@ -124,7 +134,7 @@ struct NOOPBannerLockScreen: View {
 
     // MARK: Zone bar
 
-    /// Five segments, Zone 1 to Zone 5. The segments up to the heart rate's own are white, the marker sits in its segment, and the name of the zone
+    /// Five segments, Zone 1 to Zone 5. Only the heart rate's own segment carries its zone colour, the marker sits in its segment, and the name of the zone
     /// stands under the start of that segment.
     private var zoneBar: some View {
         GeometryReader { geo in
@@ -138,7 +148,7 @@ struct NOOPBannerLockScreen: View {
                 ZStack(alignment: .leading) {
                     HStack(spacing: gap) {
                         ForEach(0..<5, id: \.self) { i in
-                            Capsule().fill(live && i <= index ? Color.white : NOOPBannerPalette.track).frame(width: seg, height: 4)
+                            Capsule().fill(live && i == index ? zoneTint : NOOPBannerPalette.track).frame(width: seg, height: 4)
                         }
                     }
                     if live {
@@ -150,7 +160,7 @@ struct NOOPBannerLockScreen: View {
                 .frame(height: 12)
                 Text(verbatim: live ? "ZONE \(zone)" : "ZONE –")
                     .font(NOOPBannerPalette.words(10.5, .heavy)).tracking(1.4)
-                    .foregroundStyle(NOOPBannerPalette.ink).lineLimit(1)
+                    .foregroundStyle(live ? zoneTint : NOOPBannerPalette.ink).lineLimit(1)
                     .padding(.leading, CGFloat(live ? index : 0) * (seg + gap) + 6)
             }
         }
@@ -197,7 +207,7 @@ struct NOOPBannerLockScreen: View {
         return HStack(spacing: 0) {
             figure(items[0])
             divider
-            NOOPBannerWhoopWordmark(color: NOOPBannerPalette.muted).frame(maxWidth: .infinity)
+            NOOPBannerWhoopWordmark(color: NOOPBannerPalette.muted).frame(width: 78, height: 14).frame(maxWidth: .infinity)
             divider
             figure(items.count > 1 ? items[1] : items[0])
         }
