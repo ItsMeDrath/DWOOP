@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StrandDesign
 import WhoopStore
 
 /// One past session of an exercise, with the sets that were logged for it.
@@ -14,6 +15,28 @@ struct NunaExerciseSession: Identifiable {
     var volume: Double { working.reduce(0) { $0 + ($1.weightKg ?? 0) * Double($1.reps ?? 0) } }
     var oneRepMax: Double? { working.compactMap { NunaExerciseHistory.oneRepMax($0) }.max() }
     var bestSetVolume: Double? { working.compactMap { s in s.weightKg.flatMap { w in s.reps.map { w * Double($0) } } }.max() }
+}
+
+/// A kind of personal record, with its picture: the dumbbell for weight, the medal for the rest.
+enum NunaPRKind: Hashable {
+    case weight, oneRepMax, reps, time
+
+    var title: String {
+        switch self {
+        case .weight: return String(localized: "Weight")
+        case .oneRepMax: return "1RM"
+        case .reps: return String(localized: "Reps")
+        case .time: return String(localized: "Time")
+        }
+    }
+}
+
+struct NunaPRIcon: View {
+    let kind: NunaPRKind
+    var body: some View {
+        if kind == .weight { Image("pr-dumbbell").resizable().scaledToFit().frame(width: 18, height: 11) }
+        else { Image(systemName: "medal.fill").font(.nuna(size: 11, weight: .bold)) }
+    }
 }
 
 enum NunaExerciseHistory {
@@ -35,23 +58,35 @@ enum NunaExerciseHistory {
         return best.keys.sorted().map { (reps: $0, kg: best[$0] ?? 0) }
     }
 
-    /// Which sets were a record when they were done: a heavier weight than any set before it, or a higher estimated one rep max. Walks the
-    /// sessions oldest first, so a later session never takes a record from an earlier one. Keyed by set id, with the words to show.
-    static func records(inSets sessions: [NunaExerciseSession]) -> [String: [String]] {
-        var out: [String: [String]] = [:]
-        var bestWeight = 0.0, bestMax = 0.0, bestReps = 0
+    /// The best so far of one exercise, to tell whether the next set beats it.
+    struct Bests {
+        var weight = 0.0, oneRepMax = 0.0, reps = 0
+
+        /// Takes a working set in and says which records it broke. The first figure of a kind is a starting point, not a record.
+        mutating func add(_ set: LiftSetRow) -> [NunaPRKind] {
+            var out: [NunaPRKind] = []
+            let kind = NunaExerciseKind.of(set.exercise)
+            if kind.usesWeight {
+                if let w = set.weightKg, w > weight { if weight > 0 { out.append(.weight) }; weight = w }
+                if let m = NunaExerciseHistory.oneRepMax(set), m > oneRepMax { if oneRepMax > 0 { out.append(.oneRepMax) }; oneRepMax = m }
+            } else if let r = set.reps, r > reps {
+                // A bodyweight set is a record by its reps, a hold by its time.
+                if reps > 0 { out.append(kind == .timed ? .time : .reps) }
+                reps = r
+            }
+            return out
+        }
+    }
+
+    /// Which sets were a record when they were done. Walks the sessions oldest first, so a later session never takes a record from an
+    /// earlier one. Keyed by set id.
+    static func records(inSets sessions: [NunaExerciseSession]) -> [String: [NunaPRKind]] {
+        var out: [String: [NunaPRKind]] = [:]
+        var bests = Bests()
         for s in sessions.sorted(by: { $0.startTs < $1.startTs }) {
             for set in s.sets where !set.isWarmup {
-                var labels: [String] = []
-                if NunaExerciseKind.of(set.exercise).usesWeight {
-                    if let w = set.weightKg, w > bestWeight { if bestWeight > 0 { labels.append(String(localized: "Weight")) }; bestWeight = w }
-                    if let m = oneRepMax(set), m > bestMax { if bestMax > 0 { labels.append("1RM") }; bestMax = m }
-                } else if let r = set.reps, r > bestReps {
-                    // A bodyweight set is a record by its reps, a hold by its time.
-                    if bestReps > 0 { labels.append(NunaExerciseKind.of(set.exercise) == .timed ? String(localized: "Time") : String(localized: "Reps")) }
-                    bestReps = r
-                }
-                if !labels.isEmpty { out[set.id] = labels }
+                let broken = bests.add(set)
+                if !broken.isEmpty { out[set.id] = broken }
             }
         }
         return out

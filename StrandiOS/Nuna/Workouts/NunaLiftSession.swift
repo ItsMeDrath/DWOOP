@@ -28,6 +28,8 @@ struct NunaLiftSessionView: View {
     @State private var replacing: ReplaceTarget?
     /// The exercise choosing a partner for a superset.
     @State private var supersetting: ReplaceTarget?
+    /// Each exercise's records from before this session, by name.
+    @State private var priorBests: [String: NunaExerciseHistory.Bests] = [:]
     /// Exercises the user opened by hand, on top of the one being worked.
     @State private var opened: Set<Int> = []
     /// The library entry whose demo is open in a sheet.
@@ -495,6 +497,36 @@ struct NunaLiftSessionView: View {
         .font(.nuna(size: 10.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
     }
 
+    /// The records this set broke when it was done, against every earlier session and the sets done before it in this one.
+    private func livePRs(_ engine: LiftSessionEngine, slot: LiftSlot) -> [NunaPRKind] {
+        guard engine.isCompleted(slot), !session.isWarmup(slot), let name = engine.planItem(for: slot)?.exercise else { return [] }
+        var bests = priorBests[name] ?? NunaExerciseHistory.Bests()
+        for s in engine.sets where !s.isWarmup && engine.planItem(for: s.slot)?.exercise == name {
+            let v = session.enteredValues(for: s.slot)
+            let broken = bests.add(LiftSetRow(id: "", deviceId: "", sessionId: "", ord: 0, exercise: name, primaryMuscle: nil,
+                                              setIndex: s.slot.setIndex, weightKg: v.weightKg, reps: v.reps, rpe: nil, isWarmup: false,
+                                              startTs: nil, endTs: nil, restSec: nil, note: nil))
+            if s.slot == slot { return broken }
+        }
+        return []
+    }
+
+    /// Reads what each exercise of the session had reached before it started. A name matches its library entry, as on the exercise's page.
+    private func loadPriorBests(_ engine: LiftSessionEngine, store: WhoopStore) async {
+        func key(_ name: String) -> String { NunaExerciseLibrary.match(name)?.id ?? NunaExerciseLibrary.normalized(name) }
+        let earlier = ((try? await store.liftSessions(deviceId: repo.deviceId, fromTs: 0, toTs: engine.startTs)) ?? [])
+            .filter { $0.endTs != nil && $0.startTs < engine.startTs }.sorted { $0.startTs < $1.startTs }
+        var byKey: [String: NunaExerciseHistory.Bests] = [:]
+        let wanted = Set(engine.plan.map { key($0.exercise) })
+        for s in earlier {
+            for set in ((try? await store.liftSets(sessionId: s.id)) ?? []).sorted(by: { $0.ord < $1.ord }) where !set.isWarmup {
+                let k = key(set.exercise)
+                if wanted.contains(k) { _ = byKey[k, default: NunaExerciseHistory.Bests()].add(set) }
+            }
+        }
+        priorBests = Dictionary(engine.plan.map { ($0.exercise, byKey[key($0.exercise)] ?? NunaExerciseHistory.Bests()) }, uniquingKeysWith: { a, _ in a })
+    }
+
     /// What the last session did on this set, or what the previous set of this one did: "60 kg × 8".
     private func previousText(_ slot: LiftSlot, kind: NunaExerciseKind) -> String {
         let c = session.carry(for: slot)
@@ -534,7 +566,14 @@ struct NunaLiftSessionView: View {
                         stepButton("minus") { stepSet(slot, kind, -1) }; stepButton("plus") { stepSet(slot, kind, 1) }
                     }
                 } else {
-                    Text(verbatim: previousText(slot, kind: kind)).font(.nuna(size: 13, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).textCase(nil).lineLimit(1).minimumScaleFactor(0.7)
+                    HStack(spacing: 6) {
+                        Text(verbatim: previousText(slot, kind: kind)).font(.nuna(size: 13, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).textCase(nil).lineLimit(1).minimumScaleFactor(0.7)
+                        ForEach(livePRs(engine, slot: slot), id: \.self) { pr in
+                            NunaPRIcon(kind: pr).foregroundStyle(Color(hex: "#FFD200")).frame(width: 26, height: 22)
+                                .background(Color(hex: "#FFD200").opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                .accessibilityElement().accessibilityLabel(Text(verbatim: "PR " + pr.title))
+                        }
+                    }
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if kind == .weighted {
@@ -835,6 +874,7 @@ struct NunaLiftSessionView: View {
             out[exercise] = bySet
         }
         session.setLastSession(out)
+        await loadPriorBests(engine, store: store)
     }
 
     private func save() async {

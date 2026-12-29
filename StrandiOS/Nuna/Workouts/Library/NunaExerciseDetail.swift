@@ -355,10 +355,10 @@ struct NunaExerciseDetailView: View {
                                     .foregroundStyle(set.isWarmup ? NunaPalette.warning : NunaPalette.textSecondary).frame(width: 40, alignment: .leading)
                                 Text(verbatim: setText(set)).font(.nuna(size: 14.5, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil)
                                 Spacer()
-                                ForEach(badges[set.id] ?? [], id: \.self) { label in
+                                ForEach(badges[set.id] ?? [], id: \.self) { pr in
                                     HStack(spacing: 4) {
-                                        Image(systemName: "medal.fill").font(.nuna(size: 11, weight: .bold))
-                                        Text(verbatim: label).font(.nuna(size: 11.5, weight: .bold)).textCase(nil)
+                                        NunaPRIcon(kind: pr)
+                                        Text(verbatim: pr.title).font(.nuna(size: 11.5, weight: .bold)).textCase(nil)
                                     }
                                     .foregroundStyle(NunaPalette.warning).padding(.horizontal, 8).frame(height: 22)
                                     .background(NunaPalette.tint(NunaPalette.warning), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
