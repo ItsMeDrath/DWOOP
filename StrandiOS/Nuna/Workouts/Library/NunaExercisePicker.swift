@@ -139,7 +139,16 @@ struct NunaExercisePicker: View {
             NavigationStack { NunaExerciseDetailView(exerciseId: e.id) }
                 .preferredColorScheme(NunaTheme.colorScheme).presentationDragIndicator(.visible)
         }
-        .task { if let s = await repo.storeHandle() { vocabulary = (try? await s.liftExercises(deviceId: repo.deviceId)) ?? [] } }
+        .task { await loadVocabulary() }
+        // An exercise deleted on its page leaves the list, and the choice, at once.
+        .onReceive(NotificationCenter.default.publisher(for: NunaCustomExercises.didChange)) { _ in
+            chosen.removeAll { NunaCustomExercises.isDeleted($0.name) }
+            Task { await loadVocabulary() }
+        }
+    }
+
+    private func loadVocabulary() async {
+        if let s = await repo.storeHandle() { vocabulary = (try? await s.liftExercises(deviceId: repo.deviceId)) ?? [] }
     }
 
     // MARK: Parts

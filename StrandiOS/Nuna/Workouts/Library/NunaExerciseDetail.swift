@@ -12,6 +12,8 @@ struct NunaExerciseDetailView: View {
     let exerciseId: String
     var opensOnHistory = false
     @EnvironmentObject private var repo: Repository
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmingDelete = false
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     @StateObject private var history = NunaExerciseHistoryModel()
     @State private var tab = Tab.summary
@@ -72,8 +74,26 @@ struct NunaExerciseDetailView: View {
         case .history: historyList
         case .howTo: howTo(e)
         }
-        if !e.id.hasPrefix("custom-") {
+        if e.id.hasPrefix("custom-") {
+            deleteButton(e)
+        } else {
             nunaFootnote("Photos and text: free-exercise-db, public domain (The Unlicense). The body map is MuscleMap, MIT licence. Both are listed under About › Open-source notices.")
+        }
+    }
+
+    /// Only an exercise the person made up can be deleted; the bundled ones are part of the app.
+    private func deleteButton(_ e: NunaLibraryExercise) -> some View {
+        Button(role: .destructive) { confirmingDelete = true } label: {
+            Text("Delete exercise").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.alertText)
+                .frame(maxWidth: .infinity).frame(height: 52).background(NunaPalette.glassStrong, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .confirmationDialog("Delete this exercise?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Task { await NunaCustomExercises.delete(name: e.name, repo: repo); dismiss() }
+            }
+        } message: {
+            Text("It is removed from your exercise library. Sets you already logged stay in your history.")
         }
     }
 

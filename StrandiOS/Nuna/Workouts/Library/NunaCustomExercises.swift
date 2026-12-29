@@ -38,6 +38,29 @@ enum NunaCustomExercises {
 
     private static func key(_ name: String) -> String { NunaExerciseLibrary.normalized(name) }
 
+    // MARK: Deleting
+
+    /// Names the person deleted. Their logged sets stay, so without this `sync` would bring the exercise straight back.
+    private static let deletedKey = "nuna.gym.deletedExercises.v1"
+
+    static func isDeleted(_ name: String) -> Bool { (UserDefaults.standard.stringArray(forKey: deletedKey) ?? []).contains(key(name)) }
+
+    private static func setDeleted(_ name: String, _ deleted: Bool) {
+        var names = Set(UserDefaults.standard.stringArray(forKey: deletedKey) ?? [])
+        if deleted { names.insert(key(name)) } else { names.remove(key(name)) }
+        UserDefaults.standard.set(names.sorted(), forKey: deletedKey)
+    }
+
+    /// Takes an exercise the person made up out of their library. Sets logged under the name are not touched.
+    @MainActor static func delete(name: String, repo: Repository) async {
+        guard NunaExerciseLibrary.matchBundled(name) == nil, let store = await repo.storeHandle() else { return }
+        let vocabulary = (try? await store.liftExercises(deviceId: repo.deviceId)) ?? []
+        for row in vocabulary where key(row.name) == key(name) { _ = try? await store.deleteLiftExercise(id: row.id) }
+        setDeleted(name, true)
+        lock.lock(); extras[key(name)] = nil; saveExtras(); lock.unlock()
+        reload(vocabulary: (try? await store.liftExercises(deviceId: repo.deviceId)) ?? [])
+    }
+
     private static func saveExtras() {
         if let data = try? JSONEncoder().encode(extras) { UserDefaults.standard.set(data, forKey: extrasKey) }
     }
@@ -118,6 +141,8 @@ enum NunaCustomExercises {
         var vocabulary = (try? await store.liftExercises(deviceId: repo.deviceId)) ?? []
         for p in picks where NunaExerciseLibrary.matchBundled(p.name) == nil {
             guard !p.name.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
+            // Added again by hand: it is wanted after all.
+            setDeleted(p.name, false)
             if let known = vocabulary.first(where: { key($0.name) == key(p.name) }) {
                 // Muscles the person just gave win over what was there before.
                 if p.primary != nil, known.primaryMuscle == nil {
@@ -158,7 +183,7 @@ enum NunaCustomExercises {
         for s in sessions {
             for set in (try? await store.liftSets(sessionId: s.id)) ?? [] {
                 let name = set.exercise.trimmingCharacters(in: .whitespaces)
-                guard !name.isEmpty, NunaExerciseLibrary.matchBundled(name) == nil, !seen.contains(key(name)) else { continue }
+                guard !name.isEmpty, NunaExerciseLibrary.matchBundled(name) == nil, !seen.contains(key(name)), !isDeleted(name) else { continue }
                 seen.insert(key(name))
                 let row = LiftExerciseRow(id: UUID().uuidString, deviceId: repo.deviceId, name: name, primaryMuscle: set.primaryMuscle,
                                           secondaryMuscles: set.secondaryMuscles, createdAt: now, lastUsedTs: set.endTs ?? set.startTs)
