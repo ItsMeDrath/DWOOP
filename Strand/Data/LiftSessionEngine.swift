@@ -152,10 +152,11 @@ struct LiftSessionEngine: Equatable {
     /// The rest after a warm-up set, whatever the exercise's own rest is.
     static let warmupRestSec = 60
 
-    /// The rest that follows `slot`: none after a drop set or going into one (the weight comes down and the lifting goes on), one minute
+    /// The rest that follows `slot`: none going into a drop set or between drop sets (the weight comes down and the lifting goes on), one minute
     /// after a warm-up, otherwise the exercise's own. An exercise with its rest turned off stays off.
     func plannedRest(after slot: LiftSlot) -> Int {
-        if dropSlots.contains(slot) { return 0 }
+        // A drop set with more of its exercise to do runs straight on; the exercise's last one rests as usual before the next exercise.
+        if dropSlots.contains(slot), slots(forExercise: slot.exerciseIndex).contains(where: { isPending($0) }) { return 0 }
         if let next = slotAfter(slot), next.exerciseIndex == slot.exerciseIndex, dropSlots.contains(next) { return 0 }
         let own = planItem(for: slot)?.restSec ?? LiftPlanItem.defaultRestSec
         return isWarmupSlot(slot) && own > 0 ? Self.warmupRestSec : own
