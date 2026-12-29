@@ -764,6 +764,10 @@ final class IntelligenceEngine: ObservableObject {
     /// live night can be scored against your norm.
     func analyzeRecent(maxDays: Int = IntelligenceEngine.rescoreWindowDays, force: Bool = true, skipIfUnchanged: Bool = false,
                        triggerLabel: String? = nil) async {
+        // Never re-score further back than the normal window. Older days have had their raw rows trimmed, so a
+        // longer pass would skip them and the stale-row eviction below would then delete their saved results.
+        // This also caps the full-history Effort rescore and the bad-clock heal; older days keep what they have.
+        let maxDays = min(maxDays, Self.rescoreWindowDays)
         // #899-A: a concurrent pass already holds the lock. A NON-forced idle tick is safe to drop (the
         // in-flight pass already covers the same window). But a FORCED call is a real update path (a
         // post-backfill rescore after a sync) , dropping it would leave a freshly-synced night unscored
