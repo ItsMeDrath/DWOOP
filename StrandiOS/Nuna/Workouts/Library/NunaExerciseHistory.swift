@@ -17,7 +17,7 @@ struct NunaExerciseSession: Identifiable {
     var bestSetVolume: Double? { working.compactMap { s in s.weightKg.flatMap { w in s.reps.map { w * Double($0) } } }.max() }
 }
 
-/// A kind of personal record, with its picture: the dumbbell for weight, the medal for the rest.
+/// A kind of personal record, with its picture: the dumbbell for weight, the clock for time, the medal for the rest.
 enum NunaPRKind: Hashable {
     case weight, oneRepMax, reps, time
 
@@ -35,7 +35,7 @@ struct NunaPRIcon: View {
     let kind: NunaPRKind
     var body: some View {
         if kind == .weight { Image("pr-dumbbell").resizable().scaledToFit().frame(width: 18, height: 11) }
-        else { Image(systemName: "medal.fill").font(.nuna(size: 11, weight: .bold)) }
+        else { Image(systemName: kind == .time ? "clock.fill" : "medal.fill").font(.nuna(size: 11, weight: .bold)) }
     }
 }
 
