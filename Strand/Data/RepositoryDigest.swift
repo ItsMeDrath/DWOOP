@@ -24,6 +24,10 @@ extension Repository {
     nonisolated static let digestScanDays = 400
     nonisolated static let digestMaxSealPerRun = 10
     nonisolated static let digestMaxTrimPerRun = 5
+    /// Failed tries after which the next one seals a day without whatever still fails (heart rate is always required).
+    nonisolated static let digestMaxSealTries = 6
+    /// Tries closer together than this count once, so "Shrink now" looping over days cannot use them all up at once.
+    nonisolated static let digestSealTrySpacing: TimeInterval = 3_600
 
     // MARK: Geometry
 
@@ -210,48 +214,84 @@ extension Repository {
     private func sealOne(store: WhoopStore, ids: [String], key: String, start: Int, end: Int) async -> Bool {
         let now = Int(Date().timeIntervalSince1970)
         let owner = deviceId
-        // Curves first. Skipped when empty; a failed write aborts the day so hr30 is never written.
-        let curves: [(TimelineMetric, String, Int)] = [
-            (.hrv, DayDigestKind.hrv, 288),                 // 86 400 / 288 = 300 s
-            (.motion, DayDigestKind.motion, 1_440),         // 60 s
-            (.skinTemp, DayDigestKind.skinTemp, 1_440),
-            (.bandSleepState, DayDigestKind.sleepState, 1_440),
+        let defaults = UserDefaults.standard
+        let triesKey = "digest.sealTries." + key
+        let lastTryKey = "digest.sealLastTry." + key
+        let tries = defaults.integer(forKey: triesKey)
+        let force = tries >= Self.digestMaxSealTries
+        /// Remember one failed try. Always returns false, so a failure can `return failed()`.
+        func failed() -> Bool {
+            let t = Date().timeIntervalSince1970
+            if t - defaults.double(forKey: lastTryKey) >= Self.digestSealTrySpacing {
+                defaults.set(tries + 1, forKey: triesKey)
+                defaults.set(t, forKey: lastTryKey)
+            }
+            return false
+        }
+        // Curves first. A curve that fails stops the day from being sealed (so its raw rows stay) until the tries are used up.
+        let curves: [(TimelineMetric, String, Int, String)] = [
+            (.hrv, DayDigestKind.hrv, 288, "rrInterval"),                 // 86 400 / 288 = 300 s
+            (.motion, DayDigestKind.motion, 1_440, "gravitySample"),      // 60 s
+            (.skinTemp, DayDigestKind.skinTemp, 1_440, "skinTempSample"),
+            (.bandSleepState, DayDigestKind.sleepState, 1_440, "sleepStateSample"),
         ]
-        for (metric, kind, target) in curves {
+        for (metric, kind, target, table) in curves {
+            let hasRaw: Bool
+            do { hasRaw = try await store.hasRawRows(table: table, deviceIds: ids, from: start, to: end - 1) }
+            catch {
+                if force { continue }
+                return failed()
+            }
+            guard hasRaw else { continue }
             let s = await timelineSeriesRaw(metric: metric, from: start, to: end, targetPoints: target)
-            guard !s.points.isEmpty, s.bucketSeconds > 1 else { continue }
+            if s.points.isEmpty || s.bucketSeconds <= 1 {
+                // Too few clean beats can honestly give no HRV curve, so that one alone does not block.
+                if metric == .hrv || force { continue }
+                return failed()
+            }
             let pts = s.points.map {
                 DayDigestCodec.SeriesPoint(ts: Int($0.date.timeIntervalSince1970), value: $0.value)
             }
             guard let data = DayDigestCodec.encodeSeries(dayStart: start, dayEnd: end,
                                                          step: s.bucketSeconds, points: pts),
-                  DayDigestCodec.decodeSeries(data) != nil else { continue }
+                  DayDigestCodec.decodeSeries(data) != nil else {
+                if force { continue }
+                return failed()
+            }
             do { try await store.upsertDayDigest(deviceId: owner, day: key, kind: kind, payload: data, sealedAt: now) }
-            catch { return false }
+            catch {
+                if force { continue }
+                return failed()
+            }
         }
-        // Stress: its curve and zone totals cannot be rebuilt once the raw rows are gone, so a day is only
-        // sealed (and so trimmable) when this reading was stored, or the engine is ready and found nothing.
+        // Stress: its curve and zone totals cannot be rebuilt once the raw rows are gone. An engine that is not
+        // ready yet is not a failed try; the day simply waits.
         guard await StressEngine.shared.status(repo: self).isReady else { return false }
         if let r = await StressEngine.shared.day(repo: self, from: start, to: end - 1) {
-            guard let data = StressDigestCodec.encode(r), StressDigestCodec.decode(data) != nil else { return false }
-            do { try await store.upsertDayDigest(deviceId: owner, day: key, kind: DayDigestKind.stress, payload: data, sealedAt: now) }
-            catch { return false }
+            var saved = false
+            if let data = StressDigestCodec.encode(r), StressDigestCodec.decode(data) != nil {
+                saved = (try? await store.upsertDayDigest(deviceId: owner, day: key, kind: DayDigestKind.stress,
+                                                          payload: data, sealedAt: now)) != nil
+            }
+            if !saved, !force { return failed() }
         }
-        // HR, ids in precedence order (active strap first), per-slot first-wins.
+        // HR is never forced: ids in precedence order (active strap first), per-slot first-wins.
         var byTs: [Int: DayDigestCodec.HRSlot] = [:]
         for id in ids {
-            let slots = (try? await store.hrSlots(deviceId: id, from: start, to: end - 1,
-                                                  bucketSeconds: WhoopStore.digestHRStepSeconds)) ?? []
+            guard let slots = try? await store.hrSlots(deviceId: id, from: start, to: end - 1,
+                                                       bucketSeconds: WhoopStore.digestHRStepSeconds) else { return failed() }
             for s in slots where byTs[s.ts] == nil { byTs[s.ts] = s }
         }
         let slots = byTs.values.sorted { $0.ts < $1.ts }
         guard !slots.isEmpty,
               let data = DayDigestCodec.encodeHR(dayStart: start, dayEnd: end,
                                                  step: WhoopStore.digestHRStepSeconds, slots: slots),
-              let back = DayDigestCodec.decodeHR(data), back.count == slots.count else { return false }
+              let back = DayDigestCodec.decodeHR(data), back.count == slots.count else { return failed() }
         do { try await store.upsertDayDigest(deviceId: owner, day: key, kind: DayDigestKind.hr,
                                              payload: data, sealedAt: now) }
-        catch { return false }
+        catch { return failed() }
+        defaults.removeObject(forKey: triesKey)
+        defaults.removeObject(forKey: lastTryKey)
         return true
     }
 

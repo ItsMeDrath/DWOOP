@@ -72,6 +72,19 @@ extension WhoopStore {
         }
     }
 
+    /// Whether any of `deviceIds` holds a row of one trimmable raw table in `[from, to]`. Throws on a failed read,
+    /// so sealing can tell "no data" from "could not look".
+    public func hasRawRows(table: String, deviceIds: [String], from: Int, to: Int) async throws -> Bool {
+        guard Self.trimmableRawTables.contains(table) else { return false }
+        return try syncRead { db -> Bool in
+            for id in deviceIds {
+                if try Row.fetchOne(db, sql: "SELECT 1 FROM \(table) WHERE deviceId = ? AND ts >= ? AND ts <= ? LIMIT 1",
+                                    arguments: [id, from, to]) != nil { return true }
+            }
+            return false
+        }
+    }
+
     // MARK: Heart-rate slots for sealing
 
     /// Heart rate cut into `bucketSeconds` slots over `[from, to]`, with the sample COUNT each slot held (which
