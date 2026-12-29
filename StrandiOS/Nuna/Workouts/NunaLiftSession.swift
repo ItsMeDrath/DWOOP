@@ -18,7 +18,7 @@ struct NunaLiftSessionView: View {
     @AppStorage(UnitPrefs.systemKey) private var unitSystemRaw = UnitSystem.metric.rawValue
     @State private var showingFinish = false
     @State private var confirmingDiscard = false
-    @State private var sessionRpeText = ""
+    @State private var sessionRpeText = "6"
     @State private var saving = false
     @State private var unfinishedChoice: UnfinishedChoice?
     @State private var programChoice: ProgramChoice?
@@ -992,7 +992,7 @@ struct NunaLiftBar: View {
 }
 
 /// Session RPE picked by tapping or sliding along ten steps, green (easy) to red (all out), with a tick of haptics at each step.
-/// Nothing is chosen until touched, so the session can still be saved without an RPE.
+/// The sheet opens on 6, the usual session; Clear saves it without an RPE.
 private struct NunaRpeSlider: View {
     @Binding var text: String
 
