@@ -80,6 +80,25 @@ final class LiftSessionController: ObservableObject {
     private var warnedFor: Int?
     /// Rest period whose end has already been announced, for the same reason as `warnedFor`.
     private var endedFor: Int?
+    /// What was typed or marked ahead of time, as it stood before a step that consumed or moved it, by the engine's history depth.
+    /// Without it, undoing a finished set lost its typed numbers, and undoing a deleted set left the marks on the wrong rows.
+    private var inputsBefore: [Int: Inputs] = [:]
+    private struct Inputs {
+        var values: [LiftSlot: PendingSetValues]
+        var warmups: Set<LiftSlot>
+        var marks: [LiftSlot: LiftSetMark]
+        /// The step renumbered or cleared rows, so all of it goes back; otherwise only typed numbers it consumed.
+        var moved: Bool
+    }
+
+    private func rememberInputs(moved: Bool = false) -> (depth: Int, inputs: Inputs) {
+        (engine?.historyDepth ?? 0, Inputs(values: pendingValues, warmups: pendingWarmups, marks: setMarks, moved: moved))
+    }
+
+    private func keep(_ before: (depth: Int, inputs: Inputs)) {
+        guard let depth = engine?.historyDepth, depth > before.depth else { return }
+        inputsBefore[before.depth] = before.inputs
+    }
     /// Called once when a rest period runs out, while the session is open: the platform plays its marker sound here. A rest that ended
     /// long ago (the app was asleep, or the session was reopened afterwards) is not announced late.
     var onRestEnded: (() -> Void)?
@@ -222,6 +241,7 @@ final class LiftSessionController: ObservableObject {
         pendingWarmups = []
         setMarks = [:]
         pendingValues = [:]
+        inputsBefore = [:]
         if !keepScreen { isPresented = false }
         ScreenIdle.hold(.gymSession, false)
         ticker?.cancel()
@@ -256,7 +276,9 @@ final class LiftSessionController: ObservableObject {
         if fromStrap { buzz(LiftSessionController.advanceConfirmBuzzes) }
 
         let stamp = Int(Date().timeIntervalSince1970)
+        let before = rememberInputs()
         engine?.advance(now: stamp)
+        keep(before)
         applyPendingInput()
         fillRecommendedNumbers()
         now = stamp
@@ -430,6 +452,8 @@ final class LiftSessionController: ObservableObject {
         engine?.retimeRest(now: stamp)
         now = stamp
         warnedFor = nil
+        // Re-marking must not count as a rest running out, or "Continue after rest" would start the next set from a tap on its number.
+        if case .resting(_, let endsAt) = engine?.stage, endsAt <= stamp { endedFor = endsAt }
         persist()
     }
 
@@ -509,7 +533,9 @@ final class LiftSessionController: ObservableObject {
     /// time for its sets belonged to the old exercise, so it is let go; the grey numbers are re-read for the new one by the sheet.
     @discardableResult
     func replaceExercise(at index: Int, with item: LiftPlanItem) -> Bool {
+        let before = rememberInputs(moved: true)
         guard engine?.replaceExercise(at: index, with: item) == true else { return false }
+        keep(before)
         pendingWarmups = pendingWarmups.filter { $0.exerciseIndex != index }
         setMarks = setMarks.filter { $0.key.exerciseIndex != index }
         pendingValues = pendingValues.filter { $0.key.exerciseIndex != index }
@@ -521,7 +547,9 @@ final class LiftSessionController: ObservableObject {
     func jump(to slot: LiftSlot) {
         guard engine != nil else { return }
         let stamp = Int(Date().timeIntervalSince1970)
+        let before = rememberInputs()
         engine?.jump(to: slot, now: stamp)
+        keep(before)
         applyPendingInput()
         now = stamp
         warnedFor = nil
@@ -534,7 +562,9 @@ final class LiftSessionController: ObservableObject {
     func removeSet(fromExercise index: Int) -> Bool {
         guard let engine, engine.canRemoveSet(fromExercise: index) else { return false }
         let dropped = LiftSlot(exerciseIndex: index, setIndex: engine.plan[index].targetSets)
+        let before = rememberInputs(moved: true)
         self.engine?.removeSet(fromExercise: index)
+        keep(before)
         // A slot that no longer exists must not keep a warm-up mark or typed numbers: adding the set
         // back would return them silently, from input the user gave a set they then removed.
         pendingWarmups.remove(dropped)
@@ -551,7 +581,9 @@ final class LiftSessionController: ObservableObject {
         func moved(_ s: LiftSlot) -> LiftSlot {
             s.exerciseIndex == slot.exerciseIndex && s.setIndex > slot.setIndex ? LiftSlot(exerciseIndex: s.exerciseIndex, setIndex: s.setIndex - 1) : s
         }
+        let before = rememberInputs(moved: true)
         self.engine?.removeSet(slot)
+        keep(before)
         pendingWarmups = Set(pendingWarmups.filter { $0 != slot }.map(moved))
         var marks: [LiftSlot: LiftSetMark] = [:]
         for (k, v) in setMarks where k != slot { marks[moved(k)] = v }
@@ -592,7 +624,20 @@ final class LiftSessionController: ObservableObject {
     }
 
     func undo() {
+        guard engine?.canUndo == true else { return }
         engine?.undo()
+        if let depth = engine?.historyDepth, let old = inputsBefore.removeValue(forKey: depth) {
+            if old.moved {
+                pendingValues = old.values
+                pendingWarmups = old.warmups
+                setMarks = old.marks
+            } else {
+                for (slot, values) in old.values where engine?.recordedSet(for: slot) == nil && pendingValues[slot] == nil {
+                    pendingValues[slot] = values
+                }
+            }
+        }
+        warnedFor = nil
         persist()
     }
 

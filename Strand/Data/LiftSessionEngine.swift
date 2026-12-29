@@ -383,7 +383,12 @@ struct LiftSessionEngine: Equatable {
     /// `lastSession` is this exercise's previous session by set number — the one layer the engine
     /// cannot know. The caller supplies it; a set number it lacks falls through to the target.
     func carry(for slot: LiftSlot, lastSession: [Int: LiftSetCarry]) -> LiftSetCarry {
-        let previous = previousSetInSession(for: slot).map { values(of: $0.slot, lastSession: lastSession) }
+        // A working set never takes a warm-up's lighter numbers; a warm-up may follow the one before it.
+        let warm = isWarmupSlot(slot)
+        let previous = (1..<max(1, slot.setIndex)).reversed()
+            .compactMap { recordedSet(for: LiftSlot(exerciseIndex: slot.exerciseIndex, setIndex: $0)) }
+            .first { warm || !$0.isWarmup }
+            .map { values(of: $0.slot, lastSession: lastSession) }
         let last = lastSession[slot.setIndex]
         let item = planItem(for: slot)
         return LiftSetCarry(
@@ -615,6 +620,9 @@ struct LiftSessionEngine: Equatable {
         stage = .finished
         stageStartedAt = now
     }
+
+    /// How many steps can be undone; the controller files what a step moved under it.
+    var historyDepth: Int { history.count }
 
     mutating func undo() {
         guard let previous = history.popLast() else { return }
