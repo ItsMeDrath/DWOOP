@@ -1151,7 +1151,7 @@ struct NunaLiftLiveContext {
         let total: Int
     }
     let workout: AppModel.ActiveWorkout
-    let timer: Timer
+    let timer: Timer?
     let log: AnyView
     let togglePause: () -> Void
     let showSettings: () -> Void

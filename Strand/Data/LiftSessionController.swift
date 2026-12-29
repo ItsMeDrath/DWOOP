@@ -93,7 +93,9 @@ final class LiftSessionController: ObservableObject {
     }
 
     /// Sets marked failure or drop, performed or not. Never a warm-up at the same time.
-    @Published private(set) var setMarks: [LiftSlot: LiftSetMark] = [:]
+    @Published private(set) var setMarks: [LiftSlot: LiftSetMark] = [:] {
+        didSet { engine?.dropSlots = Set(setMarks.filter { $0.value == .drop }.keys) }
+    }
 
     /// Numbers typed into a set BEFORE it was performed, held exactly the way a warm-up mark is.
     ///
@@ -381,6 +383,8 @@ final class LiftSessionController: ObservableObject {
     /// Mark a slot as a warm-up (or not). Applies immediately when the set already exists, and is
     /// remembered for when it does not yet.
     func setWarmup(_ slot: LiftSlot, _ isWarmup: Bool) {
+        let restBefore = runningPlannedRest
+        defer { retimeRest(ifChangedFrom: restBefore) }
         if isWarmup { setMarks[slot] = nil }
         if isWarmup { pendingWarmups.insert(slot) } else { pendingWarmups.remove(slot) }
         if let row = engine?.recordedSet(for: slot) {
@@ -397,6 +401,8 @@ final class LiftSessionController: ObservableObject {
 
     /// A tap on the set number: normal, warm-up, failure, drop, and round again.
     func cycleSetKind(_ slot: LiftSlot) {
+        let restBefore = runningPlannedRest
+        defer { retimeRest(ifChangedFrom: restBefore) }
         if isWarmup(slot) {
             setWarmup(slot, false)
             setMarks[slot] = .failure
@@ -408,6 +414,22 @@ final class LiftSessionController: ObservableObject {
             setWarmup(slot, true)
             return
         }
+        persist()
+    }
+
+    /// What the rest now running should last, by the kinds of the sets around it. Nil when not resting.
+    private var runningPlannedRest: Int? {
+        guard let engine, case .resting(let slot, _) = engine.stage else { return nil }
+        return engine.plannedRest(after: slot)
+    }
+
+    /// Re-marking a set only moves the running rest when it changes what that rest should be, so a +15 / -15 is not lost.
+    private func retimeRest(ifChangedFrom before: Int?) {
+        guard runningPlannedRest != before else { return }
+        let stamp = Int(Date().timeIntervalSince1970)
+        engine?.retimeRest(now: stamp)
+        now = stamp
+        warnedFor = nil
         persist()
     }
 
@@ -698,9 +720,10 @@ final class LiftSessionController: ObservableObject {
     static let restEndGraceSec = 10
 
     private func fireRestEndIfDue() {
-        guard let engine, case .resting(_, let endsAt) = engine.stage, endedFor != endsAt, now >= endsAt else { return }
+        guard let engine, case .resting(let slot, let endsAt) = engine.stage, endedFor != endsAt, now >= endsAt else { return }
         endedFor = endsAt
-        if now - endsAt <= Self.restEndGraceSec { onRestEnded?() }
+        // A set with no rest (a drop set) has no end to announce.
+        if now - endsAt <= Self.restEndGraceSec, engine.plannedRest(after: slot) > 0 { onRestEnded?() }
         autoContinueIfWanted(after: engine, endsAt: endsAt)
     }
 
@@ -721,7 +744,7 @@ final class LiftSessionController: ObservableObject {
 
     private func fireRestWarningIfDue() {
         fireRestEndIfDue()
-        guard let engine, case .resting(_, let endsAt) = engine.stage else { return }
+        guard let engine, case .resting(let slot, let endsAt) = engine.stage, engine.plannedRest(after: slot) > 0 else { return }
         guard warnedFor != endsAt else { return }
         guard endsAt - now <= LiftSessionController.restWarningLeadSec else { return }
         warnedFor = endsAt

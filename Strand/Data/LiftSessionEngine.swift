@@ -146,6 +146,26 @@ struct LiftSessionEngine: Equatable {
 
     /// Sets marked warm-up, performed or not. The controller keeps it in step; it is not a step of the session, so undo leaves it.
     var warmupSlots: Set<LiftSlot> = []
+    /// Sets marked as drop sets, kept in step the same way.
+    var dropSlots: Set<LiftSlot> = []
+
+    /// The rest after a warm-up set, whatever the exercise's own rest is.
+    static let warmupRestSec = 60
+
+    /// The rest that follows `slot`: none after a drop set or going into one (the weight comes down and the lifting goes on), one minute
+    /// after a warm-up, otherwise the exercise's own. An exercise with its rest turned off stays off.
+    func plannedRest(after slot: LiftSlot) -> Int {
+        if dropSlots.contains(slot) { return 0 }
+        if let next = slotAfter(slot), next.exerciseIndex == slot.exerciseIndex, dropSlots.contains(next) { return 0 }
+        let own = planItem(for: slot)?.restSec ?? LiftPlanItem.defaultRestSec
+        return isWarmupSlot(slot) && own > 0 ? Self.warmupRestSec : own
+    }
+
+    /// A set was re-marked during its rest: end the rest where the new kind says, counted from when it began.
+    mutating func retimeRest(now: Int) {
+        guard case .resting(let slot, _) = stage else { return }
+        stage = .resting(slot, endsAt: max(now, stageStartedAt + plannedRest(after: slot)))
+    }
 
     /// The plan travels in the snapshot with the stage and the sets, and is restored with them.
     ///
@@ -329,7 +349,7 @@ struct LiftSessionEngine: Equatable {
         let rest = max(0, min(seconds, 3600))
         plan[index].restSec = rest
         if case .resting(let slot, _) = stage, slot.exerciseIndex == index {
-            stage = .resting(slot, endsAt: max(now, stageStartedAt + rest))
+            stage = .resting(slot, endsAt: max(now, stageStartedAt + plannedRest(after: slot)))
         }
     }
 
@@ -416,8 +436,7 @@ struct LiftSessionEngine: Equatable {
                 exerciseIndex: slot.exerciseIndex, setIndex: slot.setIndex,
                 weightKg: nil, reps: nil, rpe: nil, isWarmup: false,
                 startTs: stageStartedAt, endTs: now, restSec: nil))
-            let rest = planItem(for: slot)?.restSec ?? LiftPlanItem.defaultRestSec
-            stage = .resting(slot, endsAt: now + rest)
+            stage = .resting(slot, endsAt: now + plannedRest(after: slot))
             stageStartedAt = now
 
         case .resting(let slot, _):

@@ -190,11 +190,12 @@ struct NunaLiftSessionView: View {
 
     private func liveContext(_ engine: LiftSessionEngine) -> NunaLiftLiveContext {
         let total = Self.setTimerSeconds
-        let timer: NunaLiftLiveContext.Timer
+        let timer: NunaLiftLiveContext.Timer?
         switch engine.stage {
         case .resting(let slot, _):
-            timer = .init(isSet: false, remaining: max(0, engine.restRemaining(now: session.now) ?? 0),
-                          total: engine.planItem(for: slot)?.restSec ?? LiftPlanItem.defaultRestSec)
+            let rest = engine.plannedRest(after: slot)
+            // No bar at all where there is no rest (drop sets).
+            timer = rest > 0 ? .init(isSet: false, remaining: max(0, engine.restRemaining(now: session.now) ?? 0), total: rest) : nil
         case .working:
             timer = .init(isSet: true, remaining: max(0, total - (session.now - engine.stageStartedAt)), total: total)
         default:
