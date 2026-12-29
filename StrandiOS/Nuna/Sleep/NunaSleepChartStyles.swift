@@ -36,7 +36,8 @@ enum NunaSleepChartStyle: String, CaseIterable, Identifiable {
         }
     }
 
-    static func resolve(_ raw: String) -> NunaSleepChartStyle { NunaSleepChartStyle(rawValue: raw) ?? .classic }
+    /// The choice is no longer offered, so every night is drawn Classic, whatever was stored before.
+    static func resolve(_ raw: String) -> NunaSleepChartStyle { .classic }
 
     /// The stepped hypnogram NOOP draws for this style, or nil for the two that Nuna draws itself.
     var hypnogram: (filled: Bool, palette: SleepStagePalette)? {

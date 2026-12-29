@@ -54,7 +54,6 @@ enum NunaMeRoute: Hashable {
     /// Under About: the licences of what PHMN is built on, one licence, and the project documents (`NunaLegalDoc` raw values).
     case licenses, license(String), legal(String)
     /// The settings closest to the WHOOP app, with what differs from them and one button to use them.
-    case recommended
     case search
     case applications
     /// The new Settings structure: the profile page, the App Settings list, the levels, and the two Support pages.
@@ -97,7 +96,6 @@ extension View {
             case .hevy: NunaHevyView()
             case .environment: NunaEnvironmentView()
             case .advanced: NunaAdvancedView()
-            case .recommended: NunaRecommendedView()
             case .experiments: NunaExperimentsView()
             case .testCentre: NunaTestCentreView()
             case .about: NunaAboutView()
