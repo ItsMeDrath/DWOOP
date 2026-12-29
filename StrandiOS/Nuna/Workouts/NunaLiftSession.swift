@@ -59,7 +59,7 @@ struct NunaLiftSessionView: View {
     private struct ReplaceTarget: Identifiable { let index: Int; var id: Int { index } }
     private enum UnfinishedChoice: Hashable { case complete, discard }
     private enum ProgramChoice: Hashable { case update, keep }
-    private enum FocusTarget: Hashable { case weight(LiftSlot), reps(LiftSlot), time(LiftSlot), rpe(LiftSlot), sessionRpe }
+    private enum FocusTarget: Hashable { case weight(LiftSlot), reps(LiftSlot), time(LiftSlot), rpe(LiftSlot) }
 
     private var system: UnitSystem { UnitSystem(rawValue: unitSystemRaw) ?? .metric }
     private var engine: LiftSessionEngine? { session.engine }
@@ -810,9 +810,7 @@ struct NunaLiftSessionView: View {
                 NunaCard {
                     VStack(alignment: .leading, spacing: 12) {
                         nunaTrendsCap("How hard was the whole session? (1–10)")
-                        NunaFormField("Session RPE") {
-                            TextField("", text: $sessionRpeText, prompt: Text("7").foregroundStyle(NunaPalette.textMuted)).keyboardType(.decimalPad).focused($focused, equals: .sessionRpe)
-                        }
+                        NunaRpeSlider(text: $sessionRpeText)
                         Text("This is session RPE. Multiplied by the session's length it gives session load — the one figure that compares across completely different training.")
                             .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textMuted).fixedSize(horizontal: false, vertical: true).textCase(nil)
                     }
@@ -990,6 +988,73 @@ struct NunaLiftBar: View {
                 .padding(.horizontal, 12).padding(.bottom, 6)
             }.buttonStyle(.plain)
         }
+    }
+}
+
+/// Session RPE picked by tapping or sliding along ten steps, green (easy) to red (all out), with a tick of haptics at each step.
+/// Nothing is chosen until touched, so the session can still be saved without an RPE.
+private struct NunaRpeSlider: View {
+    @Binding var text: String
+
+    private static let colors = ["#3FBF8F", "#5FC774", "#85CC5C", "#B5D04A", "#E3CB3F", "#F5B02E", "#F5922E", "#F2733A", "#EC5446", "#E5354F"].map { Color(hex: $0) }
+    private static let words: [LocalizedStringKey] = ["Very easy", "Easy", "Light", "Moderate", "Somewhat hard", "Hard", "Very hard", "Extremely hard", "Near max", "Max effort"]
+
+    private var value: Int? { Int(text).flatMap { (1...10).contains($0) ? $0 : nil } }
+    private var tint: Color { value.map { Self.colors[$0 - 1] } ?? NunaPalette.textMuted }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: value.map(String.init) ?? "–").font(.nuna(size: 34, weight: .bold, design: NunaType.design)).monospacedDigit().foregroundStyle(tint)
+                Text(value.map { Self.words[$0 - 1] } ?? "Slide to rate").font(.nuna(size: 14.5, weight: .bold)).foregroundStyle(value == nil ? NunaPalette.textMuted : tint).textCase(nil)
+                Spacer(minLength: 8)
+                if value != nil {
+                    Button("Clear") { text = "" }.buttonStyle(.plain).font(.nuna(size: 12.5, weight: .bold)).foregroundStyle(NunaPalette.textSecondary)
+                }
+            }
+            GeometryReader { geo in
+                let step = geo.size.width / 10
+                ZStack(alignment: .leading) {
+                    HStack(spacing: 3) {
+                        ForEach(1...10, id: \.self) { n in
+                            Capsule().fill(Self.colors[n - 1].opacity(n <= (value ?? 0) ? 1 : 0.25)).frame(height: 10)
+                        }
+                    }
+                    if let value {
+                        Circle().fill(Color.white).frame(width: 26, height: 26)
+                            .overlay(Circle().strokeBorder(tint, lineWidth: 5))
+                            .offset(x: (CGFloat(value) - 0.5) * step - 13)
+                    }
+                }
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture { point in pick(point.x, step: step) }
+                // A minimum distance, so a scroll that starts on the bar does not set a value.
+                .gesture(DragGesture(minimumDistance: 8).onChanged { drag in
+                    if value != nil || abs(drag.translation.width) > abs(drag.translation.height) { pick(drag.location.x, step: step) }
+                })
+            }
+            .frame(height: 36)
+            HStack(spacing: 0) {
+                ForEach(1...10, id: \.self) { n in
+                    Text(verbatim: String(n)).font(.nuna(size: 11.5, weight: .bold, design: NunaType.design))
+                        .foregroundStyle(n == value ? tint : NunaPalette.textMuted).frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: value)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Session RPE")
+        .accessibilityValue(value.map(String.init) ?? "")
+        .accessibilityAdjustableAction { direction in
+            let now = value ?? 0
+            text = String(min(max(now + (direction == .increment ? 1 : -1), 1), 10))
+        }
+    }
+
+    private func pick(_ x: CGFloat, step: CGFloat) {
+        guard step > 0 else { return }
+        text = String(min(max(Int(x / step) + 1, 1), 10))
     }
 }
 
