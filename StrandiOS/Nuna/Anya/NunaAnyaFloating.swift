@@ -51,7 +51,7 @@ struct NunaAnyaRing: View {
     }
 }
 
-/// The coach button's face: the picture as it is, with its own corners and edge.
+/// The coach button's face: the picture as it is, with its own corners and outline.
 struct NunaCoachTabFace: View {
     var body: some View {
         Image("CoachTabButton").resizable().scaledToFit()
