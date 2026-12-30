@@ -153,7 +153,6 @@ enum NunaMeSettingsIndex {
         .init(route: .experiments, title: "Sleep staging V2", note: "Cardiorespiratory recipe, better at separating deep and REM"),
         .init(route: .experiments, title: "Estimated SpO₂ from the strap", note: "WHOOP 5/MG. Not verified"),
         .init(route: .experiments, title: "Wake refinement from motion", note: "Uses motion to refine the wake time"),
-        .init(route: .experiments, title: "Personal stress baseline", note: "Scores the day's stress against your own baseline"),
         .init(route: .experiments, title: "Daily features", note: ""),
         .init(route: .experiments, title: "Device research", note: ""),
         .init(route: .experiments, title: "Rhythm", note: "A look at the timing between beats. Off until you agree"),
