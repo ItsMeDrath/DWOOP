@@ -51,10 +51,18 @@ struct NunaAnyaRing: View {
     }
 }
 
-/// The coach button's face: the picture as it is, with its own corners and outline.
+/// The coach button's face: the picture cut to the bar's corner shape, with the outline redrawn so it follows the new corners.
 struct NunaCoachTabFace: View {
     var body: some View {
-        Image("CoachTabButton").resizable().scaledToFit()
+        GeometryReader { g in
+            let shape = RoundedRectangle(cornerRadius: g.size.width * NunaTabBar.cornerRadius / NunaTabBar.height, style: .circular)
+            Image("CoachTabButton").resizable().scaledToFill()
+                .frame(width: g.size.width, height: g.size.height)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(
+                    LinearGradient(colors: [Color(red: 0.27, green: 0.28, blue: 0.48), Color(red: 0.13, green: 0.15, blue: 0.19)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+        }
     }
 }
 
