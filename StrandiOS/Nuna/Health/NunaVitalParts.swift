@@ -204,14 +204,14 @@ private enum NunaOrbField {
 
     struct Spark { let angle: Double, depth: Double, size: Double, alpha: Double, speed: Double, phase: Double, drift: Double, bright: Bool }
 
-    /// Deterministic, so the field does not flicker between redraws. Many fine dots, most of them tiny, a few larger.
+    /// Deterministic, so the field does not flicker between redraws. Many fine dots with a good share of bigger ones among them.
     static let sparks: [Spark] = {
         var g = SplitMix(seed: 41)
-        return (0..<750).map { _ in
+        return (0..<620).map { _ in
             let u = g.next()
             let big = g.next()
             return Spark(angle: g.next() * 2 * .pi, depth: u,
-                         size: 0.9 + 1.4 * big + (big > 0.9 ? 1.8 * (big - 0.9) * 10 : 0), alpha: 0.3 + 0.7 * g.next(),
+                         size: big > 0.86 ? 3.8 + 2.8 * (big - 0.86) / 0.14 : 1.0 + 2.2 * big, alpha: 0.3 + 0.7 * g.next(),
                          speed: 0.6 + 2.2 * g.next(), phase: g.next() * 2 * .pi, drift: (g.next() - 0.5) * 0.12, bright: g.next() > 0.85)
         }
     }()
@@ -302,9 +302,9 @@ struct NunaFitnessOrb<Center: View>: View {
                         let cycle = beat.rounded(.down)
                         let progress = beat - cycle
                         // They start between the middle and the rim, more of them further out, so the heart stays clear. Every one only ever moves outwards.
-                        let start = 0.46 + 0.44 * sp.depth.squareRoot()
-                        // On a canvas (y downwards) a growing angle turns clockwise: about 20 degrees a second.
-                        let turn = (time * 0.35).truncatingRemainder(dividingBy: 2 * .pi)
+                        let start = 0.38 + 0.52 * sp.depth.squareRoot()
+                        // On a canvas (y downwards) a growing angle turns clockwise: about 12 degrees a second.
+                        let turn = (time * 0.2275).truncatingRemainder(dividingBy: 2 * .pi)
                         let a = sp.angle + (cycle * 2.39996).truncatingRemainder(dividingBy: 2 * .pi) + turn
                         let edge = base * (1 + Self.wobble(a, time, shape))
                         let r = edge * (start + (0.97 - start) * progress)
@@ -313,14 +313,14 @@ struct NunaFitnessOrb<Center: View>: View {
                         let shown = min(progress / 0.15, 1) * min((1 - progress) / 0.25, 1)
                         let alpha = min(sp.alpha * shown, 1)
                         let d = CGFloat(sp.size * (0.4 + 0.6 * min(progress / 0.2, 1))) * min(sz.width, 330) / 330
-                        if sp.size > 3 {
+                        if sp.size > 4 {
                             let h = d * 2.2
                             ctx.fill(Path(ellipseIn: CGRect(x: pt.x - h / 2, y: pt.y - h / 2, width: h, height: h)), with: .color(tint.opacity(alpha * 0.18)))
                         }
                         let dot = Path(ellipseIn: CGRect(x: pt.x - d / 2, y: pt.y - d / 2, width: d, height: d))
                         ctx.fill(dot, with: .color(tint.opacity(alpha)))
-                        // A few catch the light: the same colour, paler.
-                        if sp.bright { ctx.fill(dot, with: .color(.white.opacity(alpha * 0.4))) }
+                        // Paled towards white, a few of them more.
+                        ctx.fill(dot, with: .color(.white.opacity(alpha * (sp.bright ? 0.65 : 0.35))))
                     }
                 }
                 center()
