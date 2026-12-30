@@ -515,8 +515,11 @@ public struct NunaTabBar: View {
             Spacer(minLength: 0)
             if let trailing {
                 Button { activateTrailing(trailing) } label: {
-                    glyph(trailing, size: 22).foregroundStyle(Color.white)
-                        .frame(width: 44, height: 44).background { NunaAIButtonSurface(cornerRadius: 22) }
+                    Group {
+                        if let trailingView { trailingView } else { glyph(trailing, size: 22) }
+                    }
+                    .foregroundStyle(Color.white)
+                    .frame(width: 44, height: 44).background { NunaAIButtonSurface(cornerRadius: 22) }
                 }
                 .buttonStyle(.plain).accessibilityLabel(Text(verbatim: trailing.title))
             }

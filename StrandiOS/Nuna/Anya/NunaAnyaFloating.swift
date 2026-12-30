@@ -51,6 +51,17 @@ struct NunaAnyaRing: View {
     }
 }
 
+/// The coach button's face: the whole picture fills the button, clipped to the button's own corners.
+struct NunaCoachTabFace: View {
+    var body: some View {
+        GeometryReader { g in
+            Image("CoachTabButton").resizable().scaledToFill()
+                .frame(width: g.size.width, height: g.size.height)
+                .clipShape(RoundedRectangle(cornerRadius: g.size.width * NunaTabBar.cornerRadius / NunaTabBar.height, style: .continuous))
+        }
+    }
+}
+
 /// "Analyzing…" in grey with a light that sweeps across the letters, as on the reference.
 private struct NunaAnyaShimmerText: View {
     let text: String
@@ -147,9 +158,8 @@ struct NunaAnyaFloating: ViewModifier {
 
     private var button: some View {
         Button { open = true } label: {
-            NunaAnyaRing(size: 39)
+            NunaCoachTabFace()
                 .frame(width: NunaTabBar.height, height: NunaTabBar.height)
-                .background { NunaAIButtonSurface() }
         }
         .buttonStyle(.plain).accessibilityLabel(Text("Ask WHOOP"))
         .transition(.scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity))
