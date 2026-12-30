@@ -392,7 +392,7 @@ struct NunaInfoButton: View {
 enum NunaScoreRingMetrics {
     static let pageRingSize: CGFloat = 265.356
     static let diameter: CGFloat = 1.05644
-    static let lineWidth: CGFloat = 0.10601
+    static let lineWidth: CGFloat = 0.10813
 }
 
 struct NunaScoreHero<Note: View>: View {
