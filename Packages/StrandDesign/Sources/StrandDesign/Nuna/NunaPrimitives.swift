@@ -486,7 +486,7 @@ public struct NunaTabBar: View {
 
     /// The measures of the bar and its round AI button, shared with the button that floats over pushed pages so both sit in one place.
     public static let height: CGFloat = 70
-    public static let cornerRadius: CGFloat = 28
+    public static let cornerRadius: CGFloat = 26
     public static let sidePadding: CGFloat = 14
     /// Negative: the bar sits into the home-indicator area.
     public static let bottomPadding: CGFloat = -8
@@ -536,7 +536,7 @@ public struct NunaTabBar: View {
                 .frame(height: barHeight)
                 .frame(maxWidth: .infinity)
                 // The glow of the active tab stays inside the bar.
-                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .circular))
                 .background { surface(cornerRadius: radius) }
             if let trailing {
                 Button {
@@ -619,7 +619,7 @@ private struct NunaTabSurface: View {
 
     var body: some View {
         let t = Double(min(max(transparency, 0), 100)) / 100
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .circular)
         ZStack {
             if glass {
                 shape.fill(.ultraThinMaterial).opacity(0.8)
@@ -642,7 +642,7 @@ public struct NunaAIButtonSurface: View {
     public init(cornerRadius: CGFloat = NunaTabBar.cornerRadius) { self.cornerRadius = cornerRadius }
 
     public var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .circular)
         ZStack {
             NunaTabSurface(cornerRadius: cornerRadius)
             shape.fill(LinearGradient(colors: [Color(red: 0.36, green: 0.27, blue: 0.60).opacity(0.22), Color(red: 0.14, green: 0.38, blue: 0.55).opacity(0.22)],
