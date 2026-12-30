@@ -180,7 +180,7 @@ func runSixMonths(outDir: String?) throws {
         Persona(name: "athlete, variable", hrBias: -6, hrvScale: 1.5, dayBiasSD: 2.0, dayScaleSD: 0.16, nightBiasSD: 1.5, nightScaleSD: 0.20, seed: 303),
     ]
     let rules = [
-        CalRule(name: "app: 14 nights, wake const 60 d", wakeDays: WhoopStress.Calibration.wakeDays),
+        CalRule(name: "app: 14 nights, wake const 16 d", wakeDays: WhoopStress.Calibration.wakeDays),
         CalRule(name: "before: both from 14 days"),
         CalRule(name: "frozen first 14 nights", frozen: true),
         CalRule(name: "rolling 14, stock wake const", stock: true),

@@ -23,7 +23,7 @@ enum StressStatus: Equatable {
 ///
 /// - A main night is the longest sleep of at least four hours that ends on a local day. It counts toward the 14 once its heart rate and HRV
 ///   could be read (a night the strap was not worn for is skipped, not guessed).
-/// - The baseline is the newest 7 such nights; the two waking constants are set from the waking, sedentary epochs of the newest 60 days
+/// - The baseline is the newest 7 such nights; the two waking constants are set from the waking, sedentary epochs of the newest 16 days
 ///   (`WhoopStress.calibrated`, `WhoopStress.Calibration.wakeDays`). The record is kept in `UserDefaults` and rebuilt when a newer night arrives or the method's version changes.
 /// - Nothing here changes `DaytimeStress`, which stays in the package as the previous formula.
 @MainActor

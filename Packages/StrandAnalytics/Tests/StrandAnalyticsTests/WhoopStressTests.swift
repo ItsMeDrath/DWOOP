@@ -180,6 +180,6 @@ final class WhoopStressTests: XCTestCase {
         XCTAssertEqual(t.wakeHRVRatio, 42.0 / 70.0, accuracy: 1e-9)
         let few = WhoopStress.calibrated(WhoopStress.Tuning(), wakingHR: Array(hr.prefix(50)), wakingRMSSD: rmssd, baseline: b)
         XCTAssertEqual(few, WhoopStress.Tuning())
-        XCTAssertEqual(WhoopStress.Calibration.wakeDays, 60)
+        XCTAssertEqual(WhoopStress.Calibration.wakeDays, 16)
     }
 }
