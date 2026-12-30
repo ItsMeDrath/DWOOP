@@ -951,7 +951,7 @@ struct NunaTodayView: View {
                 // Still learning the person: no stress figure, only how far along it is.
                 if model.stressLoaded { NunaStressCalibrationCard(nights: model.stressStatus.nights) }
             } else if model.stress != nil || model.stressCurve != nil {
-                NunaStressCard(score: model.stress, curve: model.stressCurve, baseline: model.stressBaseline, isToday: model.isToday, workouts: model.workouts)
+                NunaStressCard(score: model.stress, curve: model.stressCurve, baseline: model.stressBaseline, isToday: model.isToday, dayOffset: model.dayOffset, workouts: model.workouts)
             }
 #if DEBUG
             // `--demo-stress`: the demo year has no intraday stress, so the card is drawn from a made-up day to look at it.

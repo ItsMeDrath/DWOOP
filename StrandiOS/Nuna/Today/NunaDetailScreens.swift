@@ -1351,6 +1351,12 @@ struct NunaStressDetailView: View {
     /// The level held on the chart; the gauge shows it until the finger lifts.
     @State private var scrubbed: Double?
 
+    /// The day to open on, as days back from today, and whether it has been applied (the arrows move freely after that).
+    private let startDayOffset: Int
+    @State private var openedOnStartDay = false
+
+    init(startDayOffset: Int = 0) { self.startDayOffset = startDayOffset }
+
     /// The chart's last drawing per day and refresh, so the screen opens with it in place and the reading then refreshes quietly.
     private struct ChartSnapshot { var trail: WhoopStress.Result?; var workouts: [WorkoutRow]; var domain: ClosedRange<Int>?; var sleep: OverviewHRChart.SleepSpan? }
     private static var chartCache: [String: ChartSnapshot] = [:]
@@ -1435,6 +1441,11 @@ struct NunaStressDetailView: View {
                 }
             }
         }
+        }
+        .onAppear {
+            guard !openedOnStartDay else { return }
+            openedOnStartDay = true
+            day.dayOffset = startDayOffset
         }
         .task(id: "\(repo.refreshSeq)-\(day.dayOffset)") {
             applyCached()

@@ -524,6 +524,8 @@ struct NunaStressCard: View {
     let curve: DaytimeStress.Result?         // the day's curve
     var baseline: Double?                    // the wearer's usual stress, 0-3
     var isToday = true
+    /// How many days back the card's day is, so a tap opens the stress monitor on it.
+    var dayOffset = 0
     /// The day's activities, drawn as bands over the curve.
     var workouts: [WorkoutRow] = []
 
@@ -625,7 +627,8 @@ struct NunaStressCard: View {
     }
 
     private var stressRoute: NunaTodayRoute {
-        MetricCatalog.metric(key: "stress", source: "my-whoop").map { .metric($0) } ?? .allMetrics
+        if dayOffset > 0 { return .stressDay(dayOffset) }
+        return MetricCatalog.metric(key: "stress", source: "my-whoop").map { .metric($0) } ?? .allMetrics
     }
 }
 

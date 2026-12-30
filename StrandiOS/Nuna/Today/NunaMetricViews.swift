@@ -7,6 +7,8 @@ import StrandAnalytics
 /// `NunaRootView` is not doubled.
 enum NunaTodayRoute: Hashable {
     case metric(MetricDescriptor)
+    /// The stress monitor opened on an earlier day: how many days back.
+    case stressDay(Int)
     case allMetrics
     /// The week's plan: every goal that is set and how far it has come.
     case plan
@@ -55,6 +57,12 @@ extension View {
         navigationDestination(for: NunaTodayRoute.self) { route in
             switch route {
             case .metric(let m): NunaMetricHost(initial: m)
+            case .stressDay(let offset):
+                if let m = MetricCatalog.metric(key: "stress", source: "my-whoop") {
+                    NunaMetricHost(initial: m, stressDayOffset: offset)
+                } else {
+                    NunaStressDetailView(startDayOffset: offset)
+                }
             case .allMetrics: NunaAllMetricsView()
             case .plan: NunaPlanOverviewView()
             case .earlyWarning: NunaEarlyWarningView()

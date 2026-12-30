@@ -69,7 +69,13 @@ enum NunaDetailSet {
 struct NunaMetricHost: View {
     @State private var current: MetricDescriptor
 
-    init(initial: MetricDescriptor) { _current = State(initialValue: initial) }
+    /// The day the stress monitor opens on, as days back from today.
+    private let stressDayOffset: Int
+
+    init(initial: MetricDescriptor, stressDayOffset: Int = 0) {
+        _current = State(initialValue: initial)
+        self.stressDayOffset = stressDayOffset
+    }
 
     var body: some View {
         screen(for: current)
@@ -92,7 +98,7 @@ struct NunaMetricHost: View {
         switch (m.key, m.source) {
         case ("recovery", _): NunaChargeDetailView()
         case ("strain", _): NunaEffortDetailView()
-        case ("stress", "my-whoop"): NunaStressDetailView()
+        case ("stress", "my-whoop"): NunaStressDetailView(startDayOffset: stressDayOffset)
         case ("sleep_performance", _): NunaRestDetailView()
         case ("skin_temp", _): NunaSkinTempView()
         case ("fitness_age", _), ("body_age", _): NunaFitnessAgeView()
