@@ -391,7 +391,7 @@ struct NunaInfoButton: View {
 /// The score pages' ring, against `ringSize`. The live screen's Strain ring reads the same figures, so the two stay one size.
 enum NunaScoreRingMetrics {
     static let pageRingSize: CGFloat = 265.356
-    static let diameter: CGFloat = 1.05644
+    static let diameter: CGFloat = 1.05432
     static let lineWidth: CGFloat = 0.10813
 }
 
