@@ -204,15 +204,15 @@ private enum NunaOrbField {
 
     struct Spark { let angle: Double, depth: Double, size: Double, alpha: Double, speed: Double, phase: Double, drift: Double, bright: Bool }
 
-    /// Deterministic, so the field does not flicker between redraws. Most sparks sit in the rim, a few stray into the dark heart.
+    /// Deterministic, so the field does not flicker between redraws. Many fine dots, most of them tiny, a few larger.
     static let sparks: [Spark] = {
         var g = SplitMix(seed: 41)
-        return (0..<340).map { _ in
+        return (0..<750).map { _ in
             let u = g.next()
             let big = g.next()
-            return Spark(angle: g.next() * 2 * .pi, depth: u < 0.09 ? g.next() * 0.3 : 0.3 + 0.7 * g.next().squareRoot(),
-                         size: 1.4 + 3.0 * big * big + (big > 0.93 ? 2.2 : 0), alpha: 0.5 + 0.5 * g.next(),
-                         speed: 0.6 + 2.2 * g.next(), phase: g.next() * 2 * .pi, drift: (g.next() - 0.5) * 0.12, bright: g.next() > 0.82)
+            return Spark(angle: g.next() * 2 * .pi, depth: u,
+                         size: 0.9 + 1.4 * big + (big > 0.9 ? 1.8 * (big - 0.9) * 10 : 0), alpha: 0.3 + 0.7 * g.next(),
+                         speed: 0.6 + 2.2 * g.next(), phase: g.next() * 2 * .pi, drift: (g.next() - 0.5) * 0.12, bright: g.next() > 0.85)
         }
     }()
 
@@ -293,16 +293,16 @@ struct NunaFitnessOrb<Center: View>: View {
                         .init(color: tint.opacity(0.86), location: 1.0)]),
                         center: c, startRadius: 0, endRadius: base * 1.08))
                     ctx.stroke(shapePath, with: .color(tint.opacity(0.95)), lineWidth: 1.8)
-                    for sp in NunaOrbField.sparks {
+                    // A small orb has no room for the whole field.
+                    for sp in NunaOrbField.sparks.prefix(sz.width < 120 ? 220 : NunaOrbField.sparks.count) {
                         // Each bubble lives 3 to 4 seconds: it pops up, travels out to the edge while turning clockwise, fades, and is born
                         // again at another angle.
                         let life = 3 + min(max((sp.speed - 0.6) / 2.2, 0), 1)
                         let beat = time / life + sp.phase / (2 * .pi)
                         let cycle = beat.rounded(.down)
                         let progress = beat - cycle
-                        // Four in five start in the dark heart, the rest close to the edge. Every one only ever moves outwards.
-                        let pick = (sp.alpha - 0.5) * 2
-                        let start = pick < 0.8 ? 0.08 + 0.52 * (pick / 0.8) : 0.70 + 0.18 * ((pick - 0.8) / 0.2)
+                        // They start between the middle and the rim, more of them further out, so the heart stays clear. Every one only ever moves outwards.
+                        let start = 0.46 + 0.44 * sp.depth.squareRoot()
                         // On a canvas (y downwards) a growing angle turns clockwise: about 20 degrees a second.
                         let turn = (time * 0.35).truncatingRemainder(dividingBy: 2 * .pi)
                         let a = sp.angle + (cycle * 2.39996).truncatingRemainder(dividingBy: 2 * .pi) + turn
@@ -313,12 +313,14 @@ struct NunaFitnessOrb<Center: View>: View {
                         let shown = min(progress / 0.15, 1) * min((1 - progress) / 0.25, 1)
                         let alpha = min(sp.alpha * shown, 1)
                         let d = CGFloat(sp.size * (0.4 + 0.6 * min(progress / 0.2, 1))) * min(sz.width, 330) / 330
-                        if sp.size > 2.6 {
-                            let h = d * 2.8
-                            ctx.fill(Path(ellipseIn: CGRect(x: pt.x - h / 2, y: pt.y - h / 2, width: h, height: h)), with: .color(tint.opacity(alpha * 0.32)))
+                        if sp.size > 3 {
+                            let h = d * 2.2
+                            ctx.fill(Path(ellipseIn: CGRect(x: pt.x - h / 2, y: pt.y - h / 2, width: h, height: h)), with: .color(tint.opacity(alpha * 0.18)))
                         }
-                        ctx.fill(Path(ellipseIn: CGRect(x: pt.x - d / 2, y: pt.y - d / 2, width: d, height: d)),
-                                 with: .color((sp.bright ? NunaPalette.textPrimary : tint).opacity(alpha)))
+                        let dot = Path(ellipseIn: CGRect(x: pt.x - d / 2, y: pt.y - d / 2, width: d, height: d))
+                        ctx.fill(dot, with: .color(tint.opacity(alpha)))
+                        // A few catch the light: the same colour, paler.
+                        if sp.bright { ctx.fill(dot, with: .color(.white.opacity(alpha * 0.4))) }
                     }
                 }
                 center()
