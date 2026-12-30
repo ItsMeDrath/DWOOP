@@ -2,7 +2,7 @@
 import SwiftUI
 import StrandDesign
 
-/// Appearance (Appearance.dc): Experience, Language and Units, a live preview, theme, density and the app icon. Colour, font
+/// Appearance (Appearance.dc): Experience, Language and Units, theme, density and the app icon. Colour, font
 /// and text size are fixed to the design guides and are not offered here. Haptics, Live Activity and the morning brief live with the feature they belong to
 /// (strap automations, History sync, Anya) and are not repeated here; the arrangement of Today is under Optional features.
 struct NunaAppearanceView: View {
@@ -31,7 +31,6 @@ struct NunaAppearanceView: View {
                         NavigationLink(value: NunaMeRoute.units) { NunaListRow("Units", subtitle: LocalizedStringKey(unitsSummary), systemImage: "ruler.fill", showsChevron: true) }.buttonStyle(.plain)
                     }
                 }
-                preview
                 densityCard
                 barCard
                 nunaFootnote("Haptics are under Strap automations, the Live Activity under History sync and the morning brief under Anya.")
@@ -66,27 +65,6 @@ struct NunaAppearanceView: View {
         let body = (UnitSystem(rawValue: unitSystem) ?? .metric) == .imperial ? String(localized: "Imperial") : String(localized: "Metric")
         let dist = UnitPrefs.resolveDistance(system: UnitSystem(rawValue: unitSystem) ?? .metric, override: distance) == .imperial ? "mi" : "km"
         return body + " · " + dist + " · " + (UnitPrefs.resolveEffortScale(effortScale) == .whoop ? String(localized: "Strain 0 to 21") : String(localized: "Strain 0 to 100"))
-    }
-
-    private var preview: some View {
-        NunaCard {
-            VStack(alignment: .leading, spacing: 12) {
-                nunaTrendsCap("Preview")
-                HStack(spacing: 16) {
-                    NunaRingGauge(fraction: 0.78, color: NunaPalette.charge, size: 84, lineWidth: 8) {
-                        HStack(alignment: .firstTextBaseline, spacing: 1) {
-                            Text("78").font(.nuna(size: 28, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
-                            Text("%").font(.nuna(size: 12, weight: .bold)).foregroundStyle(NunaPalette.textSecondary)
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Ready for a moderate load").font(.nuna(size: 16, weight: .bold)).foregroundStyle(NunaPalette.textPrimary).fixedSize(horizontal: false, vertical: true).textCase(nil)
-                        Text("Start workout").font(.nuna(size: 14, weight: .bold)).foregroundStyle(NunaPalette.onAccent).padding(.horizontal, 18).frame(height: 38).background(NunaPalette.accent, in: RoundedRectangle(cornerRadius: NunaRadius.pill, style: .continuous))
-                    }
-                    Spacer(minLength: 0)
-                }
-            }
-        }
     }
 
     private var themeSection: some View {
