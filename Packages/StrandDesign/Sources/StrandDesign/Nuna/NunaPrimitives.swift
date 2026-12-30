@@ -519,7 +519,7 @@ public struct NunaTabBar: View {
                         if let trailingView { trailingView } else { glyph(trailing, size: 22) }
                     }
                     .foregroundStyle(Color.white)
-                    .frame(width: 44, height: 44).background { NunaAIButtonSurface(cornerRadius: 22) }
+                    .frame(width: 44, height: 44).background { if trailingView == nil { NunaAIButtonSurface(cornerRadius: 22) } }
                 }
                 .buttonStyle(.plain).accessibilityLabel(Text(verbatim: trailing.title))
             }
@@ -547,7 +547,7 @@ public struct NunaTabBar: View {
                     }
                     .foregroundStyle(Color.white)
                     .frame(width: barHeight, height: barHeight)
-                    .background { NunaAIButtonSurface(cornerRadius: radius) }
+                    .background { if trailingView == nil { NunaAIButtonSurface(cornerRadius: radius) } }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: trailing.title))

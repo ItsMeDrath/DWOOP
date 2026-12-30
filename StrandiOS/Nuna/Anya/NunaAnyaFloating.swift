@@ -51,14 +51,10 @@ struct NunaAnyaRing: View {
     }
 }
 
-/// The coach button's face: the whole picture fills the button, clipped to the button's own corners.
+/// The coach button's face: the picture as it is, with its own corners and edge.
 struct NunaCoachTabFace: View {
     var body: some View {
-        GeometryReader { g in
-            Image("CoachTabButton").resizable().scaledToFill()
-                .frame(width: g.size.width, height: g.size.height)
-                .clipShape(RoundedRectangle(cornerRadius: g.size.width * NunaTabBar.cornerRadius / NunaTabBar.height, style: .continuous))
-        }
+        Image("CoachTabButton").resizable().scaledToFit()
     }
 }
 
