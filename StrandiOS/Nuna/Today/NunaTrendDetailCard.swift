@@ -382,6 +382,16 @@ struct NunaSegmentedChart: View {
             minCount = sparse ? 1 : 3
             let byWeek = Dictionary(grouping: points) { Int((last.timeIntervalSince($0.date) / 86400 / 7).rounded(.down)) }
             groups = byWeek.keys.sorted(by: >).map { byWeek[$0]!.sorted { $0.date < $1.date } }
+        } else if days >= 300 {
+            // A year is split into four consecutive, equal-duration periods (about three months each).
+            // Anchor the quarters to the selected window, rather than calendar quarters, so the four
+            // averages always cover the complete 1Y window even when the wearer pages backwards.
+            minCount = sparse ? 1 : 7
+            let span = max(last.timeIntervalSince(first), 1)
+            let byQuarter = Dictionary(grouping: points) { point in
+                min(3, max(0, Int((point.date.timeIntervalSince(first) / span * 4).rounded(.down))))
+            }
+            groups = byQuarter.keys.sorted().map { byQuarter[$0]!.sorted { $0.date < $1.date } }
         } else {
             minCount = sparse ? 1 : 7
             let byMonth = Dictionary(grouping: points) { cal.dateComponents([.year, .month], from: $0.date) }
@@ -462,7 +472,7 @@ struct NunaSegmentedChart: View {
 
 /// The W / M / 6M switch of the one-card detail screens, shared so every trend card draws the same control.
 struct NunaRangeSwitch: View {
-    static let standard: [(value: Int, title: String)] = [(7, "W\u{2060}"), (30, "M"), (180, "6M")]
+    static let standard: [(value: Int, title: String)] = [(7, "W\u{2060}"), (30, "M"), (180, "6M"), (365, "1Y")]
 
     var choices: [(value: Int, title: String)] = NunaRangeSwitch.standard
     @Binding var range: Int
