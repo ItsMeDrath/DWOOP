@@ -304,7 +304,7 @@ struct NunaTodayView: View {
                         VStack(spacing: NunaSpacing.section) {
                             // Space for the pinned header; it scrolls away exactly as fast as the header shrinks.
                             Color.clear.frame(height: pinnedHeight(collapse: 0) - 34)
-                            if !model.isToday { pastDayBanner }
+                            if !model.isToday { pastDayBanner.offset(y: 34) }
                             ForEach(sections) { section in
                                 sectionView(section)
                                 if model.isToday && section == myDayAnchor {
