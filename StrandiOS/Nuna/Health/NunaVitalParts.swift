@@ -267,7 +267,7 @@ struct NunaFitnessOrb<Center: View>: View {
     var body: some View {
         let still = motion.poseStill(reduceMotion)
         TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { tl in
-            let time = still ? 1.4 : tl.date.timeIntervalSinceReferenceDate * 0.9
+            let time = still ? 1.4 : tl.date.timeIntervalSinceReferenceDate * 0.765
             // Almost a circle at 0, the full wobble past 1.
             let shape = 0.08 + 1.1 * min(max(irregularity, 0), 1)
             ZStack {
@@ -320,7 +320,7 @@ struct NunaFitnessOrb<Center: View>: View {
                         let dot = Path(ellipseIn: CGRect(x: pt.x - d / 2, y: pt.y - d / 2, width: d, height: d))
                         ctx.fill(dot, with: .color(tint.opacity(alpha)))
                         // Paled towards white, a few of them more.
-                        ctx.fill(dot, with: .color(.white.opacity(alpha * (sp.bright ? 0.65 : 0.35))))
+                        ctx.fill(dot, with: .color(.white.opacity(alpha * (sp.bright ? 0.585 : 0.315))))
                     }
                 }
                 center()
