@@ -15,7 +15,6 @@ struct NunaAppSettingsView: View {
                 NunaSettingsLink(route: .notifications, icon: NunaIcons.notifications, title: "Notifications")
                 NunaSettingsLink(route: .automations, icon: "met:strap-vibrate", title: "Strap automations")
                 NunaSettingsLink(route: .language, icon: "globe", title: "Language Preferences")
-                NunaSettingsLink(route: .applications, icon: "square.grid.2x2", title: "Application")
                 NunaSettingsLink(route: .advanced, icon: NunaIcons.advanced, title: "Advanced and experiments")
             }
             .padding(.top, 10)
