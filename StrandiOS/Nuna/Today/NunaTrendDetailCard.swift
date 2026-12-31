@@ -472,7 +472,7 @@ struct NunaSegmentedChart: View {
 
 /// The W / M / 6M switch of the one-card detail screens, shared so every trend card draws the same control.
 struct NunaRangeSwitch: View {
-    static let standard: [(value: Int, title: String)] = [(7, "W\u{2060}"), (30, "M"), (180, "6M"), (365, "1Y")]
+    static let standard: [(value: Int, title: String)] = [(7, "W\u{2060}"), (30, "M"), (180, "6M"), (365, "Y")]
 
     var choices: [(value: Int, title: String)] = NunaRangeSwitch.standard
     @Binding var range: Int
