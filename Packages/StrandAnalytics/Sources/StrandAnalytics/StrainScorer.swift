@@ -73,12 +73,12 @@ public enum StrainScorer {
     @available(*, deprecated, message: "Use banisterAnchorHRR; the active curve is anchored at 30% HRR.")
     public static let banisterSedentaryHRR: Double = banisterAnchorHRR
 
-    /// LOW BAND (iOS, 27 Nov 2026): below 11% HRR earns zero. From 11% to 30% HRR,
+    /// LOW BAND (iOS, 27 Nov 2026): below 8% HRR earns zero. From 8% to 30% HRR,
     /// the rate rises linearly from zero to 0.0094 TRIMP/min. Its mean is 0.0047/min,
     /// so 900 minutes at the band's mean intensity accrue 4.23 TRIMP (~4 strain on 0–21).
     /// At and above 30% HRR, the rate is 0.0094 plus the Banister rate in excess of its
     /// value at 30% HRR. The 0.0094 offset makes the join exactly continuous.
-    public static let banisterLowBandStartHRR: Double = 0.11
+    public static let banisterLowBandStartHRR: Double = 0.08
     public static let banisterLowBandEndHRR: Double = 0.30
     public static let banisterLowBandPeakPerMinute: Double = 0.0094
 
@@ -305,7 +305,7 @@ public enum StrainScorer {
             } ? strengthWorkoutTRIMPMultiplier : 1.0
             if lowBandPeakPerMinute > 0 {
                 if x > banisterLowBandStartHRR && x < banisterLowBandEndHRR {
-                    // Linear ramp: 0 at 11% HRR and peak at 30% HRR.
+                    // Linear ramp: 0 at 8% HRR and peak at 30% HRR.
                     let u = (x - banisterLowBandStartHRR) / (banisterLowBandEndHRR - banisterLowBandStartHRR)
                     acc += durations[i] * lowBandPeakPerMinute * u * strengthMultiplier
                 } else if x >= banisterLowBandEndHRR {

@@ -3,7 +3,7 @@ import Foundation
 @testable import StrandAnalytics
 import WhoopProtocol
 
-/// Banister's calibrated low band: zero below 11% HRR, a linear ramp to 0.0094 TRIMP/min
+/// Banister's calibrated low band: zero below 8% HRR, a linear ramp to 0.0094 TRIMP/min
 /// at 30% HRR, then the Banister excess above its 30% anchor added to that same 0.0094.
 final class StrainLowBandTests: XCTestCase {
 
@@ -24,20 +24,20 @@ final class StrainLowBandTests: XCTestCase {
     }
 
     func testTheBandBoundsAndPeakAreCalibrated() {
-        XCTAssertEqual(StrainScorer.banisterLowBandStartHRR, 0.11, accuracy: 1e-12)
+        XCTAssertEqual(StrainScorer.banisterLowBandStartHRR, 0.08, accuracy: 1e-12)
         XCTAssertEqual(StrainScorer.banisterLowBandEndHRR, 0.30, accuracy: 1e-12)
         XCTAssertEqual(StrainScorer.banisterLowBandPeakPerMinute, 0.0094, accuracy: 1e-12)
         XCTAssertEqual(StrainScorer.banisterAnchorHRR, 0.30, accuracy: 1e-12)
     }
 
-    /// Below 11% HRR earns nothing, however long it lasts.
+    /// Below 8% HRR earns nothing, however long it lasts.
     func testBelowTheBandEarnsNothing() {
         XCTAssertEqual(StrainScorer.strain(flat(70, minutes: 600), maxHR: max, restingHR: rest, method: .banister), 0.0)
     }
 
     /// At the midpoint of the ramp, 900 minutes accrue 900 × 0.0047 = 4.23 TRIMP.
     func testFifteenHoursAtMidpointOfBandAccruesAbout423TRIMP() {
-        let hr = flat(90, minutes: 15)
+        let hr = flat(88, minutes: 15)
         let durations = Array(repeating: 1.0, count: hr.count)
         let trimp = StrainScorer.banisterTRIMP(
             hr, restingHR: rest, hrReserve: max - rest, durations: durations,
@@ -45,8 +45,8 @@ final class StrainLowBandTests: XCTestCase {
             floorRatePerMinute: StrainScorer.banisterBaselineRatePerMinute(b: StrainScorer.banisterBMen),
             lowBandPeakPerMinute: StrainScorer.banisterLowBandPeakPerMinute
         )
-        // 90 bpm is within 0.1 percentage points of the exact 20.5% HRR midpoint.
-        XCTAssertEqual(trimp, 4.23, accuracy: 0.03)
+        // 88 bpm is within 0.15 percentage points of the exact 19% HRR midpoint.
+        XCTAssertEqual(trimp, 4.23, accuracy: 0.05)
         let denominator = StrainScorer.logMapDenominator(method: .banister, sex: "male")
         let historical21Scale = StrainScorer.trimpToStrain(trimp, denominator: denominator) * 21.0 / 100.0
         XCTAssertEqual(historical21Scale, 4.0, accuracy: 0.1)
