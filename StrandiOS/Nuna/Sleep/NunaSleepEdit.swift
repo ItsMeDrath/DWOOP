@@ -201,28 +201,61 @@ struct NunaSleepTimeSheet: View {
     }
 }
 
-/// The strip shown after a delete: what was removed and an Undo that puts the sleep back where it came from.
+/// The sleeps and naps deleted moments ago. One list for every sleep screen, so there is a single strip and its Undo puts all of them back.
+/// Each new delete restarts the countdown.
+@MainActor
+final class NunaSleepUndoCenter: ObservableObject {
+    static let shared = NunaSleepUndoCenter()
+
+    struct Item: Equatable {
+        let snapshot: SleepDeletionSnapshot
+        let isNap: Bool
+    }
+
+    @Published private(set) var items: [Item] = []
+    private var timer: Task<Void, Never>?
+
+    func add(_ snapshot: SleepDeletionSnapshot, isNap: Bool) {
+        items.append(Item(snapshot: snapshot, isNap: isNap))
+        timer?.cancel()
+        timer = Task {
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            if !Task.isCancelled { items = [] }
+        }
+    }
+
+    /// Hands over everything waiting to be restored and clears the strip, so a second tap does nothing.
+    func takeAll() -> [Item] {
+        timer?.cancel()
+        let taken = items
+        items = []
+        return taken
+    }
+}
+
+/// The strip shown after a delete: what was removed and an Undo that puts it all back where it came from.
+/// Attach it to a screen's outer container, never to a `Group`: a `Group` hands the modifier to each child, which draws one strip per child.
 private struct NunaSleepUndoModifier: ViewModifier {
-    @Binding var snapshot: SleepDeletionSnapshot?
-    @Binding var isNap: Bool
     let onRestored: () async -> Void
+    @ObservedObject private var center = NunaSleepUndoCenter.shared
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var intelligence: IntelligenceEngine
-    @State private var timer: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) {
-                if let snap = snapshot {
+                if let last = center.items.last {
                     HStack(spacing: 12) {
                         Image(systemName: "trash").font(.nuna(size: 15, weight: .bold)).foregroundStyle(NunaPalette.textSecondary)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Sleep deleted").font(.nuna(size: 14.5, weight: .heavy)).foregroundStyle(NunaPalette.textPrimary)
-                            Text(verbatim: "\(NunaSleepFormat.clock(Date(timeIntervalSince1970: TimeInterval(snap.session.effectiveStartTs)))) – \(NunaSleepFormat.clock(Date(timeIntervalSince1970: TimeInterval(snap.session.endTs))))")
-                                .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
+                            Text(verbatim: title).font(.nuna(size: 14.5, weight: .heavy)).foregroundStyle(NunaPalette.textPrimary)
+                            if center.items.count == 1 {
+                                Text(verbatim: "\(NunaSleepFormat.clock(Date(timeIntervalSince1970: TimeInterval(last.snapshot.session.effectiveStartTs)))) – \(NunaSleepFormat.clock(Date(timeIntervalSince1970: TimeInterval(last.snapshot.session.endTs))))")
+                                    .font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
+                            }
                         }
                         Spacer(minLength: 8)
-                        Button { restore(snap) } label: {
+                        Button { restore() } label: {
                             Text("Undo").font(.nuna(size: 14.5, weight: .heavy)).foregroundStyle(NunaPalette.charge)
                                 .padding(.horizontal, 10).frame(minHeight: 44)
                         }
@@ -235,34 +268,32 @@ private struct NunaSleepUndoModifier: ViewModifier {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: snapshot)
-            .onChange(of: snapshot) { _, snap in
-                timer?.cancel()
-                guard snap != nil else { return }
-                timer = Task {
-                    try? await Task.sleep(nanoseconds: 10_000_000_000)
-                    if !Task.isCancelled { snapshot = nil }
-                }
-            }
+            .animation(.easeOut(duration: 0.2), value: center.items)
     }
 
-    private func restore(_ snap: SleepDeletionSnapshot) {
-        timer?.cancel()
+    private var title: String {
+        let count = center.items.count
+        if center.items.allSatisfy(\.isNap) {
+            return count == 1 ? String(localized: "Nap deleted") : String(localized: "\(count) naps deleted")
+        }
+        return count == 1 ? String(localized: "Sleep deleted") : String(localized: "\(count) sleeps deleted")
+    }
+
+    private func restore() {
+        let items = center.takeAll()
         Task {
-            await repo.undoDeleteSleepSession(snap)
-            if !isNap { await intelligence.analyzeRecent() }
+            for item in items { await repo.undoDeleteSleepSession(item.snapshot) }
+            if items.contains(where: { !$0.isNap }) { await intelligence.analyzeRecent() }
             await repo.refresh()
             await onRestored()
-            snapshot = nil
         }
     }
 }
 
 extension View {
-    /// Offers to put a just-deleted sleep back for a few seconds.
-    func nunaSleepUndo(_ snapshot: Binding<SleepDeletionSnapshot?>, isNap: Binding<Bool>,
-                       onRestored: @escaping () async -> Void) -> some View {
-        modifier(NunaSleepUndoModifier(snapshot: snapshot, isNap: isNap, onRestored: onRestored))
+    /// Offers to put just-deleted sleeps back for a few seconds.
+    func nunaSleepUndo(onRestored: @escaping () async -> Void) -> some View {
+        modifier(NunaSleepUndoModifier(onRestored: onRestored))
     }
 }
 #endif

@@ -87,6 +87,7 @@ struct NunaRestDetailView: View {
             guard !Task.isCancelled else { return }
             selectionResolved = true
         }
+        .nunaSleepUndo { await model.load(repo: repo, force: true) }
         // Her line is about the latest night, so she reads it only while that night is on show.
         .nunaAnyaFloating(context: "sleep", line: (model.index == 0 && router.todayDayOffset == 0) ? anyaLine : nil,
                           analyses: model.index == 0 && router.todayDayOffset == 0)

@@ -34,6 +34,7 @@ struct NunaSleepHost<Content: View>: View {
                 content(model)
             }
         }
+        .nunaSleepUndo { await model.load(repo: repo, force: true) }
         .task(id: "\(repo.refreshSeq)-\(autoNaps)") {
             model.maxNights = maxNights
             await model.load(repo: repo)
@@ -61,8 +62,6 @@ struct NunaSleepNightSections: View {
     @EnvironmentObject private var repo: Repository
     @EnvironmentObject private var appModel: AppModel
     @State private var edit: NunaSleepEditTarget?
-    @State private var undo: SleepDeletionSnapshot?
-    @State private var undoIsNap = false
 
     var body: some View {
         Group {
@@ -76,10 +75,9 @@ struct NunaSleepNightSections: View {
         .sheet(item: $edit) { target in
             NunaSleepTimeSheet(target: target) { snap in
                 await repo.refresh()
-                if let snap { undo = snap; undoIsNap = target.isNap }
+                if let snap { NunaSleepUndoCenter.shared.add(snap, isNap: target.isNap) }
             }
         }
-        .nunaSleepUndo($undo, isNap: $undoIsNap) { await repo.refresh() }
     }
 
     private func napCard(_ night: NunaNight) -> some View {
@@ -293,8 +291,6 @@ private struct NunaNapContent: View {
     @AppStorage("noop.coachEnabled") private var coachEnabled = true
     @State private var showAdd = false
     @State private var edit: NunaSleepEditTarget?
-    @State private var undo: SleepDeletionSnapshot?
-    @State private var undoIsNap = false
     @State private var showCoach = false
 
     private var night: NunaNight? { model.night }
@@ -309,10 +305,9 @@ private struct NunaNapContent: View {
             .sheet(item: $edit) { target in
                 NunaSleepTimeSheet(target: target) { snap in
                     await model.load(repo: repo, force: true)
-                    if let snap { undo = snap; undoIsNap = target.isNap }
+                    if let snap { NunaSleepUndoCenter.shared.add(snap, isNap: target.isNap) }
                 }
             }
-            .nunaSleepUndo($undo, isNap: $undoIsNap) { await model.load(repo: repo, force: true) }
     }
 
     @ViewBuilder private var content: some View {
