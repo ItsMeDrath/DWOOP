@@ -130,19 +130,19 @@ struct NunaBatteryGauge: View {
     static func tint(_ level: Double) -> Color {
         return level >= 50 ? StrandPalette.recovery100 : (level >= 21 ? StrandPalette.recovery055 : StrandPalette.recovery000)
     }
-    private var barHeight: CGFloat { charging ? 100 : 187.5 }
+    private var barHeight: CGFloat { (charging ? 100 : 187.5) * 0.85 }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .trailing, spacing: 4) {
                 if let pct {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(verbatim: "\(Int(pct.rounded()))").font(.nuna(size: 43.5, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
+                        Text(verbatim: "\(Int(pct.rounded()))").font(.nuna(size: 36.975, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                             .contentTransition(.numericText())
-                        Text("%").font(.nuna(size: 18, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                        Text("%").font(.nuna(size: 15.3, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
                     }
                 } else {
-                    Text(verbatim: "–").font(.nuna(size: 43.5, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textMuted)
+                    Text(verbatim: "–").font(.nuna(size: 36.975, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textMuted)
                 }
                 Text(verbatim: model).font(.nuna(size: 9.375, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                 if let estimate {
@@ -154,15 +154,15 @@ struct NunaBatteryGauge: View {
                     NunaChargeFlow().transition(.opacity)
                 }
                 ZStack(alignment: .bottom) {
-                    Capsule().fill(NunaPalette.ink.opacity(0.10)).frame(width: 4.5, height: barHeight)
-                    Capsule().fill(Self.tint(pct ?? 100)).frame(width: 4.5, height: max(4.5, barHeight * CGFloat((pct ?? 0) / 100)))
+                    Capsule().fill(NunaPalette.ink.opacity(0.10)).frame(width: 3.825, height: barHeight)
+                    Capsule().fill(Self.tint(pct ?? 100)).frame(width: 3.825, height: max(3.825, barHeight * CGFloat((pct ?? 0) / 100)))
                         .animation(.easeOut(duration: 0.6), value: pct)
                 }
             }
             .frame(width: NunaPowerPackRow.pictureWidth)
         }
         // The pack sits above the column, its picture centred on the bar and its text reaching to the left.
-        .padding(.top, charging ? 30 : 0)
+        .padding(.top, charging ? 50 : 0)
         .overlay(alignment: .topTrailing) {
             if charging { NunaPowerPackRow(pct: packPct).transition(.opacity) }
         }
