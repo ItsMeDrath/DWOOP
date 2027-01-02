@@ -138,6 +138,17 @@ final class LiftSessionFinishTests: XCTestCase {
         XCTAssertEqual(c.setNumbers(for: slot(0, 2), system: .metric), "10 x 55 kg")
     }
 
+    /// A warm-up takes no number, so the set after it is shown as 1.
+    func testWarmupsAreLeftOutOfTheSetNumbers() {
+        let c = controller()
+        c.start(plan: [LiftPlanItem(exercise: "Curl", targetSets: 3)], programId: nil, programName: nil)
+        c.setWarmup(slot(0, 1), true)
+        XCTAssertEqual(c.setNumber(for: slot(0, 2)), 1)
+        XCTAssertEqual(c.setNumber(for: slot(0, 3)), 2)
+        c.setWarmup(slot(0, 1), false)
+        XCTAssertEqual(c.setNumber(for: slot(0, 2)), 2)
+    }
+
     // MARK: - The program's set counts
 
     private func item(_ id: String, _ exercise: String, sets: Int?) -> LiftProgramItemRow {

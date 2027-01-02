@@ -549,10 +549,10 @@ struct NunaLiftSessionView: View {
         let isWorking = engine.stage == .working(slot)
         let warm = session.isWarmup(slot)
         let mark = session.setMarks[slot]
-        let letter = warm ? String(localized: "W") : (mark?.letter ?? "\(slot.setIndex)")
+        let letter = warm ? String(localized: "W") : (mark?.letter ?? "\(session.setNumber(for: slot))")
         let tint: Color = warm ? NunaPalette.warning : mark == .failure ? NunaPalette.alert : mark == .drop ? Color(hex: "#1E90FF")
             : (isWorking ? NunaPalette.restText : NunaPalette.textPrimary)
-        let kindLabel: Text = warm ? Text("Warm-up set") : mark == .failure ? Text("Failure set") : mark == .drop ? Text("Drop set") : Text("Set \(slot.setIndex)")
+        let kindLabel: Text = warm ? Text("Warm-up set") : mark == .failure ? Text("Failure set") : mark == .drop ? Text("Drop set") : Text("Set \(session.setNumber(for: slot))")
         return HStack(spacing: 8) {
             Button { session.cycleSetKind(slot) } label: {
                 Text(verbatim: letter).font(.nuna(size: 15, weight: .bold, design: NunaType.design))

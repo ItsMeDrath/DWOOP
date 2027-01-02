@@ -350,14 +350,16 @@ final class LiftSessionController: ObservableObject {
             return Presentation(
                 isResting: true, exercise: item.exercise,
                 status: ready ? String(localized: "Ready for the next set")
-                              : String(localized: "Resting after set \(slot.setIndex)"),
+                              : isWarmup(slot) ? String(localized: "Resting")
+                              : String(localized: "Resting after set \(setNumber(for: slot))"),
                 detail: detail, setsDone: done, setsPlanned: planned,
                 stageStartedAt: started,
                 restEndsAt: Date(timeIntervalSince1970: TimeInterval(endsAt)))
         default:
             return Presentation(
                 isResting: false, exercise: item.exercise,
-                status: String(localized: "Set \(slot.setIndex)"),
+                status: isWarmup(slot) ? String(localized: "Warm-up set")
+                                       : String(localized: "Set \(setNumber(for: slot))"),
                 detail: detail, setsDone: done, setsPlanned: planned,
                 stageStartedAt: started, restEndsAt: nil)
         }
@@ -419,6 +421,14 @@ final class LiftSessionController: ObservableObject {
     func isWarmup(_ slot: LiftSlot) -> Bool {
         if let row = engine?.recordedSet(for: slot) { return row.isWarmup }
         return pendingWarmups.contains(slot)
+    }
+
+    /// The number a working set is shown as: warm-ups don't take one, so the first set after a warm-up is 1.
+    /// `slot.setIndex` stays the set's position on the sheet.
+    func setNumber(for slot: LiftSlot) -> Int {
+        (1..<max(1, slot.setIndex))
+            .filter { !isWarmup(LiftSlot(exerciseIndex: slot.exerciseIndex, setIndex: $0)) }
+            .count + 1
     }
 
     /// A tap on the set number: normal, warm-up, failure, drop, and round again.
