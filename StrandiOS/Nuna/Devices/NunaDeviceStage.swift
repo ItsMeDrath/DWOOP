@@ -137,9 +137,9 @@ struct NunaBatteryGauge: View {
             VStack(alignment: .trailing, spacing: 4) {
                 if let pct {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
-                        Text(verbatim: "\(Int(pct.rounded()))").font(.nuna(size: 36.975, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
+                        Text(verbatim: "\(Int(pct.rounded()))").font(.nuna(size: 43.5, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                             .contentTransition(.numericText())
-                        Text("%").font(.nuna(size: 15.3, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
+                        Text("%").font(.nuna(size: 18, weight: .bold)).foregroundStyle(NunaPalette.textPrimary)
                     }
                 } else {
                     Text(verbatim: "–").font(.nuna(size: 36.975, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textMuted)
@@ -154,8 +154,8 @@ struct NunaBatteryGauge: View {
                     NunaChargeFlow().transition(.opacity).offset(y: -20)
                 }
                 ZStack(alignment: .bottom) {
-                    Capsule().fill(NunaPalette.ink.opacity(0.10)).frame(width: 3.825, height: barHeight)
-                    Capsule().fill(Self.tint(pct ?? 100)).frame(width: 3.825, height: max(3.825, barHeight * CGFloat((pct ?? 0) / 100)))
+                    Capsule().fill(NunaPalette.ink.opacity(0.10)).frame(width: 4.5, height: barHeight)
+                    Capsule().fill(Self.tint(pct ?? 100)).frame(width: 4.5, height: max(4.5, barHeight * CGFloat((pct ?? 0) / 100)))
                         .animation(.easeOut(duration: 0.6), value: pct)
                 }
             }
