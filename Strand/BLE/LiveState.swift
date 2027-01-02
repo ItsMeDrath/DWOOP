@@ -113,8 +113,7 @@ public final class LiveState: ObservableObject {
     /// battery cadence, and the gauge always gets the last word.
     ///
     /// It gets the last word only because nothing else repeats, which is a real constraint rather than an
-    /// observation (#1935). The pack record reaches this platform LOG-ONLY (`FrameRouter`, Test Centre
-    /// gated) and writes nothing here. Android learned the same rule the hard way: its pushed pack-info
+    /// observation (#1935). The pushed pack record writes `packSocPct` only, never this flag. Android learned the same rule the hard way: its pushed pack-info
     /// event (109) once wrote `charging = true` on pack PRESENCE every couple of minutes, outran the
     /// gauge, and held a flat pack at "charging" for its whole attachment. An EDGE may set this flag
     /// (7, 21, 22); a repeating presence signal must not, or the gauge cannot correct it.
@@ -129,6 +128,11 @@ public final class LiveState: ObservableObject {
     /// nil until the first event of a session; cleared on disconnect so a stale flag can't outlive the
     /// link. Flag ONLY — the battery % keeps its family-specific source (#77).
     @Published public var charging: Bool? = nil
+
+    /// WHOOP 5/MG: the charge of the battery pack on the strap, from the pushed pack-info event (109). nil
+    /// until the strap sends one, and cleared when the pack is removed or the link drops. Never drives
+    /// `charging`: the event reports that a pack is attached, not that current is flowing (#1935).
+    @Published public var packSocPct: Double? = nil
 
     /// The Oura ring's current wear/charge state (nil for non-Oura straps or before any evidence this
     /// session). Driven by OuraLiveSource from the live-HR push + the ring's STATE charger strings: a live

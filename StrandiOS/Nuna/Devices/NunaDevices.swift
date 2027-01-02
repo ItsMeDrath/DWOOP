@@ -197,7 +197,8 @@ private struct NunaDevicesContent: View {
         let family = NunaDeviceFormat.family(d)
         return VStack(alignment: .leading, spacing: 8) {
             NunaDeviceStage(connected: connected, batteryPct: live.batteryPct, charging: live.charging == true,
-                            model: family, estimate: live.batteryEstimate.map { "~" + NunaDeviceFormat.remaining($0.remainingHours) })
+                            model: family, estimate: live.batteryEstimate.map { "~" + NunaDeviceFormat.remaining($0.remainingHours) },
+                            packPct: live.packSocPct)
                 .padding(.horizontal, -NunaSpacing.screenH)
             if !connected || live.backfilling {
                 VStack(spacing: 6) {

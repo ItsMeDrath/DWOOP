@@ -497,6 +497,17 @@ public final class FrameRouter {
                     state.charging = true
                 } else if ev.hasPrefix("BATTERY_PACK_REMOVED") {
                     state.charging = false
+                    state.packSocPct = nil
+                }
+                // The pack's own charge, pushed by a 5/MG while a pack is attached (event 109, which has no
+                // name in the schema, so match the event byte at offset 10 and not the label).
+                if family == .whoop5, frame.count > 10, Int(frame[10]) == BatteryPackInfo.packInfoEvent,
+                   let info = BatteryPackInfo.decodeEventFrame(frame) {
+                    if info.displayable {
+                        state.packSocPct = info.socPct
+                    } else if !info.present {
+                        state.packSocPct = nil
+                    }
                 }
                 // Physical inputs the strap exposes — live only (this path never sees historical
                 // replay, which goes through the Backfiller). Event strings are "NAME(rawValue)".

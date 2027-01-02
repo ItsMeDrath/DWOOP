@@ -44,60 +44,93 @@ struct NunaStrapArt: View {
     }
 }
 
-/// The charging flow: drops of blue fall from the top of the column towards the battery bar, growing as they go and shrinking away as they reach it,
-/// one after another, as the WHOOP app draws it. A small bolt stands at the top, where the charger is.
+/// The charging flow: three glowing dots between the battery pack and the strap's battery bar, lighting up
+/// one after another from the top down.
 struct NunaChargeFlow: View {
-    static let height: CGFloat = 124
-    /// The circle with the bolt in it, and the length of the column it stands over.
-    static let badge: CGFloat = 36
-    private static let drops = 3
-    private static let period = 2.4
+    static let height: CGFloat = 127
+    private static let period = 1.5
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let t = timeline.date.timeIntervalSinceReferenceDate
-            Canvas { gc, size in
-                for i in 0..<Self.drops {
-                    // Each drop is a third of a cycle behind the one before it.
-                    let phase = ((t / Self.period) + Double(i) / Double(Self.drops)).truncatingRemainder(dividingBy: 1)
-                    let top = Self.badge + 6
-                    let y = top + (size.height - top) * CGFloat(phase * phase * 0.35 + phase * 0.65)   // eases in, as a drop does
-                    // Small at the top, largest in the middle, gone at the bar.
-                    let r = 1.8 + 4.2 * CGFloat(sin(phase * .pi))
-                    let alpha = min(1, phase * 6) * min(1, (1 - phase) * 3)
-                    let rect = CGRect(x: size.width / 2 - r, y: y - r, width: r * 2, height: r * 2)
-                    gc.fill(Path(ellipseIn: rect), with: .color(NunaPalette.effort.opacity(0.9 * alpha)))
+            let t = timeline.date.timeIntervalSinceReferenceDate / Self.period
+            VStack(spacing: 14) {
+                ForEach(0..<3, id: \.self) { i in
+                    // 1 while this dot has the light, falling off as it moves to the next one.
+                    let distance = abs((t - Double(i) / 3).truncatingRemainder(dividingBy: 1))
+                    let glow = max(0, 1 - min(distance, 1 - distance) * 3)
+                    Circle()
+                        .fill(NunaPalette.effort)
+                        .overlay(Circle().fill(.white.opacity(0.55 * glow)))
+                        .frame(width: 5, height: 5)
+                        .opacity(0.45 + 0.55 * glow)
+                        .shadow(color: NunaPalette.effort.opacity(glow), radius: 5)
                 }
             }
         }
-        .frame(width: Self.badge, height: Self.height)
-        .overlay(alignment: .top) {
-            // The charger: a bolt in a ring.
-            ZStack {
-                Circle().fill(NunaPalette.effort.opacity(0.14))
-                Circle().stroke(NunaPalette.effort, lineWidth: 2)
-                Image(systemName: "bolt.fill").font(.nuna(size: 18, weight: .bold)).foregroundStyle(NunaPalette.effort)
+        .frame(width: 36, height: Self.height)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The battery pack on top of the column: its charge with a small battery in the level's colour, the word
+/// POWERPACK, and the pack's picture standing over the strap's battery bar.
+struct NunaPowerPackRow: View {
+    static let pictureWidth: CGFloat = 21
+    let pct: Double?
+
+    var body: some View {
+        HStack(spacing: 11) {
+            VStack(alignment: .trailing, spacing: 3) {
+                if let pct {
+                    HStack(spacing: 5) {
+                        NunaPackBatteryGlyph(pct: pct)
+                        Text(verbatim: "\(Int(pct.rounded()))%").font(.nuna(size: 14, weight: .bold, design: NunaType.design))
+                            .foregroundStyle(NunaPalette.textPrimary)
+                    }
+                }
+                Text(verbatim: "Powerpack").font(.nuna(size: 9.375, weight: .heavy)).tracking(nunaTrackingLabel)
+                    .textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
             }
-            .frame(width: Self.badge, height: Self.badge)
+            .fixedSize()
+            Image("WHOOPPowerPack").resizable().scaledToFit().frame(width: Self.pictureWidth)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A small horizontal battery, filled to the level and coloured like the strap's bar.
+private struct NunaPackBatteryGlyph: View {
+    let pct: Double
+
+    var body: some View {
+        let tint = NunaBatteryGauge.tint(pct)
+        HStack(spacing: 1) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous).strokeBorder(tint, lineWidth: 1.5)
+                .frame(width: 13, height: 8)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(tint).frame(width: max(1, 8 * CGFloat(pct / 100)), height: 3.5).padding(.leading, 2.5)
+                }
+            Capsule().fill(tint).frame(width: 1.5, height: 3.5)
         }
         .accessibilityHidden(true)
     }
 }
 
-/// A vertical battery: a thin track filled from the bottom, with the figure beside it. While the strap charges the drops of `NunaChargeFlow` run
-/// into the top of the bar, and the figure carries a bolt.
+/// A vertical battery: a thin track filled from the bottom, with the figure beside it. While the strap charges, the battery pack stands above a
+/// shorter bar, with the dots of `NunaChargeFlow` between them.
 struct NunaBatteryGauge: View {
     let pct: Double?
     let charging: Bool
     let model: String
     let estimate: String?
+    var packPct: Double? = nil
 
     /// Uses the WHOOP recovery colours: green at 50–100%, yellow at 21–49%, and red at 0–20%.
-    private var tint: Color {
-        let level = pct ?? 100
+    static func tint(_ level: Double) -> Color {
         return level >= 50 ? StrandPalette.recovery100 : (level >= 21 ? StrandPalette.recovery055 : StrandPalette.recovery000)
     }
-    private let barHeight: CGFloat = 187.5
+    private var barHeight: CGFloat { charging ? 100 : 187.5 }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
@@ -116,21 +149,28 @@ struct NunaBatteryGauge: View {
                     Text(verbatim: estimate).font(.nuna(size: 9, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
                 }
             }
-            VStack(spacing: 4) {
-                if charging { NunaChargeFlow().transition(.opacity) }
+            VStack(spacing: 0) {
+                if charging {
+                    NunaChargeFlow().transition(.opacity)
+                }
                 ZStack(alignment: .bottom) {
                     Capsule().fill(NunaPalette.ink.opacity(0.10)).frame(width: 4.5, height: barHeight)
-                    Capsule().fill(tint).frame(width: 4.5, height: max(4.5, barHeight * CGFloat((pct ?? 0) / 100)))
+                    Capsule().fill(Self.tint(pct ?? 100)).frame(width: 4.5, height: max(4.5, barHeight * CGFloat((pct ?? 0) / 100)))
                         .animation(.easeOut(duration: 0.6), value: pct)
                 }
             }
-            .frame(width: NunaChargeFlow.badge)
-            .animation(.easeInOut(duration: 0.3), value: charging)
+            .frame(width: NunaPowerPackRow.pictureWidth)
         }
+        // The pack sits above the column, its picture centred on the bar and its text reaching to the left.
+        .padding(.top, charging ? 30 : 0)
+        .overlay(alignment: .topTrailing) {
+            if charging { NunaPowerPackRow(pct: packPct).transition(.opacity) }
+        }
+        .animation(.easeInOut(duration: 0.3), value: charging)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: pct.map { "\(Int($0.rounded()))%" } ?? "–"))
-        .accessibilityValue(charging ? Text("Charging") : Text(verbatim: ""))
+        .accessibilityValue(charging ? Text(verbatim: String(localized: "Charging") + (packPct.map { ", Powerpack \(Int($0.rounded()))%" } ?? "")) : Text(verbatim: ""))
     }
 }
 
@@ -142,13 +182,14 @@ struct NunaDeviceStage: View {
     let charging: Bool
     let model: String
     let estimate: String?
+    var packPct: Double? = nil
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             NunaStrapArt(active: connected)
             if connected {
                 NavigationLink(value: NunaDeviceRoute.battery) {
-                    NunaBatteryGauge(pct: batteryPct, charging: charging, model: model, estimate: estimate)
+                    NunaBatteryGauge(pct: batteryPct, charging: charging, model: model, estimate: estimate, packPct: packPct)
                 }
                 .buttonStyle(.plain)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)

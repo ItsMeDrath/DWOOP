@@ -70,7 +70,7 @@ struct NunaWithLive<Content: View>: View {
 
 private struct NunaLiveStrapChip: View {
     @EnvironmentObject private var live: LiveState
-    var body: some View { NunaStrapChip(connected: live.connected, battery: live.batteryPct) }
+    var body: some View { NunaStrapChip(connected: live.connected, battery: live.batteryPct, charging: live.charging == true) }
 }
 
 /// The early warning no longer takes a card on Today: it goes into the bell once a day per level (and WHOOP card carries a short

@@ -43,17 +43,18 @@ struct NunaLinkLabel: View {
 struct NunaStrapChip: View {
     let connected: Bool
     let battery: Double?
+    var charging = false
 
     var body: some View {
         HStack(spacing: 6) {
             if let battery {
                 Text(verbatim: "\(Int(battery.rounded()))%").font(.nunaBoldFigure(size: 13)).foregroundStyle(battery <= 20 ? NunaPalette.alertText : NunaPalette.textMuted)
             }
-            // The strap as drawn in the reference, with the dot on it that says whether it is connected.
+            // The strap as drawn in the reference, with the dot on it: green when connected, blue while charging.
             NunaStrapIcon().foregroundStyle(NunaPalette.textPrimary)
                 .overlay(alignment: .topLeading) {
                     let d = NunaStrapIconArt.dotDiameter
-                    Circle().fill(connected ? Color(red: 0.431, green: 0.929, blue: 0.647) : NunaPalette.textMuted).frame(width: d, height: d)
+                    Circle().fill(!connected ? NunaPalette.textMuted : charging ? NunaPalette.effort : Color(red: 0.431, green: 0.929, blue: 0.647)).frame(width: d, height: d)
                         .offset(x: NunaStrapIconArt.dotCenter.x - d / 2, y: NunaStrapIconArt.dotCenter.y - d / 2)
                 }
         }

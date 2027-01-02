@@ -454,7 +454,7 @@ final class AppModel: ObservableObject {
                 let demoBattery = CommandLine.arguments.first(where: { $0.hasPrefix("--demo-battery=") }).flatMap { Double($0.dropFirst("--demo-battery=".count)) }
                 self.live.batteryPct = demoBattery ?? 68
                 // `--demo-charging` shows the strap connected and on its charger, to look at the charging animation.
-                if CommandLine.arguments.contains("--demo-charging") { self.live.connected = true; self.live.charging = true }
+                if CommandLine.arguments.contains("--demo-charging") { self.live.connected = true; self.live.charging = true; self.live.packSocPct = 41 }
                 if demoBattery != nil { UserDefaults.standard.removeObject(forKey: "noop.lowBatteryBannerDismissed") }
             }
             #endif
