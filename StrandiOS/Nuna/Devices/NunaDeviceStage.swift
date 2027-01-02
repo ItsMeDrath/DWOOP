@@ -126,6 +126,9 @@ struct NunaBatteryGauge: View {
     let estimate: String?
     var packPct: Double? = nil
 
+    /// The pack is shown while charging, and also whenever the strap has reported its charge.
+    private var showsPack: Bool { charging || packPct != nil }
+
     /// Uses the WHOOP recovery colours: green at 50–100%, yellow at 21–49%, and red at 0–20%.
     static func tint(_ level: Double) -> Color {
         return level >= 50 ? StrandPalette.recovery100 : (level >= 21 ? StrandPalette.recovery055 : StrandPalette.recovery000)
@@ -150,8 +153,9 @@ struct NunaBatteryGauge: View {
                 }
             }
             VStack(spacing: 0) {
-                if charging {
-                    NunaChargeFlow().transition(.opacity)
+                if showsPack {
+                    // The dots mean current is flowing; without that their space stays empty, so the pack keeps its place.
+                    NunaChargeFlow().opacity(charging ? 1 : 0).transition(.opacity)
                 }
                 ZStack(alignment: .bottom) {
                     Capsule().fill(NunaPalette.ink.opacity(0.10)).frame(width: 4.5, height: barHeight)
@@ -163,9 +167,10 @@ struct NunaBatteryGauge: View {
         }
         // The pack sits above the column, its picture centred on the bar and its text reaching to the left.
         .overlay(alignment: .topTrailing) {
-            if charging { NunaPowerPackRow(pct: packPct).transition(.opacity) }
+            if showsPack { NunaPowerPackRow(pct: packPct).transition(.opacity) }
         }
         .animation(.easeInOut(duration: 0.3), value: charging)
+        .animation(.easeInOut(duration: 0.3), value: showsPack)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: pct.map { "\(Int($0.rounded()))%" } ?? "–"))
