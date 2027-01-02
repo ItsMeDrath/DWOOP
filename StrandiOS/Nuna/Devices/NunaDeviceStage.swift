@@ -130,7 +130,7 @@ struct NunaBatteryGauge: View {
     static func tint(_ level: Double) -> Color {
         return level >= 50 ? StrandPalette.recovery100 : (level >= 21 ? StrandPalette.recovery055 : StrandPalette.recovery000)
     }
-    private var barHeight: CGFloat { (charging ? 100 : 187.5) * 0.85 }
+    private var barHeight: CGFloat { 187.5 * 0.85 }
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
