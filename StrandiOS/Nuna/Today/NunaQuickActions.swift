@@ -54,7 +54,7 @@ enum NunaQuickActions {
         .init(id: "labBook", title: "Lab book", icon: "testtube.2", group: "Read", kind: .route(.labBook)),
         // App
         .init(id: "theme", title: "Theme", icon: NunaIcons.appearance, group: "App", kind: .me(.theme)),
-        .init(id: "devices", title: "Strap", icon: "applewatch", group: "App", kind: .route(.devices)),
+        .init(id: "devices", title: "Strap", icon: "whoop.strap", group: "App", kind: .route(.devices)),
         .init(id: "notifications", title: "Notifications", icon: NunaIcons.notifications, group: "App", kind: .me(.notifications)),
         .init(id: "units", title: "Units", icon: NunaIcons.units, group: "App", kind: .me(.units)),
         .init(id: "workoutSettings", title: "Workout settings", icon: NunaIcons.featureSettings, group: "App", kind: .workout(.settings)),

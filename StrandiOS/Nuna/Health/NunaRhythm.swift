@@ -227,7 +227,7 @@ struct NunaRhythmView: View {
         return VStack(spacing: 16) {
             NunaCard {
                 VStack(alignment: .leading, spacing: 12) {
-                    Image(systemName: unsupported ? "applewatch" : "waveform.path.ecg").font(.nuna(size: 26, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
+                    StrapOrSymbol(unsupported ? StrapPicture.symbol : "waveform.path.ecg", strapHeight: 34).font(.nuna(size: 26, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary)
                         .frame(width: 56, height: 56).background(NunaPalette.ink.opacity(0.08), in: RoundedRectangle(cornerRadius: NunaRadius.iconTile, style: .continuous))
                     Text(unsupported ? "This device can't support a rhythm reading" : "No clear reading yet")
                         .font(.nuna(size: 22, weight: .heavy, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)

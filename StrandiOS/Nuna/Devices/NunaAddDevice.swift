@@ -83,7 +83,7 @@ struct NunaAddDeviceSheet: View {
     private func modelRow(_ m: WhoopModel, _ title: String) -> some View {
         Button { whoopModel = m; ticked = []; step = .prep } label: {
             HStack(spacing: 14) {
-                Image(systemName: "applewatch").font(.nuna(size: 18, weight: .regular)).foregroundStyle(NunaPalette.textSecondary).frame(width: 28)
+                StrapPicture(height: 24).foregroundStyle(NunaPalette.textSecondary).frame(width: 28)
                 Text(verbatim: title).font(.nuna(size: 14.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
                 Spacer()
                 Image(systemName: "chevron.right").font(.nuna(size: 13, weight: .bold)).foregroundStyle(NunaPalette.textMuted)
@@ -217,7 +217,7 @@ private struct NunaWhoopPickStep: View {
                     ForEach(found, id: \.uuid) { strap in
                         Button { onSelect(strap) } label: {
                             HStack(spacing: 14) {
-                                Image(systemName: "applewatch").font(.nuna(size: 18, weight: .regular)).foregroundStyle(NunaPalette.textSecondary).frame(width: 28)
+                                StrapPicture(height: 24).foregroundStyle(NunaPalette.textSecondary).frame(width: 28)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(verbatim: strap.name.isEmpty ? "WHOOP" : strap.name).font(.nuna(size: 14.5, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textPrimary)
                                     Text(verbatim: signal(strap.rssi)).font(.nuna(size: 12.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)

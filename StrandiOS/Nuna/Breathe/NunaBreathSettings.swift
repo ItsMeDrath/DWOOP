@@ -24,7 +24,7 @@ struct NunaBreathSettingsView: View {
             VStack(alignment: .leading, spacing: NunaSpacing.section) {
                 header
                 section("Haptics") {
-                    card { NunaToggleRow("Strap haptics", systemImage: "applewatch.radiowaves.left.and.right", isOn: $haptics).padding(.vertical, 4) }
+                    card { NunaToggleRow("Strap haptics", systemImage: "whoop.strap", isOn: $haptics).padding(.vertical, 4) }
                 }
                 section("Audio") {
                     card {

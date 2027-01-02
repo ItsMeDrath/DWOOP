@@ -325,10 +325,10 @@ struct AddDeviceWizard: View {
 
     @ViewBuilder private var typeStep: some View {
         VStack(alignment: .leading, spacing: 10) {
-            typeRow(.whoop5mg, icon: "applewatch.side.right",
+            typeRow(.whoop5mg, icon: "whoop.strap",
                     title: "WHOOP 5.0 / MG",
                     subtitle: String(localized: "Newer WHOOP band with live data and history sync"))
-            typeRow(.whoop4, icon: "applewatch.side.right",
+            typeRow(.whoop4, icon: "whoop.strap",
                     title: "WHOOP 4.0",
                     subtitle: String(localized: "NOOP's primary, fully-supported band"))
             typeRow(.hrStrap, icon: "heart.circle",
@@ -378,7 +378,7 @@ struct AddDeviceWizard: View {
             }
         } label: {
             HStack(spacing: 14) {
-                Image(systemName: icon)
+                StrapOrSymbol(icon, strapHeight: 30)
                     .font(StrandFont.title2)
                     .foregroundStyle(StrandPalette.accent)
                     .frame(width: 30)
@@ -409,7 +409,7 @@ struct AddDeviceWizard: View {
         if let type, type != .oura {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
-                    Image(systemName: typeIcon(type))
+                    StrapOrSymbol(typeIcon(type), strapHeight: 38)
                         .font(.system(size: 30))
                         .foregroundStyle(StrandPalette.accent)
                         .accessibilityHidden(true)
@@ -1032,7 +1032,7 @@ struct AddDeviceWizard: View {
     /// SF Symbol for a device type — used on the prep step header.
     private func typeIcon(_ t: DeviceType) -> String {
         switch t {
-        case .whoop4, .whoop5mg: return "applewatch.side.right"
+        case .whoop4, .whoop5mg: return "whoop.strap"
         case .hrStrap:           return "heart.circle"
         case .gymEquipment:      return "figure.run.treadmill"
         case .amazfit:           return "waveform.path.ecg.rectangle"

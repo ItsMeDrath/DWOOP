@@ -366,7 +366,7 @@ struct HRVSnapshotView: View {
 
     private var notBondedHint: some View {
         HStack(spacing: 10) {
-            Image(systemName: "applewatch.radiowaves.left.and.right")
+            StrapPicture(height: 24)
                 .foregroundStyle(StrandPalette.statusWarning)
                 .accessibilityHidden(true)
             Text("An HRV reading needs the live R-R stream. Open the Live screen and connect your strap, then come back.")

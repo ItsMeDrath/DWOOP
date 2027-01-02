@@ -763,7 +763,7 @@ private struct BreathingContent: View {
 
     private var hapticHint: some View {
         HStack(spacing: 10) {
-            Image(systemName: "applewatch.radiowaves.left.and.right")
+            StrapPicture(height: 24)
                 .foregroundStyle(BX.warning)
             Text("Connect your strap for haptic guidance. You'll feel one pulse on the inhale, two on the exhale, so you can breathe with your eyes closed.")
                 .font(BX.footnote)
@@ -1317,7 +1317,7 @@ private struct ResonanceModeView: View {
 
     private var connectHint: some View {
         HStack(spacing: 10) {
-            Image(systemName: "applewatch.radiowaves.left.and.right")
+            StrapPicture(height: 24)
                 .foregroundStyle(BX.warning)
             Text("Connect your strap for the felt cue. The sweep paces you with one buzz on the inhale, two on the exhale.")
                 .font(BX.footnote)

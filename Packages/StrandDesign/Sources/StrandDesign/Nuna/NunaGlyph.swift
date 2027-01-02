@@ -16,6 +16,33 @@ public struct NunaAnyaLetters: View {
     }
 }
 
+/// The WHOOP strap picture, tinted by the surrounding foreground style. Stands wherever the strap is drawn as an icon.
+public struct StrapPicture: View {
+    /// The name that asks for this picture where an SF Symbol name is otherwise passed.
+    public static let symbol = "whoop.strap"
+    private let height: CGFloat
+
+    public init(height: CGFloat) { self.height = height }
+
+    public var body: some View {
+        Image("WhoopStrapIcon").renderingMode(.template).resizable().scaledToFit()
+            .frame(width: height, height: height)
+            .accessibilityHidden(true)
+    }
+}
+
+/// An SF Symbol name or `StrapPicture.symbol`, for rows that take either.
+public struct StrapOrSymbol: View {
+    private let name: String
+    private let strapHeight: CGFloat
+
+    public init(_ name: String, strapHeight: CGFloat) { self.name = name; self.strapHeight = strapHeight }
+
+    public var body: some View {
+        if name == StrapPicture.symbol { StrapPicture(height: strapHeight) } else { Image(systemName: name) }
+    }
+}
+
 /// An icon by name: an SF Symbol, or Anya's shared logo for `NunaGlyph.anya`. The logo is rendered
 /// in its official WHOOP gradient colours for coach and navigation surfaces.
 public struct NunaGlyph: View {
@@ -29,7 +56,9 @@ public struct NunaGlyph: View {
     }
 
     public var body: some View {
-        if name == Self.anya {
+        if name == StrapPicture.symbol {
+            StrapPicture(height: pointSize * 1.3)
+        } else if name == Self.anya {
             Image("WHOOPCoachLogo")
                 .resizable().scaledToFit()
                 .frame(width: pointSize * 1.3, height: pointSize * 1.3)

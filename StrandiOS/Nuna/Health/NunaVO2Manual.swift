@@ -280,7 +280,7 @@ struct NunaVO2MaxFooter: View {
 
     private var waiting: some View {
         VStack(spacing: 12) {
-            Image(systemName: "applewatch").font(.system(size: 54, weight: .ultraLight)).foregroundStyle(NunaPalette.textSecondary).padding(.top, 8)
+            StrapPicture(height: 72).foregroundStyle(NunaPalette.textSecondary).padding(.top, 8)
             Text("Keep wearing your strap").font(.nuna(size: 20, weight: .semibold)).foregroundStyle(NunaPalette.textPrimary).textCase(nil).tracking(0)
             Text("VO₂ max is first estimated after four nights of resting heart rate, then once a week. Check back soon to see how it moves.")
                 .font(.nuna(size: 15, weight: .regular)).foregroundStyle(NunaPalette.textSecondary).textCase(nil).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

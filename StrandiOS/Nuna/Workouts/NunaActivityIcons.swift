@@ -39,7 +39,7 @@ struct NunaIcon: View {
     var size: CGFloat = 18
     var weight: Font.Weight = .regular
     var body: some View {
-        if name == NunaGlyph.anya || name.hasPrefix("act:") {
+        if name == NunaGlyph.anya || name == StrapPicture.symbol || name.hasPrefix("act:") {
             // Anya's mark and the activity pictures are drawn by `NunaGlyph`, so a settings row can carry either.
             NunaGlyph(name, pointSize: size, weight: weight)
         } else if name.hasPrefix("met:") {

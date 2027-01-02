@@ -504,8 +504,7 @@ private struct WearStep: View {
                         .fill(StrandPalette.accent.opacity(0.16))
                         .frame(width: 130, height: 130)
                         .blur(radius: 24)
-                    Image(systemName: "applewatch.side.right")
-                        .font(.system(size: 58, weight: .regular))
+                    StrapPicture(height: 76)
                         .foregroundStyle(StrandPalette.textPrimary)
                 }
                 .frame(height: 140)
@@ -993,7 +992,7 @@ private struct NotificationsStep: View {
                 // keep only what iOS genuinely does: NOOP's own strain nudges + smart alarm buzz the strap
                 // directly over BLE.
                 InfoCard(
-                    icon: "applewatch.radiowaves.left.and.right",
+                    icon: "whoop.strap",
                     tint: StrandPalette.statusPositive,
                     title: String(localized: "A buzz, not a banner"),
                     message: String(localized: "NOOP taps your strap so an alert lands on your wrist instead of your screen. No need to reach for it. Everything stays on \(Platform.deviceNounPhrase).")
@@ -1006,7 +1005,7 @@ private struct NotificationsStep: View {
                 .frame(maxWidth: 460)
                 #else
                 InfoCard(
-                    icon: "applewatch.radiowaves.left.and.right",
+                    icon: "whoop.strap",
                     tint: StrandPalette.statusPositive,
                     title: String(localized: "A buzz, not a banner"),
                     message: String(localized: "When the \(Platform.deviceNoun) apps you choose send a notification, NOOP taps your strap: Slack, Calendar, Messages, whatever matters. Everything stays on \(Platform.deviceNounPhrase).")
@@ -1270,7 +1269,7 @@ private struct InfoCard: View {
                     RoundedRectangle(cornerRadius: 11, style: .continuous)
                         .fill(tint.opacity(0.14))
                         .frame(width: 40, height: 40)
-                    Image(systemName: icon)
+                    StrapOrSymbol(icon, strapHeight: 26)
                         .font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(tint)
                 }

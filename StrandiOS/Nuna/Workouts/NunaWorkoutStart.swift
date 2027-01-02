@@ -253,8 +253,8 @@ struct NunaWorkoutStartView: View {
                 // The same translucent heart-rate disc as the plain start screen, without its grid and trace, over the map.
                 NunaStartPulseDisc(bpm: model.bpm, live: model.live, showsTrace: false)
             } else {
-                Image(systemName: "applewatch.slash")
-                    .font(.nuna(size: 44, weight: .regular))
+                StrapPicture(height: 56)
+                    .overlay { Capsule().frame(width: 3, height: 62).rotationEffect(.degrees(-45)) }
                     .foregroundStyle(Color.white.opacity(0.6))
                 Text("Off Body")
                     .font(.nuna(size: 28, weight: .bold, design: NunaType.design))
@@ -1104,7 +1104,7 @@ private struct NunaWorkoutStartSettings: View {
                 .frame(maxWidth: .infinity).padding(.top, 4)
             NunaCard(small: true) {
                 HStack(spacing: 14) {
-                    NunaIconTile("applewatch.radiowaves.left.and.right", tint: NunaPalette.charge)
+                    NunaIconTile("whoop.strap", tint: NunaPalette.charge)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Silent buzz")
                             .font(.nuna(size: 16, weight: .heavy))

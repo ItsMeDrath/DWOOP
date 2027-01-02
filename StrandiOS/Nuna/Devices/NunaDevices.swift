@@ -239,7 +239,7 @@ private struct NunaDevicesContent: View {
     @ViewBuilder private var advancedTab: some View {
         if let d = active {
             HStack(alignment: .top, spacing: 0) {
-                idTile("Device ID", Self.deviceID(d), "applewatch")
+                idTile("Device ID", Self.deviceID(d), "whoop.strap")
                 idTile("Firmware", live.strapFirmware ?? "–", "cpu")
             }
             .padding(.top, 8)
@@ -311,7 +311,7 @@ private struct NunaDevicesContent: View {
     /// A centred fact about the strap: a quiet icon, its name and the value.
     private func idTile(_ label: LocalizedStringKey, _ value: String, _ symbol: String) -> some View {
         VStack(spacing: 10) {
-            Image(systemName: symbol).font(.nuna(size: 22, weight: .regular)).foregroundStyle(NunaPalette.textMuted).frame(height: 28)
+            StrapOrSymbol(symbol, strapHeight: 28).font(.nuna(size: 22, weight: .regular)).foregroundStyle(NunaPalette.textMuted).frame(height: 28)
             VStack(spacing: 4) {
                 Text(label).font(.nuna(size: 11, weight: .heavy)).tracking(nunaTrackingLabel).textCase(.uppercase).foregroundStyle(NunaPalette.textSecondary)
                 Text(verbatim: value).font(.nuna(size: 17, weight: .bold, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary).lineLimit(1).minimumScaleFactor(0.6)
@@ -351,7 +351,7 @@ private struct NunaDevicesContent: View {
     private var emptyCard: some View {
         NunaCard {
             VStack(alignment: .leading, spacing: 12) {
-                NunaIconTile("applewatch")
+                NunaIconTile("whoop.strap")
                 Text("No strap yet").font(.nuna(size: 20, weight: .heavy, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                 Text("Add your WHOOP to record heart rate, sleep and workouts. NOOP connects directly over Bluetooth, without the WHOOP app or any cloud.")
                     .font(.nuna(size: 14, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).fixedSize(horizontal: false, vertical: true).textCase(nil)
@@ -487,7 +487,7 @@ struct NunaDeviceDetailView: View {
         NunaCard(highlight: linked) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    NunaIconTile("applewatch")
+                    NunaIconTile("whoop.strap")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: d.displayName).font(.nuna(size: 22, weight: .heavy, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                         Text(verbatim: NunaDeviceFormat.family(d)).font(.nuna(size: 13.5, weight: .semibold)).foregroundStyle(NunaPalette.textSecondary).textCase(nil)

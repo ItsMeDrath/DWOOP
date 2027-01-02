@@ -243,7 +243,7 @@ private struct NunaBreathSteps: View {
                     HStack(spacing: 12) {
                         Text(verbatim: "\(st.id + 1)").font(.nuna(size: 13, weight: .heavy, design: NunaType.design)).foregroundStyle(NunaPalette.textPrimary)
                             .frame(width: 24, height: 24).background(NunaPalette.glassStrong, in: Circle())
-                        Image(systemName: st.icon).font(.system(size: 18, weight: .light)).foregroundStyle(NunaPalette.textPrimary).frame(width: 26)
+                        StrapOrSymbol(st.icon, strapHeight: 24).font(.system(size: 18, weight: .light)).foregroundStyle(NunaPalette.textPrimary).frame(width: 26)
                         Text(verbatim: st.text).font(.nunaWords(size: 14)).tracking(0).foregroundStyle(NunaPalette.textSecondary).textCase(nil)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
@@ -283,12 +283,12 @@ enum NunaBreathTool: String, Identifiable {
         let sit = ("figure.mind.and.body", String(localized: "Sit upright and comfortable, and relax your neck and shoulders."))
         let list: [(String, String)] = self == .resonance
             ? [sit,
-               ("applewatch.watchface", String(localized: "Wear the strap snugly so it can read your heart.")),
+               ("whoop.strap", String(localized: "Wear the strap snugly so it can read your heart.")),
                ("waveform.path.ecg", String(localized: "Start the sweep. You breathe at a few slow paces, about a minute each.")),
                ("circle.dotted", String(localized: "Follow the glow: breathe in as it grows, breathe out as it shrinks.")),
                ("checkmark.circle", String(localized: "The pace where your heart swings most is kept for your sessions."))]
             : [sit,
-               ("applewatch.watchface", String(localized: "Wear the strap snugly. It buzzes a beat just under your heart rate.")),
+               ("whoop.strap", String(localized: "Wear the strap snugly. It buzzes a beat just under your heart rate.")),
                ("waveform", String(localized: "Breathe slowly in time with the buzz.")),
                ("arrow.down.right", String(localized: "As you settle, the buzz slows down. Stop whenever you want."))]
         return list.enumerated().map { NunaBreathStep(id: $0.offset, icon: $0.element.0, text: $0.element.1) }

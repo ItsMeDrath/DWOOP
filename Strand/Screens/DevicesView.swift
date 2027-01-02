@@ -795,7 +795,7 @@ private struct DeviceCard: View {
         StrandCard(padding: 18, tint: isActive ? StrandPalette.accent : nil) {
             VStack(alignment: .leading, spacing: NoopMetrics.cardInnerSpacing) {
                 HStack(alignment: .top, spacing: NoopMetrics.space3) {
-                    Image(systemName: icon)
+                    StrapOrSymbol(icon, strapHeight: 30)
                         .font(StrandFont.title2)
                         .foregroundStyle(isActive ? StrandPalette.accent : StrandPalette.textSecondary)
                         .frame(width: 28)
@@ -1088,7 +1088,7 @@ private struct DeviceCard: View {
         if device.sourceKind == .huami { return "waveform.path.ecg.rectangle" }
         if device.sourceKind == .liveAppleWatch { return "applewatch" }
         if device.sourceKind == .oura { return "circle.circle" }
-        return SourceCoordinator.isWhoop(device) ? "applewatch.side.right" : "heart.circle"
+        return SourceCoordinator.isWhoop(device) ? "whoop.strap" : "heart.circle"
     }
 
     /// The honest, per-model capability + function summary for this device's card.
