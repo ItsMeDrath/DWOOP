@@ -281,12 +281,13 @@ struct NunaProfileSnapshot: Codable {
     /// The sleeps and activities the page was drawn from (`key`); it is only redrawn when they differ.
     var dataKey = ""
 
-    /// Changes with a new, edited or removed sleep (and the Recovery it gets) or activity. Today's steps and live Strain do not move it.
+    /// Changes with a new, edited or removed sleep (and the Recovery it gets) or activity, or a saved daily Strain. Today's steps and live Strain do not move it.
     static func key(sleeps: [CachedSleepSession], days: [DailyMetric], workouts: [WorkoutRow]) -> String {
         var h: UInt64 = 14695981039346656037
         func mix(_ s: String) { for b in s.utf8 { h = (h ^ UInt64(b)) &* 1099511628211 } }
         for s in sleeps.sorted(by: { $0.startTs < $1.startTs }) { mix("s\(s.startTs)|\(s.endTs)|\(s.startTsAdjusted ?? 0)|\(s.userEdited);") }
         for d in days.sorted(by: { $0.day < $1.day }) where d.recovery != nil { mix("r\(d.day)|\((d.recovery ?? 0).rounded());") }
+        for d in days.sorted(by: { $0.day < $1.day }) where d.strain != nil { mix("e\(d.day)|\((d.strain ?? 0).rounded());") }
         for w in workouts.sorted(by: { ($0.startTs, $0.sport) < ($1.startTs, $1.sport) }) { mix("w\(w.startTs)|\(w.endTs)|\(w.sport)|\((w.strain ?? -1).rounded());") }
         return String(h, radix: 16)
     }
@@ -371,6 +372,8 @@ struct NunaProfileView: View {
     /// Starts from the last age worked out, so the card is filled on the first frame; the task below refreshes it.
     @State private var whoopAge: Double? = NunaHealthspan.lastBodyAge
     @StateObject private var sleepModel = NunaSleepModel.shared
+    /// Today's Effort with live heart rate, which the saved daily rows can lag behind.
+    @State private var todayEffort: (day: String, effort: Double)?
     @State private var highlightsPeriod = Period.all
     @State private var summaryPeriod = Period.all
 
@@ -436,6 +439,7 @@ struct NunaProfileView: View {
     /// Runs behind what is already on screen, and only redraws it for a new, edited or removed sleep or activity.
     private func refresh() async {
         guard repo.loaded else { return }
+        todayEffort = await NunaTodayModel.todayEffort(repo: repo, profile: profile)
         // WHOOP Age keeps its own weekly schedule.
         whoopAge = await NunaHealthspan.latest(repo: repo, profile: profile)?.bodyAge
         let rows = await repo.workoutRows()
@@ -679,7 +683,12 @@ struct NunaProfileView: View {
         func rest(_ d: DailyMetric) -> Double { scores[d.day] ?? 0 }
         let bestSleep = list.map(rest).max().flatMap { $0 > 0 ? $0 : nil }
         let peakRecovery = list.compactMap(\.recovery).max()
-        let maxStrain = list.compactMap(\.strain).max()
+        func strain(_ d: DailyMetric) -> Double? {
+            guard let t = todayEffort, t.day == d.day else { return d.strain }
+            return t.effort
+        }
+        // Today counts even before it has a saved row.
+        let maxStrain = (list.compactMap(strain) + [todayEffort?.effort].compactMap { $0 }).max()
         let rhr = list.compactMap { $0.restingHr.map(Double.init) }
         let hrv = list.compactMap(\.avgHrv)
         let maxHr = sessions(highlightsPeriod).compactMap(\.maxHr).max()
@@ -699,7 +708,7 @@ struct NunaProfileView: View {
                 HStack(alignment: .top, spacing: 0) {
                     streak(NunaIcons.sleep, longestRun(list) { rest($0) >= 70 }, "70%+ Sleep", NunaPalette.restText)
                     streak("figure.mind.and.body", longestRun(list) { ($0.recovery ?? 0) >= 67 }, "Green Recovery", NunaPalette.scoreHigh)
-                    streak("dumbbell", longestRun(list) { ($0.strain ?? 0) >= working }, "10+ Strain", NunaPalette.effortModerate)
+                    streak("dumbbell", longestRun(list) { (strain($0) ?? 0) >= working }, "10+ Strain", NunaPalette.effortModerate)
                 }
                 ruled("Notable stats")
                 VStack(spacing: 0) {

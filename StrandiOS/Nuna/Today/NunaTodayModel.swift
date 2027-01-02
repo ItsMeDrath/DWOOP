@@ -472,6 +472,25 @@ final class NunaTodayModel: ObservableObject {
         return (key, today, row)
     }
 
+    /// Effort scored from a day's heart rate, with its strength sessions weighted as such.
+    private static func liveEffort(hr: [HRSample], row: DailyMetric?, workouts: [WorkoutRow], profile: ProfileStore) -> Double? {
+        let maxHR = profile.age > 0 ? StrainScorer.tanakaHRmax(age: Double(profile.age)) : nil
+        let restHR = row?.restingHr.map(Double.init) ?? StrainScorer.defaultRestingHR
+        return StrainScorer.strain(hr, maxHR: maxHR, restingHR: restHR, method: PuffinExperiment.effortMethod, sex: profile.sex,
+                                   strengthWorkoutIntervals: StrainScorer.strengthIntervals(in: workouts))
+    }
+
+    /// Today's Effort as the Strain page shows it, for pages that don't load the whole Today model.
+    static func todayEffort(repo: Repository, profile: ProfileStore) async -> (day: String, effort: Double)? {
+        let logicalDay = Repository.logicalDay(Date())
+        let key = repo.today?.day ?? Repository.localDayKey(logicalDay)
+        let row = repo.today ?? repo.days.last(where: { $0.day == key })
+        let from = Int(Calendar.current.startOfDay(for: logicalDay).timeIntervalSince1970)
+        let hr = await repo.hrSamples(from: from, to: Int(Date().timeIntervalSince1970), limit: 200_000)
+        let live = liveEffort(hr: hr, row: row, workouts: await repo.workoutRows(), profile: profile)
+        return StrainScorer.effectiveEffort(live: live, stored: row?.strain).map { (key, $0) }
+    }
+
     func load(repo: Repository, profile: ProfileStore) async {
         let (key, today, row) = applyDaily(repo: repo)
         // The repository has not read its history yet (a launch): every figure below would be worked out from nothing and then again a moment
@@ -555,10 +574,7 @@ final class NunaTodayModel: ObservableObject {
         let live: Double?
         if let hrTask {
             let hr = await hrTask.value
-            let maxHR = profile.age > 0 ? StrainScorer.tanakaHRmax(age: Double(profile.age)) : nil
-            let restHR = row?.restingHr.map(Double.init) ?? StrainScorer.defaultRestingHR
-            live = StrainScorer.strain(hr, maxHR: maxHR, restingHR: restHR, method: PuffinExperiment.effortMethod, sex: profile.sex,
-                                       strengthWorkoutIntervals: StrainScorer.strengthIntervals(in: await workoutsTask.value))
+            live = Self.liveEffort(hr: hr, row: row, workouts: await workoutsTask.value, profile: profile)
         } else {
             live = nil
         }
