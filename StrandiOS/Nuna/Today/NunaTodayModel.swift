@@ -2,6 +2,7 @@
 import Foundation
 import SwiftUI
 import StrandAnalytics
+import WhoopProtocol
 import WhoopStore
 
 /// Everything the Nuna Today screen shows for one selected day.
