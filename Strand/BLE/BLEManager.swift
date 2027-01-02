@@ -5753,6 +5753,7 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
         // (the Sync Strap shortcut, a state-restoration relaunch) reconnects by identifier, not by scan.
         UserDefaults.standard.set(peripheral.identifier.uuidString, forKey: Self.lastConnectedPeripheralKey)
         state.connected = true
+        router.restorePowerState()
         // A connect succeeded → clear the stale-bond re-pair guide UNLESS we are in a known bond-loop
         // (#617). In that loop the strap "connects" every ~3 s before timing out again, so clearing here
         // wiped the guide on EVERY cycle: it flashed for ~1 s and vanished, so the user could never read it
@@ -6299,6 +6300,7 @@ extension BLEManager: @preconcurrency CBCentralManagerDelegate {
         }
         if p.state == .connected {
             state.connected = true
+            router.restorePowerState()
             // #613: the inherited notify subscriptions come back reported-active but dead. Force one real
             // off→on re-subscribe this session (see `requestNotify`) so live HR/R-R resume AND
             // `didUpdateNotificationStateFor` fires → `cmdNotifyConfirmedActive` → `connectSettled` → the
@@ -7120,7 +7122,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                     // …but a REAL-TIME physical gesture (double-tap / wrist) must still fire even mid-
                     // offload (#69). Gated on ts≈now so replayed historical EVENTs (old ts) are ignored.
                     router.dispatchLiveGestureIfFresh(frame: frame, now: strapClockNow)
-                    router.dispatchLivePowerIfFresh(frame: frame, now: strapClockNow)
+                    router.dispatchOffloadPowerEvent(frame: frame, now: strapClockNow)
                     // …and the strap's own console narration, which it emits precisely DURING a sync.
                     router.mirrorStrapConsoleIfPresent(frame: frame)
                     continue
@@ -7260,7 +7262,7 @@ extension BLEManager: @preconcurrency CBPeripheralDelegate {
                         // A real-time double-tap / wrist gesture still fires during a 5/MG offload (which
                         // runs for minutes, #69); the ts≈now gate rejects replayed historical EVENTs.
                         router.dispatchLiveGestureIfFresh(frame: frame, now: strapClockNow)
-                        router.dispatchLivePowerIfFresh(frame: frame, now: strapClockNow)
+                        router.dispatchOffloadPowerEvent(frame: frame, now: strapClockNow)
                         // …and the strap's own console narration, which it emits precisely DURING a sync.
                         router.mirrorStrapConsoleIfPresent(frame: frame)
                         continue

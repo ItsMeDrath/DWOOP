@@ -452,7 +452,7 @@ public final class FrameRouter {
                     state.append(log: "Strap: standard heart-rate service is now "
                                  + (hrProfileOn ? "ON" : "OFF") + " (strap event \(ev))")
                 }
-                applyPowerEvent(ev, parsed: parsed, frame: frame)
+                applyPowerEvent(ev, parsed: parsed, frame: frame, current: true)
                 // Physical inputs the strap exposes — live only (this path never sees historical
                 // replay, which goes through the Backfiller). Event strings are "NAME(rawValue)".
                 if ev.hasPrefix("DOUBLE_TAP") {
@@ -744,36 +744,56 @@ public final class FrameRouter {
         state.append(log: "strap: \(String(txt.prefix(300)))")
     }
 
-    /// Battery, charging and battery-pack state carried by one strap event. Shared by the live path and by
-    /// `dispatchLivePowerIfFresh`, which picks current events out of a history offload.
-    private func applyPowerEvent(_ ev: String, parsed: ParsedFrame, frame: [UInt8]) {
+    private static let savedChargingKey = "dwoop.power.charging"
+    private static let savedPackKey = "dwoop.power.packPct"
+    // Charging and the pack keep separate times: a fresh battery report says nothing about the pack, and
+    // must not hide an older pack removal that is still waiting to be replayed.
+    private static let chargingAtKey = "dwoop.power.chargingAt"
+    private static let packAtKey = "dwoop.power.packAt"
+
+    /// Put back the charging and pack state as of the last event seen, so a relaunch or reconnect shows it at
+    /// once. The strap replays what happened since in the history sync, which then corrects it.
+    func restorePowerState() {
+        let d = UserDefaults.standard
+        state.charging = d.object(forKey: Self.savedChargingKey) as? Bool
+        state.packSocPct = d.object(forKey: Self.savedPackKey) as? Double
+    }
+
+    /// Battery, charging and battery-pack state carried by one strap event. A replayed event (`current`
+    /// false) moves only charging and the pack, and only if it is no older than what is saved for each.
+    private func applyPowerEvent(_ ev: String, parsed: ParsedFrame, frame: [UInt8], current: Bool) {
+        let d = UserDefaults.standard
+        let ts = parsed.parsed["event_timestamp"]?.intValue ?? 0
+        let newCharging = current || ts >= d.integer(forKey: Self.chargingAtKey)
+        let newPack = current || ts >= d.integer(forKey: Self.packAtKey)
         // BATTERY_LEVEL events carry the only charging flag the strap reports (wire
         // observation: u8 bit0, ~every 8 min on captured links). Flag only — battery %
-        // keeps its family-specific source (#77). Replayed history never reaches this:
-        // `handle` is skipped for offload frames, and `dispatchLivePowerIfFresh` rejects old timestamps.
+        // keeps its family-specific source (#77). Replayed events are ordered by
+        // `dispatchOffloadPowerEvent`, and `applyPowerEvent` drops any older than the saved state.
+        var chargingNow: Bool?
         if ev.hasPrefix("BATTERY_LEVEL"),
            let ch = parsed.parsed["battery_charging"]?.intValue {
-            state.charging = (ch != 0)
+            chargingNow = (ch != 0)
         }
         // #592: the same battery event carries pack voltage (mv@21) — surface it on the Devices card.
-        if ev.hasPrefix("BATTERY_LEVEL"), let mv = parsed.parsed["battery_mV"]?.intValue {
+        if current, ev.hasPrefix("BATTERY_LEVEL"), let mv = parsed.parsed["battery_mV"]?.intValue {
             state.batteryMv = mv
         }
         // The same pushed BATTERY_LEVEL event also carries the real SoC% (soc@17/10, what history
         // already banks) — drive the LIVE battery % from it too, not only from the polled
         // GET_BATTERY_LEVEL command-response. Otherwise a stalled/late poll (or a fresh LiveState
         // after relaunch) blanks the % to "—" while charging — read from THIS same event — keeps
-        // updating (the WHOOP 4.0 report). Only current events get here; the family-specific #77 concern was the 0x2A19 stub, a different source.
-        if ev.hasPrefix("BATTERY_LEVEL"), let pct = parsed.parsed["battery_pct"]?.doubleValue {
+        // updating (the WHOOP 4.0 report). Replayed events skip it; the family-specific #77 concern was the 0x2A19 stub, a different source.
+        if current, ev.hasPrefix("BATTERY_LEVEL"), let pct = parsed.parsed["battery_pct"]?.doubleValue {
             state.setBattery(pct)
         }
         // The strap raises CHARGING_ON(7)/CHARGING_OFF(8) the instant a pack goes on or comes off —
         // flip the pill directly instead of waiting on the ~8-min BATTERY_LEVEL cadence above. Ported
         // from tanarchytan/noop @72ac14d9. Twin of the Kotlin WhoopBleClient handler.
         if ev.hasPrefix("CHARGING_ON") {
-            state.charging = true
+            chargingNow = true
         } else if ev.hasPrefix("CHARGING_OFF") {
-            state.charging = false
+            chargingNow = false
         }
         // #1826: BATTERY_PACK_CONNECTED(21) / BATTERY_PACK_REMOVED(22), declared in the shared
         // schema and handled on neither platform until @Zebsi235 measured them. On a 5/MG they
@@ -781,34 +801,46 @@ public final class FrameRouter {
         // a pack goes on instead of waiting to catch a later edge. A WHOOP 4.0 never sends them.
         //
         // The replay guard is the caller's: `handle` never sees offload frames, and
-        // `dispatchLivePowerIfFresh` applies only events stamped close to now.
+        // replayed events older than the saved state are dropped below.
+        var packChange: Double??  // nil: nothing to say; .some(nil): no pack
         if ev.hasPrefix("BATTERY_PACK_CONNECTED") {
-            state.charging = true
+            chargingNow = true
         } else if ev.hasPrefix("BATTERY_PACK_REMOVED") {
-            state.charging = false
-            state.packSocPct = nil
+            chargingNow = false
+            packChange = .some(nil)
         }
         // The pack's own charge, pushed by a 5/MG while a pack is attached (event 109, which has no
         // name in the schema, so match the event byte at offset 10 and not the label).
         if family == .whoop5, frame.count > 10, Int(frame[10]) == BatteryPackInfo.packInfoEvent,
            let info = BatteryPackInfo.decodeEventFrame(frame) {
             if info.displayable {
-                state.packSocPct = info.socPct
+                packChange = .some(info.socPct)
             } else if !info.present {
-                state.packSocPct = nil
+                packChange = .some(nil)
             }
+        }
+        if let charging = chargingNow, newCharging {
+            state.charging = charging
+            d.set(charging, forKey: Self.savedChargingKey)
+            d.set(ts, forKey: Self.chargingAtKey)
+        }
+        if let pct = packChange, newPack {
+            state.packSocPct = pct
+            if let pct { d.set(pct, forKey: Self.savedPackKey) } else { d.removeObject(forKey: Self.savedPackKey) }
+            d.set(ts, forKey: Self.packAtKey)
         }
     }
 
-    /// During an offload every EVENT frame goes to the Backfiller only, so a live charging or pack event
-    /// would be lost. Apply the ones stamped close to now; replayed history is older and is ignored.
-    func dispatchLivePowerIfFresh(frame: [UInt8], now: Int = Int(Date().timeIntervalSince1970)) {
+    /// During an offload every EVENT frame goes to the Backfiller only, including what happened while the
+    /// app was closed. Apply its charging and pack events in the order they come.
+    func dispatchOffloadPowerEvent(frame: [UInt8], now: Int = Int(Date().timeIntervalSince1970)) {
         guard frameTypeName(frame, family: family) == "EVENT" else { return }
         let parsed = parseFrame(frame, family: family)
         guard parsed.ok, let ev = parsed.parsed["event"]?.stringValue,
               let ts = parsed.parsed["event_timestamp"]?.intValue, ts > 0,
-              abs(now - ts) <= FrameRouter.liveGestureWindowSeconds else { return }
-        applyPowerEvent(ev, parsed: parsed, frame: frame)
+              ts <= now + FrameRouter.liveGestureWindowSeconds else { return }
+        applyPowerEvent(ev, parsed: parsed, frame: frame,
+                        current: abs(now - ts) <= FrameRouter.liveGestureWindowSeconds)
     }
 
     func dispatchLiveGestureIfFresh(frame: [UInt8], now: Int = Int(Date().timeIntervalSince1970)) {
