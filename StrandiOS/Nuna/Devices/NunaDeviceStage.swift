@@ -162,7 +162,6 @@ struct NunaBatteryGauge: View {
             .frame(width: NunaPowerPackRow.pictureWidth)
         }
         // The pack sits above the column, its picture centred on the bar and its text reaching to the left.
-        .padding(.top, charging ? 30 : 0)
         .overlay(alignment: .topTrailing) {
             if charging { NunaPowerPackRow(pct: packPct).transition(.opacity) }
         }
