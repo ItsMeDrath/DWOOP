@@ -151,7 +151,7 @@ struct NunaBatteryGauge: View {
             }
             VStack(spacing: 0) {
                 if charging {
-                    NunaChargeFlow().transition(.opacity)
+                    NunaChargeFlow().transition(.opacity).offset(y: -20)
                 }
                 ZStack(alignment: .bottom) {
                     Capsule().fill(NunaPalette.ink.opacity(0.10)).frame(width: 3.825, height: barHeight)
@@ -162,9 +162,9 @@ struct NunaBatteryGauge: View {
             .frame(width: NunaPowerPackRow.pictureWidth)
         }
         // The pack sits above the column, its picture centred on the bar and its text reaching to the left.
-        .padding(.top, charging ? 50 : 0)
+        .padding(.top, charging ? 30 : 0)
         .overlay(alignment: .topTrailing) {
-            if charging { NunaPowerPackRow(pct: packPct).transition(.opacity) }
+            if charging { NunaPowerPackRow(pct: packPct).transition(.opacity).offset(y: -20) }
         }
         .animation(.easeInOut(duration: 0.3), value: charging)
         .contentShape(Rectangle())
